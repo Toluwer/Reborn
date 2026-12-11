@@ -107,14 +107,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local confirmFade, settleConfirm
         local winCorner = corner(windowFrame, GEO.WindowRadius)
         local windowFace = New("Frame", {
-            Position = UDim2.new(0, 1, 0, 1),
-            Size = UDim2.new(1, -2, 1, -2),
+            Size = UDim2.fromScale(1, 1),
             BackgroundColor3 = theme.Surface,
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = windowFrame,
         })
-        local faceCorner = corner(windowFace, GEO.WindowRadius - 1)
+        local faceCorner = corner(windowFace, GEO.WindowRadius)
 
         local function recenter()
             if state.dragged or state.closed or state.min or state.restoring then return end
@@ -185,7 +184,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local function captionBtn(x, iconName, isClose)
             local b = New("TextButton", {
                 Position = UDim2.fromOffset(x, 0),
-                Size = UDim2.new(0, GEO.WinBtn, 1, -1),
+                Size = UDim2.new(0, GEO.WinBtn, 1, 0),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
@@ -193,7 +192,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 AutoButtonColor = false,
                 Parent = cluster,
             })
-            local extension = isClose and 2 * math.max(GEO.WindowRadius - 1, GEO.PillH / 2) or 0
+            local extension = isClose and 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1) or 0
             local highlight = New("Frame", {
                 Position = UDim2.fromOffset(-extension, 0),
                 Size = UDim2.new(1, extension, 1, extension),
@@ -243,7 +242,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             ClipsDescendants = true,
             Parent = bodyGroup,
         })
-        local sidebarExtension = 2 * math.max(GEO.WindowRadius - 1, GEO.PillH / 2)
+        local sidebarExtension = 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1)
         local sidebarFill = New("Frame", {
             Position = UDim2.fromOffset(0, -sidebarExtension),
             Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
@@ -489,7 +488,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     Size = UDim2.new(0, tw, 0, GEO.PillH + 2),
                 }, Enum.EasingStyle.Quint)
                 tween(winCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
-                tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2) }, Enum.EasingStyle.Quint)
+                tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
                 tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
                 completed(morph, function()
                     if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
@@ -535,7 +534,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 end
                 local restore = tween(windowFrame, 0.34, { Size = UDim2.new(0, W, 0, H), Position = UDim2.new(0, tx, 0, ty) }, Enum.EasingStyle.Quint)
                 tween(winCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
-                tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius - 1) }, Enum.EasingStyle.Quint)
+                tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                 tween(windowFrame, 0.3, { BackgroundColor3 = theme.Surface })
                 completed(restore, function()
                     if generation == morphGeneration and not state.destroyed then
@@ -571,7 +570,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 killTween(faceCorner, "CornerRadius")
                 windowFrame.Size = UDim2.new(0, W, 0, H)
                 winCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
-                faceCorner.CornerRadius = UDim.new(0, GEO.WindowRadius - 1)
+                faceCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
                 windowFrame.BackgroundColor3 = theme.Surface
                 if state.minPos then
                     windowFrame.Position = UDim2.new(0, state.minPos.x, 0, state.minPos.y)
@@ -716,7 +715,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     Visible = false,
                     Parent = windowFace,
                 })
-                corner(scrim, GEO.WindowRadius - 1)
+                corner(scrim, GEO.WindowRadius)
                 card = New("Frame", {
                     ClipsDescendants = true,
                     AnchorPoint = Vector2.new(0.5, 0.5),
