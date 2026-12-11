@@ -68,7 +68,7 @@ Window:Search("scale")
 Window:Search("")
 ```
 
-Search is case-insensitive and operates on registered component text. Dropdown option labels are included. It is not a search of arbitrary component values. A manually hidden component stays hidden when the search is cleared.
+Search is available through `Window:Search(query)` rather than a header button. It is case-insensitive and operates on registered component text. Dropdown option labels are included. It is not a search of arbitrary component values. A manually hidden component stays hidden when the search is cleared.
 
 ## Minimized pills
 

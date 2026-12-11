@@ -152,11 +152,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = header,
         })
 
-        local clusterW = GEO.SearchW + 9 + 28 + 9 + GEO.WinBtn + 9 + GEO.WinBtn
+        local clusterW = GEO.WinBtn * 2
 
         local dragZone = New("Frame", {
             Position = UDim2.new(0, GEO.HeaderPad, 0, 0),
-            Size = UDim2.new(1, -GEO.HeaderPad - clusterW - 9 - 12, 0, GEO.Header),
+            Size = UDim2.new(1, -GEO.HeaderPad - clusterW, 0, GEO.Header),
             BackgroundTransparency = 1,
             Parent = header,
         })
@@ -176,7 +176,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local cluster = New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -12, 0, 0),
+            Position = UDim2.fromScale(1, 0),
             Size = UDim2.new(0, clusterW, 0, GEO.Header),
             BackgroundTransparency = 1,
             Parent = header,
@@ -184,92 +184,50 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function captionBtn(x, iconName, isClose)
             local b = New("TextButton", {
-                Position = UDim2.new(0, x, 0, 5),
-                Size = UDim2.new(0, GEO.WinBtn, 0, GEO.WinBtnH),
+                Position = UDim2.fromOffset(x, 0),
+                Size = UDim2.new(0, GEO.WinBtn, 1, -1),
                 BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ClipsDescendants = true,
                 Text = "",
                 AutoButtonColor = false,
                 Parent = cluster,
             })
-            corner(b, 6)
+            local extension = isClose and 2 * math.max(GEO.WindowRadius - 1, GEO.PillH / 2) or 0
+            local highlight = New("Frame", {
+                Position = UDim2.fromOffset(-extension, 0),
+                Size = UDim2.new(1, extension, 1, extension),
+                BackgroundColor3 = isClose and theme.Error or theme.RowHover,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = b,
+            })
+            if isClose then
+                local highlightCorner = corner(highlight, faceCorner.CornerRadius.Offset)
+                connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
+                    highlightCorner.CornerRadius = faceCorner.CornerRadius
+                end)
+            end
             local ic = icon(b, iconName, 18, theme.TextFaint)
             ic.Position = UDim2.new(0.5, -9, 0.5, -9)
+            ic.ZIndex = 2
             b.MouseEnter:Connect(function()
-                if isClose then
-                    b.BackgroundColor3 = theme.Error
-                    ic.ImageColor3 = theme.Error
-                    tween(b, 0.12, { BackgroundTransparency = 0.88 })
-                else
-                    b.BackgroundColor3 = theme.RowHover
-                    ic.ImageColor3 = theme.Text
-                    tween(b, 0.12, { BackgroundTransparency = 0 })
-                end
+                tween(ic, 0.1, { ImageColor3 = isClose and Color3.new(1, 1, 1) or theme.Text })
+                tween(highlight, 0.1, { BackgroundTransparency = 0 })
             end)
             b.MouseLeave:Connect(function()
-                ic.ImageColor3 = theme.TextFaint
-                tween(b, 0.12, { BackgroundTransparency = 1 })
+                tween(ic, 0.1, { ImageColor3 = theme.TextFaint })
+                tween(highlight, 0.1, { BackgroundTransparency = 1 })
             end)
             return b, ic
         end
 
-        local searchWrap = New("Frame", {
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(0, GEO.SearchW, 0, 7),
-            Size = UDim2.new(0, 0, 0, GEO.SearchH),
-            BackgroundColor3 = theme.Overlay,
-            BackgroundTransparency = 0,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            Visible = false,
-            Parent = cluster,
-        })
-        corner(searchWrap, 6)
-        local searchBox = New("TextBox", {
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0, GEO.SearchW, 1, 0),
-            BackgroundTransparency = 1,
-            TextTransparency = 1,
-            Text = "",
-            PlaceholderText = "search…",
-            PlaceholderColor3 = theme.TextFaint,
-            FontFace = F.Regular,
-            TextSize = 12,
-            TextColor3 = theme.Text,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            ClearTextOnFocus = false,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            Parent = searchWrap,
-        })
-        corner(searchBox, 6)
-        padding(searchBox, 0, 9, 0, 9)
-
-        local searchBtn = New("TextButton", {
-            Position = UDim2.new(0, GEO.SearchW + 9, 0, 9),
-            Size = UDim2.new(0, 28, 0, 28),
-            BackgroundTransparency = 1,
-            BackgroundColor3 = theme.RowHover,
-            Text = "",
-            AutoButtonColor = false,
-            Parent = cluster,
-        })
-        corner(searchBtn, 6)
-        local searchIcon = icon(searchBtn, "search", 18, theme.TextFaint)
-        searchIcon.Position = UDim2.new(0.5, -9, 0.5, -9)
-        searchBtn.MouseEnter:Connect(function()
-            tween(searchBtn, 0.12, { BackgroundTransparency = 0 })
-            tween(searchIcon, 0.12, { ImageColor3 = theme.Text })
-        end)
-        searchBtn.MouseLeave:Connect(function()
-            tween(searchBtn, 0.12, { BackgroundTransparency = 1 })
-            tween(searchIcon, 0.12, { ImageColor3 = theme.TextFaint })
-        end)
-        local minBtn, minIcon = captionBtn(GEO.SearchW + 9 + 28 + 9, "minus", false)
+        local minBtn, minIcon = captionBtn(0, "minus", false)
         local plusIcon = icon(minBtn, "plus", 18, theme.TextFaint)
         plusIcon.Position = UDim2.new(0.5, -9, 0.5, -9)
+        plusIcon.ZIndex = 2
         plusIcon.Visible = false
-        local closeBtn = captionBtn(GEO.SearchW + 9 + 28 + 9 + GEO.WinBtn + 9, "x", true)
+        local closeBtn = captionBtn(GEO.WinBtn, "x", true)
 
         local bodyGroup = New("Frame", {
             Position = UDim2.new(0, 0, 0, GEO.Header),
@@ -463,7 +421,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local popovers = createPopovers(Core, Theme, state, gui, windowFrame, connect)
         local closeAllPops = popovers.CloseAll
         local lifecycle = createLifecycle(state, popovers, inputRouter)
-        local closeSearch
 
         local grip = New("TextButton", {
             AnchorPoint = Vector2.new(1, 1),
@@ -514,7 +471,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 windowFrame.Interactable = true
                 inputRouter.Cancel()
                 closeAllPops()
-                if searchWrap.Size.X.Offset > 0 then closeSearch() end
                 grip.Visible = false
                 header.Visible = false
                 bodyGroup.Visible = false
@@ -689,80 +645,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local applyFilter = lifecycle.Search
 
-        local searchOpen = false
-        local searchGeneration = 0
-        local searchPress = nil
-        local searchLostDuringPress = false
-
-        local function openSearch()
-            if searchOpen or state.closed or state.min then return end
-            searchGeneration = searchGeneration + 1
-            searchBox.Text = ""
-            searchOpen = true
-            searchWrap.Visible = true
-            tween(searchWrap, 0.25, { Size = UDim2.new(0, GEO.SearchW, 0, GEO.SearchH) }, Enum.EasingStyle.Quart)
-            tween(searchBox, 0.20, { TextTransparency = 0 }, Enum.EasingStyle.Sine)
-            searchBox:CaptureFocus()
-        end
-
-        closeSearch = function()
-            if not searchOpen then return end
-            searchOpen = false
-            searchGeneration = searchGeneration + 1
-            local generation = searchGeneration
-            searchBox:ReleaseFocus()
-            applyFilter("")
-            tween(searchBox, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
-            local exit = tween(searchWrap, 0.19, { Size = UDim2.new(0, 0, 0, GEO.SearchH) }, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
-            completed(exit, function()
-                if generation == searchGeneration and not searchOpen and not state.destroyed and searchWrap.Parent then
-                    searchWrap.Visible = false
-                    searchBox.Text = ""
-                end
-            end)
-        end
-
-        searchBtn.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                searchPress = input
-                searchLostDuringPress = false
-            end
-        end)
-        inputRouter.OnEnded(function(input)
-            if searchPress ~= input then return end
-            task.defer(function()
-                if searchPress ~= input then return end
-                searchPress = nil
-                if searchLostDuringPress and searchOpen and not searchBox:IsFocused() then
-                    closeSearch()
-                end
-                searchLostDuringPress = false
-            end)
-        end)
-        searchBtn.Activated:Connect(function()
-            searchPress = nil
-            searchLostDuringPress = false
-            if searchOpen then
-                closeSearch()
-            else
-                openSearch()
-            end
-        end)
-        searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-            if searchOpen then applyFilter(searchBox.Text) end
-        end)
-        searchBox.FocusLost:Connect(function()
-            local generation = searchGeneration
-            task.defer(function()
-                if not searchOpen or generation ~= searchGeneration or searchBox:IsFocused() then return end
-                if searchPress then
-                    searchLostDuringPress = true
-                else
-                    closeSearch()
-                end
-            end)
-        end)
-
         local hideTip, tipHover, disposeTooltip = createTooltip(Core, Theme, theme, state, gui, viewportSize)
         lifecycle.SetTooltips(hideTip, tipHover)
         windowFrame:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -824,7 +706,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if confirmActive or state.closed then return end
             setMinimized(false)
             closeAllPops()
-            if searchWrap.Size.X.Offset > 0 then closeSearch() end
             if not scrim then
                 scrim = New("Frame", {
                     Size = UDim2.new(1, 0, 1, 0),
