@@ -19,11 +19,11 @@ local Theme = (function()
         Handle       = Color3.fromRGB(244, 244, 244),
     }
 
-    local UI_FONT = "rbxasset://fonts/families/SourceSansPro.json"
+    local UI_FONT = "rbxasset://fonts/families/BuilderSans.json"
 
     local F = {
         Regular  = Font.new(UI_FONT, Enum.FontWeight.Regular),
-        Medium   = Font.new(UI_FONT, Enum.FontWeight.Regular),
+        Medium   = Font.new(UI_FONT, Enum.FontWeight.Medium),
         Semibold = Font.new(UI_FONT, Enum.FontWeight.SemiBold),
         Bold     = Font.new(UI_FONT, Enum.FontWeight.Bold),
         Mono     = Font.fromEnum(Enum.Font.Code),
