@@ -280,16 +280,29 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local sidebar = New("Frame", {
             Size = UDim2.new(0, GEO.Sidebar, 1, 0),
-            BackgroundColor3 = theme.Background,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
+            ClipsDescendants = true,
             Parent = bodyGroup,
         })
+        local sidebarExtension = 2 * math.max(GEO.WindowRadius - 1, GEO.PillH / 2)
+        local sidebarFill = New("Frame", {
+            Position = UDim2.fromOffset(0, -sidebarExtension),
+            Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
+            BackgroundColor3 = theme.Background,
+            BorderSizePixel = 0,
+            Parent = sidebar,
+        })
+        local sidebarCorner = corner(sidebarFill, faceCorner.CornerRadius.Offset)
+        connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
+            sidebarCorner.CornerRadius = faceCorner.CornerRadius
+        end)
         New("Frame", {
             Position = UDim2.new(0, GEO.Sidebar, 0, 0),
             Size = UDim2.new(0, 1, 1, 0),
             BackgroundColor3 = theme.Line,
             BorderSizePixel = 0,
-            Parent = sidebar,
+            Parent = bodyGroup,
         })
 
         local tabsHolder = New("Frame", {
