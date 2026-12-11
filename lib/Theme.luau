@@ -18,13 +18,13 @@ local DEFAULT_THEME = {
     Handle       = Color3.fromRGB(244, 244, 244),
 }
 
-local INTER = "rbxassetid://12187365364"
+local UI_FONT = "rbxasset://fonts/families/SourceSansPro.json"
 
 local F = {
-    Regular  = Font.new(INTER, Enum.FontWeight.Regular),
-    Medium   = Font.new(INTER, Enum.FontWeight.Medium),
-    Semibold = Font.new(INTER, Enum.FontWeight.SemiBold),
-    Bold     = Font.new(INTER, Enum.FontWeight.Bold),
+    Regular  = Font.new(UI_FONT, Enum.FontWeight.Regular),
+    Medium   = Font.new(UI_FONT, Enum.FontWeight.Regular),
+    Semibold = Font.new(UI_FONT, Enum.FontWeight.SemiBold),
+    Bold     = Font.new(UI_FONT, Enum.FontWeight.Bold),
     Mono     = Font.fromEnum(Enum.Font.Code),
 }
 
