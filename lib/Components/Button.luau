@@ -27,7 +27,6 @@ return function(ctx)
             ZIndex = 1,
             Parent = section.Rows,
         })
-        corner(shell, 6)
         local btn = New("TextButton", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
@@ -43,46 +42,74 @@ return function(ctx)
             ZIndex = 2,
             Parent = shell,
         })
-        corner(btn, 6)
-        local disabled = false
-        if primary then
-            btn.MouseEnter:Connect(function()
-                if disabled then return end
-                tween(btn, 0.13, { BackgroundColor3 = theme.AccentHover })
-            end)
-            btn.MouseLeave:Connect(function()
-                tween(btn, 0.13, { BackgroundColor3 = theme.Accent })
-            end)
-        else
-            btn.MouseEnter:Connect(function()
-                if disabled then return end
-                tween(btn, 0.13, { BackgroundColor3 = theme.RowHover })
-                tween(btn, 0.13, { TextColor3 = theme.Text })
-            end)
-            btn.MouseLeave:Connect(function()
-                tween(btn, 0.13, { BackgroundColor3 = theme.Overlay })
-                tween(btn, 0.13, { TextColor3 = theme.TextMuted })
-            end)
+        corner(btn, GEO.RowRadius)
+        ctx.padding(btn, 0, 14, 0, 14)
+        local disabled, hovered, pressed = false, false, false
+        local base = primary and theme.Accent or theme.Overlay
+        local hover = primary and theme.AccentHover or theme.RowHover
+        local function render(immediate)
+            local active = not disabled and hovered
+            local background = active and hover or base
+            if pressed and not disabled then
+                background = hover:Lerp(theme.Surface, 0.28)
+            end
+            local foreground = primary and Color3.new(1, 1, 1)
+                or ((active or pressed) and not disabled and theme.Text or theme.TextMuted)
+            local properties = {
+                BackgroundColor3 = background,
+                TextColor3 = foreground,
+                BackgroundTransparency = disabled and 0.45 or 0,
+                TextTransparency = disabled and 0.5 or 0,
+            }
+            if immediate then
+                for property, value in pairs(properties) do
+                    killTween(btn, property)
+                    btn[property] = value
+                end
+            else
+                tween(btn, pressed and 0.07 or 0.13, properties)
+            end
         end
+        btn.MouseEnter:Connect(function()
+            hovered = true
+            render(false)
+        end)
+        btn.MouseLeave:Connect(function()
+            hovered = false
+            render(false)
+        end)
+        btn.InputBegan:Connect(function(input)
+            if disabled or not ctx.input.IsPointer(input) then return end
+            if not ctx.input.Begin(shell, input, function() end, function()
+                pressed = false
+                if btn.Parent then render(false) end
+            end) then return end
+            pressed = true
+            render(false)
+        end)
+        shell:GetPropertyChangedSignal("Visible"):Connect(function()
+            if shell.Visible then return end
+            ctx.input.Cancel(shell)
+            hovered, pressed = false, false
+            render(true)
+        end)
         btn.Activated:Connect(function()
             if disabled then return end
             if cfg.Callback then cfg.Callback() end
         end)
-        registerSearch(shell, cfg.Text, section)
+        registerSearch(shell, btext, section)
         local b = { Button = btn }
         function b:Set(text)
             btn.Text = tostring(text)
+            registerSearch(shell, btn.Text, section)
         end
         local function setEnabled(v)
-            local d = not v
-            disabled = d
-            btn.TextTransparency = d and 0.5 or 0
-            killTween(btn, "BackgroundTransparency")
-            killTween(btn, "TextColor3")
-            btn.TextColor3 = primary and Color3.new(1, 1, 1) or theme.TextMuted
-            killTween(btn, "BackgroundColor3")
-            btn.BackgroundColor3 = primary and theme.Accent or theme.Overlay
-            btn.BackgroundTransparency = d and 0.45 or 0
+            disabled = not v
+            if disabled then
+                ctx.input.Cancel(shell)
+                pressed = false
+            end
+            render(true)
         end
         return finishElement("Button", b, cfg, shell, { btn }, nil, setEnabled)
     end

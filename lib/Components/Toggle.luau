@@ -3,6 +3,7 @@ return function(ctx)
     local New = ctx.New
     local corner = ctx.corner
     local tween = ctx.tween
+    local killTween = ctx.killTween
     local theme = ctx.theme
     local GEO = ctx.GEO
     local makeRow = ctx.makeRow
@@ -15,29 +16,23 @@ return function(ctx)
     local function addToggle(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local lbl = rowLabel(row, cfg.Text, 66)
+        local lbl = rowLabel(row, cfg.Text, GEO.SwitchW + GEO.RowPad + 10)
         local btn = overlayBtn(row)
 
         local track = New("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, GEO.SwitchW, 0, GEO.SwitchH),
-            BackgroundTransparency = 1,
+            BackgroundColor3 = theme.ToggleOff,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
         })
         corner(track, GEO.SwitchH / 2)
-        local trackFace = New("Frame", {
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.ToggleOff,
-            BorderSizePixel = 0,
-            Parent = track,
-        })
-        corner(trackFace, GEO.SwitchH / 2)
+        local inset = (GEO.SwitchH - GEO.Knob) / 2
         local knob = New("Frame", {
-            Position = UDim2.new(0, 3, 0, 3),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, inset, 0.5, 0),
             Size = UDim2.new(0, GEO.Knob, 0, GEO.Knob),
             BackgroundColor3 = theme.Handle,
             BorderSizePixel = 0,
@@ -50,14 +45,17 @@ return function(ctx)
         local tog = { Value = value }
 
         local function render(fire, instant)
-            local nx = value and (GEO.SwitchW - GEO.Knob - 3) or 3
-            local c = value and theme.Accent or theme.ToggleOff
+            local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset
+            local position = UDim2.new(0, nx, 0.5, 0)
+            local color = value and theme.Accent or theme.ToggleOff
             if instant then
-                knob.Position = UDim2.new(0, nx, 0, 3)
-                trackFace.BackgroundColor3 = c
+                killTween(knob, "Position")
+                killTween(track, "BackgroundColor3")
+                knob.Position = position
+                track.BackgroundColor3 = color
             else
-                tween(knob, 0.16, { Position = UDim2.new(0, nx, 0, 3) })
-                tween(trackFace, 0.16, { BackgroundColor3 = c })
+                tween(knob, 0.18, { Position = position }, Enum.EasingStyle.Quart)
+                tween(track, 0.18, { BackgroundColor3 = color })
             end
             tog.Value = value
             if fire and cfg.Callback then cfg.Callback(value) end
@@ -79,14 +77,9 @@ return function(ctx)
             disabled = not v
             setRowDim(row, face, disabled)
             lbl.TextTransparency = disabled and 0.5 or 0
-            if disabled then
-                knob.BackgroundTransparency = 0.45
-                trackFace.BackgroundTransparency = 0.45
-            else
-                knob.BackgroundTransparency = 0
-                trackFace.BackgroundTransparency = 0
-                render(false, true)
-            end
+            knob.BackgroundTransparency = disabled and 0.45 or 0
+            track.BackgroundTransparency = disabled and 0.45 or 0
+            render(false, true)
         end
         return finishElement("Toggle", tog, cfg, row, { btn }, nil, setEnabled)
     end
