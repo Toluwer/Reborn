@@ -60,14 +60,18 @@ local Theme = (function()
         RailH        = 4,
         HandleD      = 12,
         OptH         = 30,
-        ChipH        = 22,
-        ChipMinW     = 46,
+        ChipH        = 24,
+        ChipMinW     = 40,
+        ChipMaxW     = 128,
+        ControlGap   = 10,
+        ControlRadius = 5,
         Swatch       = 22,
         PopW         = 204,
         SVH          = 140,
         HueW         = 14,
         FieldW       = 180,
-        FieldH       = 30,
+        FieldMinW    = 64,
+        FieldH       = 26,
         ToastW       = 294,
         PillH        = 34,
         GridGap      = 8,
@@ -4563,7 +4567,6 @@ end)()
 
 Components.Keybind = (function()
     return function(ctx)
-        local TweenService = ctx.TweenService
         local rnd = ctx.rnd
         local toWidth = ctx.toWidth
         local New = ctx.New
@@ -4598,35 +4601,26 @@ Components.Keybind = (function()
         local function addKeybind(section, cfg)
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-            local lbl = rowLabel(row, cfg.Text, GEO.ChipMinW + 22)
+            local lbl = rowLabel(row, cfg.Text, GEO.ChipMinW + GEO.RowPad + GEO.ControlGap)
 
             local chip = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
                 Size = UDim2.new(0, GEO.ChipMinW, 0, GEO.ChipH),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = theme.Chip,
                 BorderSizePixel = 0,
                 Text = "",
                 AutoButtonColor = false,
                 ZIndex = 5,
                 Parent = row,
             })
-            corner(chip, 4)
-            local chipFace = New("Frame", {
-                Position = UDim2.new(0, 0, 0, 0),
-                Size = UDim2.new(1, 0, 1, 0),
-                BackgroundColor3 = theme.Chip,
-                BorderSizePixel = 0,
-                ZIndex = 1,
-                Parent = chip,
-            })
-            corner(chipFace, 4)
+            corner(chip, GEO.ControlRadius)
             local txt = New("TextLabel", {
                 Position = UDim2.new(0, 8, 0, 0),
                 Size = UDim2.new(1, -16, 1, 0),
                 BackgroundTransparency = 1,
-                FontFace = F.Mono,
-                TextSize = 11,
+                FontFace = F.Medium,
+                TextSize = 12,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -4634,14 +4628,33 @@ Components.Keybind = (function()
                 ZIndex = 2,
                 Parent = chip,
             })
+            local desiredWidth = GEO.ChipMinW
+            local measureVersion = 0
+            local destroyed = false
             local function fitChip()
-                if not row.Parent then return end
-                local w = rnd(math.max(GEO.ChipMinW, measureText(txt.Text, 11, F.Mono) + 18))
-                chip.Size = UDim2.new(0, w, 0, GEO.ChipH)
-                lbl.Size = UDim2.new(1, -(GEO.RowPad + 22 + w), 0, 16)
+                if destroyed or not row.Parent then return end
+                local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+                local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
+                local width = math.min(desiredWidth, limit)
+                chip.Size = UDim2.fromOffset(width, GEO.ChipH)
+                chip.Visible = width > 0
+                lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
             end
-            txt:GetPropertyChangedSignal("Text"):Connect(fitChip)
-            task.defer(fitChip)
+            local function measureChip()
+                measureVersion = measureVersion + 1
+                local version = measureVersion
+                task.defer(function()
+                    if destroyed or version ~= measureVersion then return end
+                    local width = rnd(measureText(txt.Text, txt.TextSize, txt.FontFace) + 18)
+                    if destroyed or version ~= measureVersion then return end
+                    desiredWidth = math.clamp(width, GEO.ChipMinW, GEO.ChipMaxW)
+                    fitChip()
+                end)
+            end
+            txt:GetPropertyChangedSignal("Text"):Connect(measureChip)
+            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitChip)
+            fitChip()
+            measureChip()
 
             local mode = tostring(cfg.Mode or "Always")
             if mode ~= "Toggle" and mode ~= "Hold" then mode = "Always" end
@@ -4662,26 +4675,31 @@ Components.Keybind = (function()
                 kb.KeyCode = code
                 kb.UserInputType = uit
             end
-            local pulseTween = nil
+            local disabled, hovered = false, false
             row.Destroying:Connect(function()
-                if pulseTween then
-                    pulseTween:Cancel()
-                    pulseTween = nil
-                end
-            end)
-
-            local function stopListen()
-                if pulseTween then
-                    pulseTween:Cancel()
-                    pulseTween = nil
-                end
-                killTween(chipFace, "BackgroundColor3")
-                killTween(chipFace, "BackgroundTransparency")
+                destroyed = true
+                measureVersion = measureVersion + 1
+                killTween(chip, "BackgroundColor3")
                 killTween(txt, "TextColor3")
-                chipFace.BackgroundTransparency = 0
-                chipFace.BackgroundColor3 = theme.Chip
-                txt.TextColor3 = theme.TextMuted
-                state.listening = nil
+            end)
+            local function renderChip(immediate)
+                local listening = state.listening == kb and not disabled
+                local color = not disabled and (listening and theme.RowHover or hovered and theme.Overlay) or theme.Chip
+                local foreground = listening and theme.Accent or not disabled and hovered and theme.Text or theme.TextMuted
+                if immediate then
+                    killTween(chip, "BackgroundColor3")
+                    killTween(txt, "TextColor3")
+                    chip.BackgroundColor3 = color
+                    txt.TextColor3 = foreground
+                else
+                    tween(chip, 0.12, { BackgroundColor3 = color })
+                    tween(txt, 0.12, { TextColor3 = foreground })
+                end
+                chip.BackgroundTransparency = disabled and 0.45 or 0
+            end
+            local function stopListen()
+                if state.listening == kb then state.listening = nil end
+                renderChip(false)
             end
             local function cancelListen()
                 if state.listening ~= kb then return end
@@ -4705,14 +4723,24 @@ Components.Keybind = (function()
                 kb._commit = commitBind
                 kb._chip = chip
                 kb._prev = txt.Text
-                txt.Text = "· · ·"
-                tween(chipFace, 0.12, { BackgroundColor3 = theme.RowHover })
-                tween(txt, 0.12, { TextColor3 = theme.Accent })
-                pulseTween = TweenService:Create(chipFace, TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1, true), { BackgroundTransparency = 0.6 })
-                pulseTween:Play()
+                txt.Text = "..."
+                renderChip(false)
             end
 
-            local disabled = false
+            chip.MouseEnter:Connect(function()
+                hovered = true
+                renderChip(false)
+            end)
+            chip.MouseLeave:Connect(function()
+                hovered = false
+                renderChip(false)
+            end)
+            row:GetPropertyChangedSignal("Visible"):Connect(function()
+                if row.Visible then return end
+                hovered = false
+                cancelListen()
+                renderChip(true)
+            end)
             chip.InputBegan:Connect(function(input)
                 if disabled then return end
                 local it = input.UserInputType
@@ -4747,11 +4775,10 @@ Components.Keybind = (function()
                     if state.listening == kb then cancelListen() end
                     kb.Callback = nil
                     kb.Active = false
-                    chipFace.BackgroundTransparency = 0.45
                 else
                     kb.Callback = cfg.Callback
-                    chipFace.BackgroundTransparency = 0
                 end
+                renderChip(true)
                 lbl.TextTransparency = disabled and 0.5 or 0
                 txt.TextTransparency = disabled and 0.5 or 0
             end
@@ -5131,8 +5158,8 @@ Components.Input = (function()
         local function addInput(section, cfg)
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-            local minWidth = 72
-            local gap = 10
+            local minWidth = GEO.FieldMinW
+            local gap = GEO.ControlGap
             local lbl = rowLabel(row, cfg.Text, minWidth + GEO.RowPad + gap)
 
             local field = New("Frame", {
@@ -5145,7 +5172,6 @@ Components.Input = (function()
                 ZIndex = 5,
                 Parent = row,
             })
-            corner(field, 6)
             local box = New("TextBox", {
                 Position = UDim2.new(0, 0, 0, 0),
                 Size = UDim2.new(1, 0, 1, 0),
@@ -5164,8 +5190,8 @@ Components.Input = (function()
                 ZIndex = 2,
                 Parent = field,
             })
-            corner(box, 6)
-            padding(box, 0, 10, 0, 10)
+            corner(box, GEO.ControlRadius)
+            padding(box, 0, 8, 0, 8)
 
             local desiredWidth = minWidth
             local targetWidth = minWidth
@@ -5211,9 +5237,10 @@ Components.Input = (function()
                     if destroyed or not row.Parent then return end
                     local version = measurementVersion
                     local text = box.Text
+                    if text == "" then text = box.PlaceholderText end
                     local width = minWidth
                     if text ~= "" then
-                        width = math.ceil(measureText(text, box.TextSize, box.FontFace)) + 24
+                        width = math.ceil(measureText(text, box.TextSize, box.FontFace)) + 20
                     end
                     if destroyed or not row.Parent or version ~= measurementVersion then return end
                     desiredWidth = math.clamp(width, minWidth, GEO.FieldW)
@@ -5237,14 +5264,42 @@ Components.Input = (function()
             local debounce = tonumber(cfg.Debounce)
             if debounce ~= nil and debounce <= 0 then debounce = nil end
             local dbGen = 0
+            local disabled, hovered, focused = false, false, false
+            local function renderField(immediate)
+                local color = not disabled and (focused and theme.RowHover or hovered and theme.Overlay) or theme.Surface
+                if immediate then
+                    killTween(box, "BackgroundColor3")
+                    box.BackgroundColor3 = color
+                else
+                    tween(box, 0.12, { BackgroundColor3 = color })
+                end
+            end
+            box.MouseEnter:Connect(function()
+                hovered = true
+                renderField(false)
+            end)
+            box.MouseLeave:Connect(function()
+                hovered = false
+                renderField(false)
+            end)
             box.Focused:Connect(function()
-                tween(box, 0.12, { BackgroundColor3 = theme.RowHover })
+                focused = true
+                renderField(false)
             end)
             box.FocusLost:Connect(function(enter)
-                tween(box, 0.12, { BackgroundColor3 = theme.Surface })
+                focused = false
+                renderField(false)
                 dbGen = dbGen + 1
-                if cfg.Callback then cfg.Callback(box.Text, enter and true or false) end
+                if not disabled and cfg.Callback then cfg.Callback(box.Text, enter and true or false) end
             end)
+            row:GetPropertyChangedSignal("Visible"):Connect(function()
+                if row.Visible then return end
+                hovered = false
+                box:ReleaseFocus()
+                focused = false
+                renderField(true)
+            end)
+            box:GetPropertyChangedSignal("PlaceholderText"):Connect(queueMeasurement)
             registerSearch(row, cfg.Text, section)
 
             local inp = { Text = box.Text }
@@ -5273,6 +5328,7 @@ Components.Input = (function()
             end)
             local function setEnabled(v)
                 local d = not v
+                disabled = d
                 setRowDim(row, face, d)
                 lbl.TextTransparency = d and 0.5 or 0
                 box.TextEditable = not d
@@ -5282,7 +5338,9 @@ Components.Input = (function()
                 if d then
                     dbGen = dbGen + 1
                     box:ReleaseFocus()
+                    focused = false
                 end
+                renderField(true)
             end
             return finishElement("Input", inp, cfg, row, { field, box }, nil, setEnabled)
         end

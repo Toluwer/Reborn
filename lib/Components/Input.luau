@@ -18,8 +18,8 @@ return function(ctx)
     local function addInput(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local minWidth = 72
-        local gap = 10
+        local minWidth = GEO.FieldMinW
+        local gap = GEO.ControlGap
         local lbl = rowLabel(row, cfg.Text, minWidth + GEO.RowPad + gap)
 
         local field = New("Frame", {
@@ -32,7 +32,6 @@ return function(ctx)
             ZIndex = 5,
             Parent = row,
         })
-        corner(field, 6)
         local box = New("TextBox", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
@@ -51,8 +50,8 @@ return function(ctx)
             ZIndex = 2,
             Parent = field,
         })
-        corner(box, 6)
-        padding(box, 0, 10, 0, 10)
+        corner(box, GEO.ControlRadius)
+        padding(box, 0, 8, 0, 8)
 
         local desiredWidth = minWidth
         local targetWidth = minWidth
@@ -98,9 +97,10 @@ return function(ctx)
                 if destroyed or not row.Parent then return end
                 local version = measurementVersion
                 local text = box.Text
+                if text == "" then text = box.PlaceholderText end
                 local width = minWidth
                 if text ~= "" then
-                    width = math.ceil(measureText(text, box.TextSize, box.FontFace)) + 24
+                    width = math.ceil(measureText(text, box.TextSize, box.FontFace)) + 20
                 end
                 if destroyed or not row.Parent or version ~= measurementVersion then return end
                 desiredWidth = math.clamp(width, minWidth, GEO.FieldW)
@@ -124,14 +124,42 @@ return function(ctx)
         local debounce = tonumber(cfg.Debounce)
         if debounce ~= nil and debounce <= 0 then debounce = nil end
         local dbGen = 0
+        local disabled, hovered, focused = false, false, false
+        local function renderField(immediate)
+            local color = not disabled and (focused and theme.RowHover or hovered and theme.Overlay) or theme.Surface
+            if immediate then
+                killTween(box, "BackgroundColor3")
+                box.BackgroundColor3 = color
+            else
+                tween(box, 0.12, { BackgroundColor3 = color })
+            end
+        end
+        box.MouseEnter:Connect(function()
+            hovered = true
+            renderField(false)
+        end)
+        box.MouseLeave:Connect(function()
+            hovered = false
+            renderField(false)
+        end)
         box.Focused:Connect(function()
-            tween(box, 0.12, { BackgroundColor3 = theme.RowHover })
+            focused = true
+            renderField(false)
         end)
         box.FocusLost:Connect(function(enter)
-            tween(box, 0.12, { BackgroundColor3 = theme.Surface })
+            focused = false
+            renderField(false)
             dbGen = dbGen + 1
-            if cfg.Callback then cfg.Callback(box.Text, enter and true or false) end
+            if not disabled and cfg.Callback then cfg.Callback(box.Text, enter and true or false) end
         end)
+        row:GetPropertyChangedSignal("Visible"):Connect(function()
+            if row.Visible then return end
+            hovered = false
+            box:ReleaseFocus()
+            focused = false
+            renderField(true)
+        end)
+        box:GetPropertyChangedSignal("PlaceholderText"):Connect(queueMeasurement)
         registerSearch(row, cfg.Text, section)
 
         local inp = { Text = box.Text }
@@ -160,6 +188,7 @@ return function(ctx)
         end)
         local function setEnabled(v)
             local d = not v
+            disabled = d
             setRowDim(row, face, d)
             lbl.TextTransparency = d and 0.5 or 0
             box.TextEditable = not d
@@ -169,7 +198,9 @@ return function(ctx)
             if d then
                 dbGen = dbGen + 1
                 box:ReleaseFocus()
+                focused = false
             end
+            renderField(true)
         end
         return finishElement("Input", inp, cfg, row, { field, box }, nil, setEnabled)
     end
