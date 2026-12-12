@@ -51,10 +51,14 @@ local Theme = (function()
         SwitchW      = 38,
         SwitchH      = 22,
         Knob         = 16,
-        SliderH      = 61,
-        SliderTrackH = 18,
-        RailH        = 6,
-        HandleD      = 14,
+        SliderH      = 56,
+        SliderTrackH = 22,
+        ProgressH    = 46,
+        MeterLabelH  = 16,
+        MeterPadTop  = 8,
+        MeterValueGap = 8,
+        RailH        = 4,
+        HandleD      = 12,
         OptH         = 30,
         ChipH        = 22,
         ChipMinW     = 46,
@@ -3891,10 +3895,15 @@ Components.ProgressBar = (function()
             local value = math.clamp(finiteNumber(cfg.Value) or min, min, max)
             local showValue = cfg.ShowValue ~= false
             local duration = math.clamp(finiteNumber(cfg.Duration) or 0.20, 0, 2)
-            local row, face = ctx.makeRow(section, 48, ctx.toWidth(cfg.Width, nil))
+            local row, face = ctx.makeRow(section, GEO.ProgressH, ctx.toWidth(cfg.Width, nil))
+            local top = New("Frame", {
+                Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
+                Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
+                BackgroundTransparency = 1,
+                Parent = row,
+            })
             local label = New("TextLabel", {
-                Position = UDim2.fromOffset(GEO.RowPad, 8),
-                Size = UDim2.new(showValue and 0.65 or 1, -GEO.RowPad, 0, 16),
+                Size = UDim2.new(showValue and 0.65 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 13,
@@ -3902,12 +3911,12 @@ Components.ProgressBar = (function()
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Text = tostring(cfg.Text or ""),
-                Parent = row,
+                Parent = top,
             })
             local display = New("TextLabel", {
                 AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, -GEO.RowPad, 0, 8),
-                Size = UDim2.new(0.35, -GEO.RowPad, 0, 16),
+                Position = UDim2.fromScale(1, 0),
+                Size = UDim2.fromScale(0.35, 1),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 12,
@@ -3915,10 +3924,11 @@ Components.ProgressBar = (function()
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Visible = showValue,
-                Parent = row,
+                Parent = top,
             })
             local track = New("Frame", {
-                Position = UDim2.fromOffset(GEO.RowPad, 31),
+                AnchorPoint = Vector2.new(0, 1),
+                Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad),
                 Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.RailH),
                 BackgroundColor3 = theme.LineStrong,
                 BorderSizePixel = 0,
@@ -4034,13 +4044,13 @@ Components.Slider = (function()
             local row, face = makeRow(section, GEO.SliderH, toWidth(cfg.Width, nil))
 
             local top = New("Frame", {
-                Position = UDim2.new(0, GEO.RowPad, 0, 10),
-                Size = UDim2.new(1, -GEO.RowPad * 2, 0, 16),
+                Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
+                Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
                 BackgroundTransparency = 1,
                 Parent = row,
             })
             local lblTop = New("TextLabel", {
-                Size = UDim2.new(1, -80, 1, 0),
+                Size = UDim2.new(0.65, -GEO.MeterValueGap, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 13,
@@ -4053,7 +4063,7 @@ Components.Slider = (function()
             local val = New("TextLabel", {
                 AnchorPoint = Vector2.new(1, 0),
                 Position = UDim2.new(1, 0, 0, 0),
-                Size = UDim2.new(0, 74, 1, 0),
+                Size = UDim2.new(0.35, 0, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 12,
@@ -4065,7 +4075,8 @@ Components.Slider = (function()
             })
 
             local track = New("TextButton", {
-                Position = UDim2.new(0, GEO.RowPad, 0, 34),
+                AnchorPoint = Vector2.new(0, 1),
+                Position = UDim2.new(0, GEO.RowPad, 1, -6),
                 Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.SliderTrackH),
                 BackgroundTransparency = 1,
                 Text = "",
@@ -4073,28 +4084,29 @@ Components.Slider = (function()
                 Parent = row,
             })
             local rail = New("Frame", {
-                Position = UDim2.new(0, 0, 0, (GEO.SliderTrackH - GEO.RailH) / 2),
-                Size = UDim2.new(1, 0, 0, GEO.RailH),
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, GEO.HandleD / 2, 0.5, 0),
+                Size = UDim2.new(1, -GEO.HandleD, 0, GEO.RailH),
                 BackgroundColor3 = theme.LineStrong,
                 BorderSizePixel = 0,
                 Parent = track,
             })
             corner(rail, GEO.RailH / 2)
             local fill = New("Frame", {
-                Position = UDim2.new(0, 0, 0, (GEO.SliderTrackH - GEO.RailH) / 2),
-                Size = UDim2.new(0, 0, 0, GEO.RailH),
+                Size = UDim2.fromScale(0, 1),
                 BackgroundColor3 = theme.Accent,
                 BorderSizePixel = 0,
-                Parent = track,
+                Parent = rail,
             })
             corner(fill, GEO.RailH / 2)
             local handle = New("Frame", {
-                Position = UDim2.new(0, 0, 0, (GEO.SliderTrackH - GEO.HandleD) / 2),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0, 0.5),
                 Size = UDim2.new(0, GEO.HandleD, 0, GEO.HandleD),
                 BackgroundColor3 = theme.Handle,
                 BorderSizePixel = 0,
                 ZIndex = 2,
-                Parent = track,
+                Parent = rail,
             })
             corner(handle, GEO.HandleD / 2)
 
@@ -4112,6 +4124,7 @@ Components.Slider = (function()
 
             local function snap(raw)
                 raw = clamp(raw, min, max)
+                if raw == min or raw == max then return raw end
                 local units = (raw - min) / step
                 if not finiteNumber(units) then return raw end
                 return clamp(min + rnd(units) * step, min, max)
@@ -4124,26 +4137,28 @@ Components.Slider = (function()
             local function render()
                 sld.Value = value
                 if type(cfg.Format) == "function" then
-                    val.Text = tostring(cfg.Format(value))
+                    local ok, formatted = pcall(cfg.Format, value)
+                    val.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
                 else
                     val.Text = fmtNum(value) .. suffix
                 end
 
-                local width = track.AbsoluteSize.X
-                if width < GEO.HandleD then return end
                 local progress = (value - min) / (max - min)
-                local offset = rnd(progress * width)
-                fill.Size = UDim2.new(0, offset, 0, GEO.RailH)
-                handle.Position = UDim2.new(0, clamp(offset - GEO.HandleD / 2, 0, width - GEO.HandleD), 0, (GEO.SliderTrackH - GEO.HandleD) / 2)
+                fill.Size = UDim2.fromScale(progress, 1)
+                handle.Position = UDim2.fromScale(progress, 0.5)
             end
-            track:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)
+            local function updateTrackVisibility()
+                rail.Visible = track.AbsoluteSize.X > GEO.HandleD
+            end
+            track:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateTrackVisibility)
+            updateTrackVisibility()
             render()
 
             local disabled = false
             local function fromX(x)
-                local tw = track.AbsoluteSize.X
-                if tw < 1 then return end
-                local p = clamp((x - track.AbsolutePosition.X) / tw, 0, 1)
+                local tw = rail.AbsoluteSize.X
+                if not rail.Visible or tw < 1 then return end
+                local p = clamp((x - rail.AbsolutePosition.X) / tw, 0, 1)
                 local nextValue = snap(min + (max - min) * p)
                 if nextValue == value then return end
                 value = nextValue

@@ -20,10 +20,15 @@ return function(ctx)
         local value = math.clamp(finiteNumber(cfg.Value) or min, min, max)
         local showValue = cfg.ShowValue ~= false
         local duration = math.clamp(finiteNumber(cfg.Duration) or 0.20, 0, 2)
-        local row, face = ctx.makeRow(section, 48, ctx.toWidth(cfg.Width, nil))
+        local row, face = ctx.makeRow(section, GEO.ProgressH, ctx.toWidth(cfg.Width, nil))
+        local top = New("Frame", {
+            Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
+            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
+            BackgroundTransparency = 1,
+            Parent = row,
+        })
         local label = New("TextLabel", {
-            Position = UDim2.fromOffset(GEO.RowPad, 8),
-            Size = UDim2.new(showValue and 0.65 or 1, -GEO.RowPad, 0, 16),
+            Size = UDim2.new(showValue and 0.65 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
@@ -31,12 +36,12 @@ return function(ctx)
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(cfg.Text or ""),
-            Parent = row,
+            Parent = top,
         })
         local display = New("TextLabel", {
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -GEO.RowPad, 0, 8),
-            Size = UDim2.new(0.35, -GEO.RowPad, 0, 16),
+            Position = UDim2.fromScale(1, 0),
+            Size = UDim2.fromScale(0.35, 1),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 12,
@@ -44,10 +49,11 @@ return function(ctx)
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Visible = showValue,
-            Parent = row,
+            Parent = top,
         })
         local track = New("Frame", {
-            Position = UDim2.fromOffset(GEO.RowPad, 31),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad),
             Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.RailH),
             BackgroundColor3 = theme.LineStrong,
             BorderSizePixel = 0,
