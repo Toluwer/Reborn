@@ -42,9 +42,12 @@ local Theme = (function()
         ContentPadS  = 18,
         ContentPadB  = 22,
         SectionGap   = 20,
+        SectionHeadH = 18,
+        SectionHeadGap = 6,
         RowH         = 38,
         RowPad       = 12,
-        RowGap       = 7,
+        RowRadius    = 6,
+        RowGap       = 8,
         SwitchW      = 44,
         SwitchH      = 24,
         Knob         = 18,
@@ -1158,59 +1161,62 @@ local createNavigation = (function()
                 Parent = parent,
             })
 
+            list(sec, GEO.SectionHeadGap)
+
             local head = New("Frame", {
-                Position = UDim2.new(0, 2, 0, 0),
-                Size = UDim2.new(1, -4, 0, 14),
+                LayoutOrder = 1,
+                Size = UDim2.new(1, 0, 0, GEO.SectionHeadH),
                 BackgroundTransparency = 1,
                 Parent = sec,
             })
-            local titleText = string.upper(tostring(name or ""))
-            New("TextLabel", {
-                Size = UDim2.new(0, 0, 0, 14),
-                AutomaticSize = Enum.AutomaticSize.X,
+            local titleText = tostring(name or "")
+            local title = New("TextLabel", {
+                Position = UDim2.fromOffset(2, 0),
+                Size = UDim2.new(1, -4, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
-                TextSize = 11,
-                TextColor3 = theme.TextFaint,
+                TextSize = 12,
+                TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
                 Text = titleText,
                 Parent = head,
             })
             if badge then
-                local titleW = measureText(titleText, 11, F.Semibold)
-                local btext = string.upper(tostring(badge))
-                local badgeW = measureText(btext, 10, F.Bold) + 10
-                local bd = New("Frame", {
-                    Position = UDim2.new(0, titleW + 10, 0, -1),
-                    Size = UDim2.new(0, badgeW, 0, 16),
-                    BackgroundColor3 = theme.Accent,
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    Parent = head,
-                })
-                corner(bd, 4)
-                local bdFace = New("Frame", {
-                    Position = UDim2.new(0, 0, 0, 0),
-                    Size = UDim2.new(1, 0, 1, 0),
+                local btext = tostring(badge)
+                local titleW = math.ceil(measureText(titleText, 12, F.Semibold))
+                local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
+                local bd = New("TextLabel", {
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Size = UDim2.fromOffset(0, 16),
                     BackgroundColor3 = theme.Overlay,
                     BorderSizePixel = 0,
-                    Parent = bd,
-                })
-                corner(bdFace, 4)
-                New("TextLabel", {
-                    Position = UDim2.new(0, 5, 0, 2),
-                    Size = UDim2.new(1, -10, 1, -4),
-                    BackgroundTransparency = 1,
                     FontFace = F.Bold,
                     TextSize = 10,
                     TextColor3 = theme.Accent,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
                     Text = btext,
-                    Parent = bd,
+                    Parent = head,
                 })
+                corner(bd, 4)
+                padding(bd, 0, 5, 0, 5)
+                local function layoutHeading()
+                    local width = math.max(0, head.AbsoluteSize.X - 4)
+                    local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
+                    local gap = badgeWidth >= 16 and 8 or 0
+                    bd.Visible = gap > 0
+                    local available = math.max(0, width - (gap > 0 and badgeWidth + gap or 0))
+                    local titleWidth = math.min(titleW, available)
+                    title.Size = UDim2.new(0, available, 1, 0)
+                    bd.Size = UDim2.fromOffset(badgeWidth, 16)
+                    bd.Position = UDim2.new(0, 2 + titleWidth + gap, 0.5, 0)
+                end
+                head:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeading)
+                layoutHeading()
             end
 
             local rows = New("Frame", {
-                Position = UDim2.new(0, 0, 0, 23),
+                LayoutOrder = 2,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
@@ -1945,13 +1951,24 @@ local createComponentContext = (function()
         local killTween = Core.killTween
         local closeAllPops = popovers.CloseAll
 
-        local disabledRows = setmetatable({}, { __mode = "k" })
+        local rowStates = setmetatable({}, { __mode = "k" })
 
-        local function setRowDim(row, face, d)
-            disabledRows[row] = d or nil
-            killTween(face, "BackgroundColor3")
-            face.BackgroundColor3 = theme.Overlay
-            face.BackgroundTransparency = d and 0.3 or 0
+        local function renderRow(face, state, immediate)
+            local color = state.hovered and not state.disabled and theme.RowHover or theme.Overlay
+            if immediate then
+                killTween(face, "BackgroundColor3")
+                face.BackgroundColor3 = color
+            else
+                tween(face, 0.12, { BackgroundColor3 = color })
+            end
+            face.BackgroundTransparency = state.disabled and 0.3 or 0
+        end
+
+        local function setRowDim(row, face, disabled)
+            local rowState = rowStates[row]
+            if not rowState then return end
+            rowState.disabled = disabled
+            renderRow(face, rowState, true)
         end
 
         local function makeRow(section, h, w)
@@ -1962,7 +1979,6 @@ local createComponentContext = (function()
                 ZIndex = 1,
                 Parent = section.Rows,
             })
-            corner(row, 6)
             local face = New("Frame", {
                 Position = UDim2.new(0, 0, 0, 0),
                 Size = UDim2.new(1, 0, 1, 0),
@@ -1970,13 +1986,22 @@ local createComponentContext = (function()
                 BorderSizePixel = 0,
                 Parent = row,
             })
-            corner(face, 6)
+            corner(face, GEO.RowRadius)
+            local rowState = { hovered = false, disabled = false }
+            rowStates[row] = rowState
             row.MouseEnter:Connect(function()
-                if disabledRows[row] then return end
-                tween(face, 0.12, { BackgroundColor3 = theme.RowHover })
+                rowState.hovered = true
+                renderRow(face, rowState, false)
             end)
             row.MouseLeave:Connect(function()
-                tween(face, 0.12, { BackgroundColor3 = theme.Overlay })
+                rowState.hovered = false
+                renderRow(face, rowState, false)
+            end)
+            row:GetPropertyChangedSignal("Visible"):Connect(function()
+                if not row.Visible then
+                    rowState.hovered = false
+                    renderRow(face, rowState, true)
+                end
             end)
             return row, face
         end
@@ -5358,6 +5383,7 @@ Components.Paragraph = (function()
         local padding = ctx.padding
         local theme = ctx.theme
         local F = ctx.F
+        local GEO = ctx.GEO
         local registerSearch = ctx.registerSearch
         local finishElement = ctx.finishElement
 
@@ -5376,7 +5402,7 @@ Components.Paragraph = (function()
                 Text = tostring(cfg.Text or ""),
                 Parent = section.Rows,
             })
-            padding(lbl, 2, 2, 2, 12)
+            padding(lbl, 2, GEO.RowPad, 2, GEO.RowPad)
             registerSearch(lbl, cfg.Text, section)
             local p = { Label = lbl }
             function p:Set(text)

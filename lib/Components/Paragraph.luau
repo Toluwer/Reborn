@@ -3,6 +3,7 @@ return function(ctx)
     local padding = ctx.padding
     local theme = ctx.theme
     local F = ctx.F
+    local GEO = ctx.GEO
     local registerSearch = ctx.registerSearch
     local finishElement = ctx.finishElement
 
@@ -21,7 +22,7 @@ return function(ctx)
             Text = tostring(cfg.Text or ""),
             Parent = section.Rows,
         })
-        padding(lbl, 2, 2, 2, 12)
+        padding(lbl, 2, GEO.RowPad, 2, GEO.RowPad)
         registerSearch(lbl, cfg.Text, section)
         local p = { Label = lbl }
         function p:Set(text)

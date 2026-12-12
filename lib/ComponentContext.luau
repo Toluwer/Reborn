@@ -7,13 +7,24 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     local killTween = Core.killTween
     local closeAllPops = popovers.CloseAll
 
-    local disabledRows = setmetatable({}, { __mode = "k" })
+    local rowStates = setmetatable({}, { __mode = "k" })
 
-    local function setRowDim(row, face, d)
-        disabledRows[row] = d or nil
-        killTween(face, "BackgroundColor3")
-        face.BackgroundColor3 = theme.Overlay
-        face.BackgroundTransparency = d and 0.3 or 0
+    local function renderRow(face, state, immediate)
+        local color = state.hovered and not state.disabled and theme.RowHover or theme.Overlay
+        if immediate then
+            killTween(face, "BackgroundColor3")
+            face.BackgroundColor3 = color
+        else
+            tween(face, 0.12, { BackgroundColor3 = color })
+        end
+        face.BackgroundTransparency = state.disabled and 0.3 or 0
+    end
+
+    local function setRowDim(row, face, disabled)
+        local rowState = rowStates[row]
+        if not rowState then return end
+        rowState.disabled = disabled
+        renderRow(face, rowState, true)
     end
 
     local function makeRow(section, h, w)
@@ -24,7 +35,6 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             ZIndex = 1,
             Parent = section.Rows,
         })
-        corner(row, 6)
         local face = New("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
@@ -32,13 +42,22 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             BorderSizePixel = 0,
             Parent = row,
         })
-        corner(face, 6)
+        corner(face, GEO.RowRadius)
+        local rowState = { hovered = false, disabled = false }
+        rowStates[row] = rowState
         row.MouseEnter:Connect(function()
-            if disabledRows[row] then return end
-            tween(face, 0.12, { BackgroundColor3 = theme.RowHover })
+            rowState.hovered = true
+            renderRow(face, rowState, false)
         end)
         row.MouseLeave:Connect(function()
-            tween(face, 0.12, { BackgroundColor3 = theme.Overlay })
+            rowState.hovered = false
+            renderRow(face, rowState, false)
+        end)
+        row:GetPropertyChangedSignal("Visible"):Connect(function()
+            if not row.Visible then
+                rowState.hovered = false
+                renderRow(face, rowState, true)
+            end
         end)
         return row, face
     end
