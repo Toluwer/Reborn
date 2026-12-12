@@ -194,7 +194,9 @@ return function(context, tabsHolder, content, popovers)
             TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
+            BorderSizePixel = 0,
             Parent = tabsHolder,
         })
         corner(btn, 6)
@@ -213,7 +215,7 @@ return function(context, tabsHolder, content, popovers)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ClipsDescendants = true,
-            ScrollBarThickness = 8,
+            ScrollBarThickness = 4,
             ScrollBarImageColor3 = theme.LineStrong,
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -244,25 +246,29 @@ return function(context, tabsHolder, content, popovers)
             _pageList = pageList,
         }
 
+        local hovered = false
+        local selected = false
+        local function render()
+            local foreground = (selected or hovered) and theme.Text or theme.TextMuted
+            tween(btn, 0.12, {
+                BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
+                BackgroundTransparency = (selected or hovered) and 0 or 1,
+                TextColor3 = foreground,
+            })
+            if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
+            btn.FontFace = selected and F.Semibold or F.Medium
+        end
         local function setActive(active)
-            if ic then tween(ic, 0.12, { ImageColor3 = active and theme.Text or theme.TextMuted }) end
-            tween(btn, 0.12, { BackgroundTransparency = active and 0 or 1 })
-            tween(btn, 0.12, { TextColor3 = active and theme.Text or theme.TextMuted })
-            btn.FontFace = active and F.Semibold or F.Medium
+            selected = active
+            render()
         end
         btn.MouseEnter:Connect(function()
-            if state.activeTab ~= tab then
-                tween(btn, 0.12, { BackgroundTransparency = 0 })
-                tween(btn, 0.12, { TextColor3 = theme.Text })
-                if ic then tween(ic, 0.12, { ImageColor3 = theme.Text }) end
-            end
+            hovered = true
+            render()
         end)
         btn.MouseLeave:Connect(function()
-            if state.activeTab ~= tab then
-                tween(btn, 0.12, { BackgroundTransparency = 1 })
-                tween(btn, 0.12, { TextColor3 = theme.TextMuted })
-                if ic then tween(ic, 0.12, { ImageColor3 = theme.TextMuted }) end
-            end
+            hovered = false
+            render()
         end)
         btn.Activated:Connect(function()
             switchTab(tab)

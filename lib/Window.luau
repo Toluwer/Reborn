@@ -262,14 +262,32 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = bodyGroup,
         })
 
-        local tabsHolder = New("Frame", {
-            Size = UDim2.new(1, 0, 1, 0),
+        local tabScroller = New("ScrollingFrame", {
+            Position = UDim2.fromOffset(0, 10),
+            Size = UDim2.new(1, 0, 1, -20),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             ClipsDescendants = true,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = theme.LineStrong,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            CanvasSize = UDim2.fromOffset(0, 0),
             Parent = sidebar,
         })
-        padding(tabsHolder, 10, 10, 10, 10)
-        list(tabsHolder, 3)
+        local tabsHolder = New("Frame", {
+            Position = UDim2.fromOffset(10, 0),
+            Size = UDim2.new(1, -20, 0, 0),
+            BackgroundTransparency = 1,
+            Parent = tabScroller,
+        })
+        local tabLayout = list(tabsHolder, 3)
+        local function updateTabCanvas()
+            local height = tabLayout.AbsoluteContentSize.Y
+            tabsHolder.Size = UDim2.new(1, -20, 0, height)
+            tabScroller.CanvasSize = UDim2.fromOffset(0, height)
+        end
+        connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
+        updateTabCanvas()
 
         local content = New("Frame", {
             Position = UDim2.new(0, GEO.Sidebar + 1, 0, 0),

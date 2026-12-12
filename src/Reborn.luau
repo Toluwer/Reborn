@@ -1310,7 +1310,9 @@ local createNavigation = (function()
                 TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
                 AutoButtonColor = false,
+                BorderSizePixel = 0,
                 Parent = tabsHolder,
             })
             corner(btn, 6)
@@ -1329,7 +1331,7 @@ local createNavigation = (function()
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
-                ScrollBarThickness = 8,
+                ScrollBarThickness = 4,
                 ScrollBarImageColor3 = theme.LineStrong,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -1360,25 +1362,29 @@ local createNavigation = (function()
                 _pageList = pageList,
             }
 
+            local hovered = false
+            local selected = false
+            local function render()
+                local foreground = (selected or hovered) and theme.Text or theme.TextMuted
+                tween(btn, 0.12, {
+                    BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
+                    BackgroundTransparency = (selected or hovered) and 0 or 1,
+                    TextColor3 = foreground,
+                })
+                if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
+                btn.FontFace = selected and F.Semibold or F.Medium
+            end
             local function setActive(active)
-                if ic then tween(ic, 0.12, { ImageColor3 = active and theme.Text or theme.TextMuted }) end
-                tween(btn, 0.12, { BackgroundTransparency = active and 0 or 1 })
-                tween(btn, 0.12, { TextColor3 = active and theme.Text or theme.TextMuted })
-                btn.FontFace = active and F.Semibold or F.Medium
+                selected = active
+                render()
             end
             btn.MouseEnter:Connect(function()
-                if state.activeTab ~= tab then
-                    tween(btn, 0.12, { BackgroundTransparency = 0 })
-                    tween(btn, 0.12, { TextColor3 = theme.Text })
-                    if ic then tween(ic, 0.12, { ImageColor3 = theme.Text }) end
-                end
+                hovered = true
+                render()
             end)
             btn.MouseLeave:Connect(function()
-                if state.activeTab ~= tab then
-                    tween(btn, 0.12, { BackgroundTransparency = 1 })
-                    tween(btn, 0.12, { TextColor3 = theme.TextMuted })
-                    if ic then tween(ic, 0.12, { ImageColor3 = theme.TextMuted }) end
-                end
+                hovered = false
+                render()
             end)
             btn.Activated:Connect(function()
                 switchTab(tab)
@@ -3041,14 +3047,32 @@ local createWindow = (function()
                 Parent = bodyGroup,
             })
 
-            local tabsHolder = New("Frame", {
-                Size = UDim2.new(1, 0, 1, 0),
+            local tabScroller = New("ScrollingFrame", {
+                Position = UDim2.fromOffset(0, 10),
+                Size = UDim2.new(1, 0, 1, -20),
                 BackgroundTransparency = 1,
+                BorderSizePixel = 0,
                 ClipsDescendants = true,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = theme.LineStrong,
+                ScrollingDirection = Enum.ScrollingDirection.Y,
+                CanvasSize = UDim2.fromOffset(0, 0),
                 Parent = sidebar,
             })
-            padding(tabsHolder, 10, 10, 10, 10)
-            list(tabsHolder, 3)
+            local tabsHolder = New("Frame", {
+                Position = UDim2.fromOffset(10, 0),
+                Size = UDim2.new(1, -20, 0, 0),
+                BackgroundTransparency = 1,
+                Parent = tabScroller,
+            })
+            local tabLayout = list(tabsHolder, 3)
+            local function updateTabCanvas()
+                local height = tabLayout.AbsoluteContentSize.Y
+                tabsHolder.Size = UDim2.new(1, -20, 0, height)
+                tabScroller.CanvasSize = UDim2.fromOffset(0, height)
+            end
+            connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
+            updateTabCanvas()
 
             local content = New("Frame", {
                 Position = UDim2.new(0, GEO.Sidebar + 1, 0, 0),
