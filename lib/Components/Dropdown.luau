@@ -5,7 +5,6 @@ return function(ctx)
     local corner = ctx.corner
     local list = ctx.list
     local tween = ctx.tween
-    local completed = ctx.completed
     local measureText = ctx.measureText
     local theme = ctx.theme
     local GEO = ctx.GEO
@@ -25,15 +24,17 @@ return function(ctx)
     local function addDropdown(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local lbl = rowLabel(row, cfg.Text, 118)
+        local iconSize = 16
+        local iconGap = 6
+        local lbl = rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
 
-        local chev = icon(row, "chevron-down", 18, theme.TextFaint)
+        local chev = icon(row, "chevron-down", iconSize, theme.TextFaint)
         chev.AnchorPoint = Vector2.new(1, 0.5)
         chev.Position = UDim2.new(1, -GEO.RowPad, 0.5, 0)
 
         local val = New("TextLabel", {
             AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -GEO.RowPad - 18 - 7, 0.5, 0),
+            Position = UDim2.new(1, -GEO.RowPad - iconSize - iconGap, 0.5, 0),
             Size = UDim2.new(0, 60, 0, 16),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
@@ -68,42 +69,38 @@ return function(ctx)
             if initial == nil then initial = "" end
             dd = { Value = initial }
         end
-        local popH = 10 + math.max(#options, 1) * GEO.OptH
+        local function popupHeight()
+            local count = math.clamp(#options, 1, GEO.PopupMaxRows)
+            return GEO.PopupInset * 2 + count * GEO.OptH + (count - 1) * GEO.PopupGap
+        end
+        local popH = popupHeight()
         local pop = New("Frame", {
             ClipsDescendants = true,
             Position = UDim2.new(0, 0, 1, 6),
             Size = UDim2.new(1, 0, 0, popH),
-            BackgroundTransparency = 1,
+            BackgroundColor3 = theme.Overlay,
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 25,
             Parent = row,
         })
-        corner(pop, 8)
-        local popFace = New("Frame", {
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Overlay,
-            BorderSizePixel = 0,
-            Parent = pop,
-        })
-        corner(popFace, 6)
+        corner(pop, GEO.PopupRadius)
         local listScroll = New("ScrollingFrame", {
-            Position = UDim2.new(0, 5, 0, 5),
-            Size = UDim2.new(1, -10, 1, -10),
+            Position = UDim2.fromOffset(GEO.PopupInset, GEO.PopupInset),
+            Size = UDim2.new(1, -GEO.PopupInset * 2, 1, -GEO.PopupInset * 2),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ScrollBarThickness = 4,
+            ScrollBarThickness = 3,
+            VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
             ScrollBarImageColor3 = theme.LineStrong,
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            Parent = popFace,
+            Parent = pop,
         })
-        list(listScroll, 0)
+        list(listScroll, GEO.PopupGap)
         local emptyLbl = New("TextLabel", {
-            Position = UDim2.new(0, 10, 0, 0),
-            Size = UDim2.new(1, -16, 0, GEO.OptH),
+            Size = UDim2.new(1, 0, 0, GEO.OptH),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
@@ -113,6 +110,7 @@ return function(ctx)
             Visible = #options == 0,
             Parent = listScroll,
         })
+        ctx.padding(emptyLbl, 0, 8, 0, 8)
         dd._open = false
         local optBtns = {}
         local function syncValue()
@@ -140,23 +138,33 @@ return function(ctx)
         local function refreshChecks()
             for _, option in ipairs(optBtns) do
                 local selected = isSelected(option._text)
-                option._chk.Visible = selected
-                option._txt.TextColor3 = selected and theme.Text or theme.TextMuted
+                option._render(selected)
             end
         end
 
         local displayedText = nil
+        local desiredWidth = 0
+        local function layoutValue()
+            local reserved = GEO.RowPad * 2 + iconSize + iconGap + GEO.ControlGap
+            local available = math.max(0, row.AbsoluteSize.X - reserved)
+            local width = math.min(desiredWidth, math.floor(available * 0.5))
+            val.Size = UDim2.fromOffset(width, 16)
+            lbl.Size = UDim2.new(1, -reserved - width, 0, 16)
+            val.Visible = width > 0
+        end
+        row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutValue)
         local function syncAll()
             if multi then syncValue() end
             refreshChecks()
             local text = displayText()
+            if text == "" then text = "None" end
             if displayedText == text then return end
             displayedText = text
             val.Text = text
-            local width = clamp(measureText(text, 13, F.Medium), 24, 160)
-            if displayedText ~= text then return end
-            val.Size = UDim2.new(0, width, 0, 16)
-            lbl.Size = UDim2.new(1, -(GEO.RowPad + 47 + width), 0, 16)
+            local width = clamp(math.ceil(measureText(text, 13, F.Medium)), 24, 160)
+            if not row.Parent or displayedText ~= text then return end
+            desiredWidth = width
+            layoutValue()
         end
 
         local function emitSelection()
@@ -202,15 +210,16 @@ return function(ctx)
         local function buildOption(i, opt)
             local otext = tostring(opt)
             local ob = New("TextButton", {
-                Size = UDim2.new(1, -6, 0, GEO.OptH),
+                Size = UDim2.new(1, 0, 0, GEO.OptH),
                 BackgroundTransparency = 1,
+                BorderSizePixel = 0,
                 BackgroundColor3 = theme.OptionHover,
                 Text = "",
                 AutoButtonColor = false,
                 LayoutOrder = i,
                 Parent = listScroll,
             })
-            corner(ob, 6)
+            corner(ob, GEO.ControlRadius)
             local ot = New("TextLabel", {
                 Position = UDim2.new(0, 10, 0, 0),
                 Size = UDim2.new(1, -44, 1, 0),
@@ -228,13 +237,21 @@ return function(ctx)
             chk.Position = UDim2.new(1, -10, 0.5, 0)
             chk.Visible = false
 
+            local hovered = false
+            local function renderOption(selected)
+                chk.Visible = selected
+                tween(ob, 0.1, {
+                    BackgroundTransparency = hovered and 0 or selected and 0.35 or 1,
+                })
+                tween(ot, 0.1, { TextColor3 = (selected or hovered) and theme.Text or theme.TextMuted })
+            end
             ob.MouseEnter:Connect(function()
-                tween(ob, 0.1, { BackgroundTransparency = 0 })
-                tween(ot, 0.1, { TextColor3 = theme.Text })
+                hovered = true
+                renderOption(isSelected(otext))
             end)
             ob.MouseLeave:Connect(function()
-                tween(ob, 0.1, { BackgroundTransparency = 1 })
-                tween(ot, 0.1, { TextColor3 = isSelected(otext) and theme.Text or theme.TextMuted })
+                hovered = false
+                renderOption(isSelected(otext))
             end)
             ob.Activated:Connect(function()
                 if not dd._open then return end
@@ -249,7 +266,7 @@ return function(ctx)
                 if not multi then setOpen(false) end
                 emitSelection()
             end)
-            table.insert(optBtns, { _btn = ob, _txt = ot, _chk = chk, _text = otext })
+            table.insert(optBtns, { _btn = ob, _text = otext, _render = renderOption })
         end
         for i, opt in ipairs(options) do
             buildOption(i, opt)
@@ -324,8 +341,7 @@ return function(ctx)
             for i, opt in ipairs(options) do
                 buildOption(i, opt)
             end
-            popH = 10 + math.max(#options, 1) * GEO.OptH
-            pop.Size = UDim2.new(1, 0, 0, popH)
+            popH = popupHeight()
             emptyLbl.Visible = #options == 0
             syncAll()
             local searchText = tostring(cfg.Text or "")

@@ -60,6 +60,10 @@ local Theme = (function()
         RailH        = 4,
         HandleD      = 12,
         OptH         = 30,
+        PopupRadius  = 8,
+        PopupInset   = 6,
+        PopupGap     = 2,
+        PopupMaxRows = 7,
         ChipH        = 24,
         ChipMinW     = 40,
         ChipMaxW     = 128,
@@ -4223,7 +4227,6 @@ Components.Dropdown = (function()
         local corner = ctx.corner
         local list = ctx.list
         local tween = ctx.tween
-        local completed = ctx.completed
         local measureText = ctx.measureText
         local theme = ctx.theme
         local GEO = ctx.GEO
@@ -4243,15 +4246,17 @@ Components.Dropdown = (function()
         local function addDropdown(section, cfg)
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-            local lbl = rowLabel(row, cfg.Text, 118)
+            local iconSize = 16
+            local iconGap = 6
+            local lbl = rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
 
-            local chev = icon(row, "chevron-down", 18, theme.TextFaint)
+            local chev = icon(row, "chevron-down", iconSize, theme.TextFaint)
             chev.AnchorPoint = Vector2.new(1, 0.5)
             chev.Position = UDim2.new(1, -GEO.RowPad, 0.5, 0)
 
             local val = New("TextLabel", {
                 AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -GEO.RowPad - 18 - 7, 0.5, 0),
+                Position = UDim2.new(1, -GEO.RowPad - iconSize - iconGap, 0.5, 0),
                 Size = UDim2.new(0, 60, 0, 16),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
@@ -4286,42 +4291,38 @@ Components.Dropdown = (function()
                 if initial == nil then initial = "" end
                 dd = { Value = initial }
             end
-            local popH = 10 + math.max(#options, 1) * GEO.OptH
+            local function popupHeight()
+                local count = math.clamp(#options, 1, GEO.PopupMaxRows)
+                return GEO.PopupInset * 2 + count * GEO.OptH + (count - 1) * GEO.PopupGap
+            end
+            local popH = popupHeight()
             local pop = New("Frame", {
                 ClipsDescendants = true,
                 Position = UDim2.new(0, 0, 1, 6),
                 Size = UDim2.new(1, 0, 0, popH),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = theme.Overlay,
                 BorderSizePixel = 0,
                 Visible = false,
                 ZIndex = 25,
                 Parent = row,
             })
-            corner(pop, 8)
-            local popFace = New("Frame", {
-                Position = UDim2.new(0, 0, 0, 0),
-                Size = UDim2.new(1, 0, 1, 0),
-                BackgroundColor3 = theme.Overlay,
-                BorderSizePixel = 0,
-                Parent = pop,
-            })
-            corner(popFace, 6)
+            corner(pop, GEO.PopupRadius)
             local listScroll = New("ScrollingFrame", {
-                Position = UDim2.new(0, 5, 0, 5),
-                Size = UDim2.new(1, -10, 1, -10),
+                Position = UDim2.fromOffset(GEO.PopupInset, GEO.PopupInset),
+                Size = UDim2.new(1, -GEO.PopupInset * 2, 1, -GEO.PopupInset * 2),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ScrollBarThickness = 4,
+                ScrollBarThickness = 3,
+                VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
                 ScrollBarImageColor3 = theme.LineStrong,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                Parent = popFace,
+                Parent = pop,
             })
-            list(listScroll, 0)
+            list(listScroll, GEO.PopupGap)
             local emptyLbl = New("TextLabel", {
-                Position = UDim2.new(0, 10, 0, 0),
-                Size = UDim2.new(1, -16, 0, GEO.OptH),
+                Size = UDim2.new(1, 0, 0, GEO.OptH),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 13,
@@ -4331,6 +4332,7 @@ Components.Dropdown = (function()
                 Visible = #options == 0,
                 Parent = listScroll,
             })
+            ctx.padding(emptyLbl, 0, 8, 0, 8)
             dd._open = false
             local optBtns = {}
             local function syncValue()
@@ -4358,23 +4360,33 @@ Components.Dropdown = (function()
             local function refreshChecks()
                 for _, option in ipairs(optBtns) do
                     local selected = isSelected(option._text)
-                    option._chk.Visible = selected
-                    option._txt.TextColor3 = selected and theme.Text or theme.TextMuted
+                    option._render(selected)
                 end
             end
 
             local displayedText = nil
+            local desiredWidth = 0
+            local function layoutValue()
+                local reserved = GEO.RowPad * 2 + iconSize + iconGap + GEO.ControlGap
+                local available = math.max(0, row.AbsoluteSize.X - reserved)
+                local width = math.min(desiredWidth, math.floor(available * 0.5))
+                val.Size = UDim2.fromOffset(width, 16)
+                lbl.Size = UDim2.new(1, -reserved - width, 0, 16)
+                val.Visible = width > 0
+            end
+            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutValue)
             local function syncAll()
                 if multi then syncValue() end
                 refreshChecks()
                 local text = displayText()
+                if text == "" then text = "None" end
                 if displayedText == text then return end
                 displayedText = text
                 val.Text = text
-                local width = clamp(measureText(text, 13, F.Medium), 24, 160)
-                if displayedText ~= text then return end
-                val.Size = UDim2.new(0, width, 0, 16)
-                lbl.Size = UDim2.new(1, -(GEO.RowPad + 47 + width), 0, 16)
+                local width = clamp(math.ceil(measureText(text, 13, F.Medium)), 24, 160)
+                if not row.Parent or displayedText ~= text then return end
+                desiredWidth = width
+                layoutValue()
             end
 
             local function emitSelection()
@@ -4420,15 +4432,16 @@ Components.Dropdown = (function()
             local function buildOption(i, opt)
                 local otext = tostring(opt)
                 local ob = New("TextButton", {
-                    Size = UDim2.new(1, -6, 0, GEO.OptH),
+                    Size = UDim2.new(1, 0, 0, GEO.OptH),
                     BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
                     BackgroundColor3 = theme.OptionHover,
                     Text = "",
                     AutoButtonColor = false,
                     LayoutOrder = i,
                     Parent = listScroll,
                 })
-                corner(ob, 6)
+                corner(ob, GEO.ControlRadius)
                 local ot = New("TextLabel", {
                     Position = UDim2.new(0, 10, 0, 0),
                     Size = UDim2.new(1, -44, 1, 0),
@@ -4446,13 +4459,21 @@ Components.Dropdown = (function()
                 chk.Position = UDim2.new(1, -10, 0.5, 0)
                 chk.Visible = false
 
+                local hovered = false
+                local function renderOption(selected)
+                    chk.Visible = selected
+                    tween(ob, 0.1, {
+                        BackgroundTransparency = hovered and 0 or selected and 0.35 or 1,
+                    })
+                    tween(ot, 0.1, { TextColor3 = (selected or hovered) and theme.Text or theme.TextMuted })
+                end
                 ob.MouseEnter:Connect(function()
-                    tween(ob, 0.1, { BackgroundTransparency = 0 })
-                    tween(ot, 0.1, { TextColor3 = theme.Text })
+                    hovered = true
+                    renderOption(isSelected(otext))
                 end)
                 ob.MouseLeave:Connect(function()
-                    tween(ob, 0.1, { BackgroundTransparency = 1 })
-                    tween(ot, 0.1, { TextColor3 = isSelected(otext) and theme.Text or theme.TextMuted })
+                    hovered = false
+                    renderOption(isSelected(otext))
                 end)
                 ob.Activated:Connect(function()
                     if not dd._open then return end
@@ -4467,7 +4488,7 @@ Components.Dropdown = (function()
                     if not multi then setOpen(false) end
                     emitSelection()
                 end)
-                table.insert(optBtns, { _btn = ob, _txt = ot, _chk = chk, _text = otext })
+                table.insert(optBtns, { _btn = ob, _text = otext, _render = renderOption })
             end
             for i, opt in ipairs(options) do
                 buildOption(i, opt)
@@ -4542,8 +4563,7 @@ Components.Dropdown = (function()
                 for i, opt in ipairs(options) do
                     buildOption(i, opt)
                 end
-                popH = 10 + math.max(#options, 1) * GEO.OptH
-                pop.Size = UDim2.new(1, 0, 0, popH)
+                popH = popupHeight()
                 emptyLbl.Visible = #options == 0
                 syncAll()
                 local searchText = tostring(cfg.Text or "")
@@ -4799,7 +4819,6 @@ Components.ColorPicker = (function()
         local corner = ctx.corner
         local padding = ctx.padding
         local tween = ctx.tween
-        local completed = ctx.completed
         local measureText = ctx.measureText
         local colorToHex = ctx.colorToHex
         local hexToColor = ctx.hexToColor
@@ -4820,7 +4839,7 @@ Components.ColorPicker = (function()
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
             local hexW = rnd(math.max(44, measureText(colorToHex(theme.Accent), 12, F.Mono)))
-            local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + 22)
+            local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + GEO.RowPad + GEO.ControlGap)
 
             local trigger = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 0.5),
@@ -4848,21 +4867,23 @@ Components.ColorPicker = (function()
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, 0, 0.5, 0),
                 Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = theme.Accent,
                 BorderSizePixel = 0,
                 ZIndex = 6,
                 Parent = trigger,
             })
-            corner(swatch, 6)
-            local swatchFace = New("Frame", {
-                Position = UDim2.new(0, 0, 0, 0),
-                Size = UDim2.new(1, 0, 1, 0),
-                BackgroundColor3 = theme.Accent,
-                BorderSizePixel = 0,
-                ZIndex = 1,
-                Parent = swatch,
-            })
-            corner(swatchFace, 6)
+            corner(swatch, GEO.ControlRadius)
+            local function layoutTrigger()
+                local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+                local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
+                local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
+                trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
+                trigger.Visible = width >= GEO.Swatch
+                hexLbl.Visible = showHex
+                lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
+            end
+            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+            layoutTrigger()
 
             local popH = 22 + GEO.SVH + 10 + GEO.Swatch
             local pop = New("Frame", {
@@ -4870,25 +4891,24 @@ Components.ColorPicker = (function()
                 AnchorPoint = Vector2.new(1, 0),
                 Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH + 6),
                 Size = UDim2.new(0, GEO.PopW, 0, popH),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = theme.Overlay,
                 BorderSizePixel = 0,
                 Visible = false,
                 ZIndex = 25,
                 Parent = row,
             })
-            corner(pop, 6)
+            corner(pop, GEO.PopupRadius)
             local popFace = New("Frame", {
-                Position = UDim2.new(0, 0, 0, 0),
-                Size = UDim2.new(1, 0, 1, 0),
-                BackgroundColor3 = theme.Overlay,
+                Position = UDim2.fromOffset(10, 10),
+                Size = UDim2.new(1, -20, 1, -20),
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 Parent = pop,
             })
-            corner(popFace, 6)
-            padding(popFace, 10, 10, 10, 10)
 
             local sv = New("Frame", {
-                Size = UDim2.new(1, -(GEO.HueW + 10), 0, GEO.SVH),
+                Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10),
+                Active = true,
                 BackgroundColor3 = Color3.new(0, 0, 0),
                 BorderSizePixel = 0,
                 Parent = popFace,
@@ -4922,7 +4942,8 @@ Components.ColorPicker = (function()
                 Parent = svDark,
             })
             local dot = New("Frame", {
-                Size = UDim2.new(0, 14, 0, 14),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Size = UDim2.fromOffset(14, 14),
                 BackgroundColor3 = Color3.new(0, 0, 0),
                 BorderSizePixel = 0,
                 ZIndex = 3,
@@ -4941,7 +4962,8 @@ Components.ColorPicker = (function()
             local hue = New("Frame", {
                 AnchorPoint = Vector2.new(1, 0),
                 Position = UDim2.new(1, 0, 0, 0),
-                Size = UDim2.new(0, GEO.HueW, 0, GEO.SVH),
+                Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10),
+                Active = true,
                 BackgroundColor3 = Color3.new(1, 1, 1),
                 BorderSizePixel = 0,
                 Parent = popFace,
@@ -4961,14 +4983,15 @@ Components.ColorPicker = (function()
                 Parent = hue,
             })
             local hdot = New("Frame", {
-                Position = UDim2.new(0, -2, 0, 0),
-                Size = UDim2.new(0, 18, 0, 18),
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0),
+                Size = UDim2.fromOffset(GEO.HueW + 4, 8),
                 BackgroundColor3 = Color3.new(0, 0, 0),
                 BorderSizePixel = 0,
                 ZIndex = 3,
                 Parent = hue,
             })
-            corner(hdot, 9)
+            corner(hdot, 4)
             local hdotFace = New("Frame", {
                 Position = UDim2.new(0, 1, 0, 1),
                 Size = UDim2.new(1, -2, 1, -2),
@@ -4976,10 +4999,11 @@ Components.ColorPicker = (function()
                 BorderSizePixel = 0,
                 Parent = hdot,
             })
-            corner(hdotFace, 8)
+            corner(hdotFace, 3)
 
             local preview = New("Frame", {
-                Position = UDim2.new(0, 0, 0, GEO.SVH + 10),
+                AnchorPoint = Vector2.new(0, 1),
+                Position = UDim2.fromScale(0, 1),
                 Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
@@ -4995,7 +5019,8 @@ Components.ColorPicker = (function()
             })
             corner(previewFace, 6)
             New("TextLabel", {
-                Position = UDim2.new(0, GEO.Swatch + 10, 0, GEO.SVH + 10),
+                AnchorPoint = Vector2.new(0, 1),
+                Position = UDim2.new(0, GEO.Swatch + 10, 1, 0),
                 Size = UDim2.new(0, 0, 0, GEO.Swatch),
                 BackgroundTransparency = 1,
                 FontFace = F.Mono,
@@ -5006,8 +5031,8 @@ Components.ColorPicker = (function()
                 Parent = popFace,
             })
             local hexVal = New("TextLabel", {
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, 0, 0, GEO.SVH + 10),
+                AnchorPoint = Vector2.new(1, 1),
+                Position = UDim2.fromScale(1, 1),
                 Size = UDim2.new(0, rnd(math.max(52, measureText(colorToHex(theme.Accent), 12, F.Mono))), 0, GEO.Swatch),
                 BackgroundTransparency = 1,
                 FontFace = F.Mono,
@@ -5030,11 +5055,11 @@ Components.ColorPicker = (function()
                 if renderedHue ~= h then
                     renderedHue = h
                     svGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHSV(h, 1, 1))
-                    hdot.Position = UDim2.new(0, -2, 0, clamp(rnd(h * GEO.SVH) - 9, 0, GEO.SVH - 18))
+                    hdot.Position = UDim2.fromScale(0.5, h)
                 end
-                local svw = GEO.PopW - 22 - GEO.HueW - 10
-                dot.Position = UDim2.new(0, clamp(rnd(s * svw) - 7, 0, svw - 14), 0, clamp(rnd((1 - v) * GEO.SVH) - 7, 0, GEO.SVH - 14))
-                swatchFace.BackgroundColor3 = color
+                dot.Position = UDim2.fromScale(s, 1 - v)
+                dotFace.BackgroundColor3 = color
+                swatch.BackgroundColor3 = color
                 previewFace.BackgroundColor3 = color
                 if hexLbl.Text ~= hex then
                     hexLbl.Text = hex
@@ -5128,7 +5153,7 @@ Components.ColorPicker = (function()
                 if disabled and open then setOpen(false) end
                 lbl.TextTransparency = disabled and 0.5 or 0
                 hexLbl.TextTransparency = disabled and 0.5 or 0
-                swatchFace.BackgroundTransparency = disabled and 0.45 or 0
+                swatch.BackgroundTransparency = disabled and 0.45 or 0
             end
             return finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
         end

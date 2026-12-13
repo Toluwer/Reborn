@@ -7,7 +7,6 @@ return function(ctx)
     local corner = ctx.corner
     local padding = ctx.padding
     local tween = ctx.tween
-    local completed = ctx.completed
     local measureText = ctx.measureText
     local colorToHex = ctx.colorToHex
     local hexToColor = ctx.hexToColor
@@ -28,7 +27,7 @@ return function(ctx)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
         local hexW = rnd(math.max(44, measureText(colorToHex(theme.Accent), 12, F.Mono)))
-        local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + 22)
+        local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + GEO.RowPad + GEO.ControlGap)
 
         local trigger = New("TextButton", {
             AnchorPoint = Vector2.new(1, 0.5),
@@ -56,21 +55,23 @@ return function(ctx)
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, 0, 0.5, 0),
             Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
-            BackgroundTransparency = 1,
+            BackgroundColor3 = theme.Accent,
             BorderSizePixel = 0,
             ZIndex = 6,
             Parent = trigger,
         })
-        corner(swatch, 6)
-        local swatchFace = New("Frame", {
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Accent,
-            BorderSizePixel = 0,
-            ZIndex = 1,
-            Parent = swatch,
-        })
-        corner(swatchFace, 6)
+        corner(swatch, GEO.ControlRadius)
+        local function layoutTrigger()
+            local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+            local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
+            local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
+            trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
+            trigger.Visible = width >= GEO.Swatch
+            hexLbl.Visible = showHex
+            lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
+        end
+        row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+        layoutTrigger()
 
         local popH = 22 + GEO.SVH + 10 + GEO.Swatch
         local pop = New("Frame", {
@@ -78,25 +79,24 @@ return function(ctx)
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH + 6),
             Size = UDim2.new(0, GEO.PopW, 0, popH),
-            BackgroundTransparency = 1,
+            BackgroundColor3 = theme.Overlay,
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 25,
             Parent = row,
         })
-        corner(pop, 6)
+        corner(pop, GEO.PopupRadius)
         local popFace = New("Frame", {
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Overlay,
+            Position = UDim2.fromOffset(10, 10),
+            Size = UDim2.new(1, -20, 1, -20),
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = pop,
         })
-        corner(popFace, 6)
-        padding(popFace, 10, 10, 10, 10)
 
         local sv = New("Frame", {
-            Size = UDim2.new(1, -(GEO.HueW + 10), 0, GEO.SVH),
+            Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10),
+            Active = true,
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             Parent = popFace,
@@ -130,7 +130,8 @@ return function(ctx)
             Parent = svDark,
         })
         local dot = New("Frame", {
-            Size = UDim2.new(0, 14, 0, 14),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(14, 14),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             ZIndex = 3,
@@ -149,7 +150,8 @@ return function(ctx)
         local hue = New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0, GEO.HueW, 0, GEO.SVH),
+            Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10),
+            Active = true,
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             Parent = popFace,
@@ -169,14 +171,15 @@ return function(ctx)
             Parent = hue,
         })
         local hdot = New("Frame", {
-            Position = UDim2.new(0, -2, 0, 0),
-            Size = UDim2.new(0, 18, 0, 18),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0),
+            Size = UDim2.fromOffset(GEO.HueW + 4, 8),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             ZIndex = 3,
             Parent = hue,
         })
-        corner(hdot, 9)
+        corner(hdot, 4)
         local hdotFace = New("Frame", {
             Position = UDim2.new(0, 1, 0, 1),
             Size = UDim2.new(1, -2, 1, -2),
@@ -184,10 +187,11 @@ return function(ctx)
             BorderSizePixel = 0,
             Parent = hdot,
         })
-        corner(hdotFace, 8)
+        corner(hdotFace, 3)
 
         local preview = New("Frame", {
-            Position = UDim2.new(0, 0, 0, GEO.SVH + 10),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.fromScale(0, 1),
             Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
@@ -203,7 +207,8 @@ return function(ctx)
         })
         corner(previewFace, 6)
         New("TextLabel", {
-            Position = UDim2.new(0, GEO.Swatch + 10, 0, GEO.SVH + 10),
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, GEO.Swatch + 10, 1, 0),
             Size = UDim2.new(0, 0, 0, GEO.Swatch),
             BackgroundTransparency = 1,
             FontFace = F.Mono,
@@ -214,8 +219,8 @@ return function(ctx)
             Parent = popFace,
         })
         local hexVal = New("TextLabel", {
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, 0, 0, GEO.SVH + 10),
+            AnchorPoint = Vector2.new(1, 1),
+            Position = UDim2.fromScale(1, 1),
             Size = UDim2.new(0, rnd(math.max(52, measureText(colorToHex(theme.Accent), 12, F.Mono))), 0, GEO.Swatch),
             BackgroundTransparency = 1,
             FontFace = F.Mono,
@@ -238,11 +243,11 @@ return function(ctx)
             if renderedHue ~= h then
                 renderedHue = h
                 svGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHSV(h, 1, 1))
-                hdot.Position = UDim2.new(0, -2, 0, clamp(rnd(h * GEO.SVH) - 9, 0, GEO.SVH - 18))
+                hdot.Position = UDim2.fromScale(0.5, h)
             end
-            local svw = GEO.PopW - 22 - GEO.HueW - 10
-            dot.Position = UDim2.new(0, clamp(rnd(s * svw) - 7, 0, svw - 14), 0, clamp(rnd((1 - v) * GEO.SVH) - 7, 0, GEO.SVH - 14))
-            swatchFace.BackgroundColor3 = color
+            dot.Position = UDim2.fromScale(s, 1 - v)
+            dotFace.BackgroundColor3 = color
+            swatch.BackgroundColor3 = color
             previewFace.BackgroundColor3 = color
             if hexLbl.Text ~= hex then
                 hexLbl.Text = hex
@@ -336,7 +341,7 @@ return function(ctx)
             if disabled and open then setOpen(false) end
             lbl.TextTransparency = disabled and 0.5 or 0
             hexLbl.TextTransparency = disabled and 0.5 or 0
-            swatchFace.BackgroundTransparency = disabled and 0.45 or 0
+            swatch.BackgroundTransparency = disabled and 0.45 or 0
         end
         return finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
     end
