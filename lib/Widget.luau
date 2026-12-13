@@ -6,8 +6,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     local completed = Core.completed
     local F = Theme.Fonts
     local GEO = Theme.Geometry
-    local HEADER = 34
-    local INSET = 8
+    local HEADER = GEO.WidgetHeader
+    local INSET = GEO.WidgetInset
+    local BUTTON = GEO.WidgetBtnW
 
     local function viewportSize()
         local camera = workspace.CurrentCamera
@@ -78,9 +79,16 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             Parent = panel,
         })
+        local separator = New("Frame", {
+            Position = UDim2.new(0, 0, 1, -1),
+            Size = UDim2.new(1, 0, 0, 1),
+            BackgroundColor3 = theme.Line,
+            BorderSizePixel = 0,
+            Parent = header,
+        })
         local title = New("TextLabel", {
-            Position = UDim2.fromOffset(12, 0),
-            Size = UDim2.new(1, -84, 1, 0),
+            Position = UDim2.fromOffset(GEO.RowPad, 0),
+            Size = UDim2.new(1, -BUTTON * 2 - GEO.RowPad * 2, 1, 0),
             BackgroundTransparency = 1,
             Text = tostring(config.Title or "Widget"),
             FontFace = F.Semibold,
@@ -91,39 +99,54 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = header,
         })
         local dragZone = New("TextButton", {
-            Size = UDim2.new(1, -70, 1, 0),
+            Size = UDim2.new(1, -BUTTON * 2, 1, 0),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
             Parent = header,
         })
-        local function headerButton(offsetX, name)
+        local function headerButton(offsetX, name, isClose)
             local button = New("TextButton", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, offsetX, 0.5, 0),
-                Size = UDim2.fromOffset(26, 26),
-                BackgroundColor3 = theme.RowHover,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, offsetX, 0, 0),
+                Size = UDim2.fromOffset(BUTTON, HEADER),
                 BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ClipsDescendants = true,
                 Text = "",
                 AutoButtonColor = false,
                 Parent = header,
             })
-            corner(button, 5)
-            local glyph = Icons.Create(button, name, 15, theme.TextMuted)
+            local extension = isClose and GEO.WindowRadius * 2 or 0
+            local highlight = New("Frame", {
+                Position = UDim2.fromOffset(-extension, 0),
+                Size = UDim2.new(1, extension, 1, extension),
+                BackgroundColor3 = isClose and theme.Error or theme.RowHover,
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = button,
+            })
+            if isClose then corner(highlight, GEO.WindowRadius) end
+            local glyph = Icons.Create(button, name, 16, theme.TextFaint)
             if glyph then
                 glyph.AnchorPoint = Vector2.new(0.5, 0.5)
                 glyph.Position = UDim2.fromScale(0.5, 0.5)
+                glyph.ZIndex = 2
             end
-            button.MouseEnter:Connect(function()
-                tween(button, 0.12, { BackgroundTransparency = 0 })
-            end)
-            button.MouseLeave:Connect(function()
-                tween(button, 0.12, { BackgroundTransparency = 1 })
-            end)
-            return button, glyph
+            local function hover(value)
+                tween(highlight, 0.12, { BackgroundTransparency = value and 0 or 1 })
+                if glyph then
+                    local color = value and (isClose and Color3.new(1, 1, 1) or theme.Text) or theme.TextFaint
+                    tween(glyph, 0.12, { ImageColor3 = color })
+                end
+            end
+            button.MouseEnter:Connect(function() hover(true) end)
+            button.MouseLeave:Connect(function() hover(false) end)
+            return button, glyph, highlight
         end
-        local collapseButton, chevron = headerButton(-34, "chevron-up")
-        local closeButton = headerButton(-5, "x")
+        local collapseButton, chevron = headerButton(-BUTTON, "chevron-up", false)
+        local closeButton, _, closeHighlight = headerButton(0, "x", true)
         local body = New("ScrollingFrame", {
             Position = UDim2.fromOffset(0, HEADER),
             Size = UDim2.new(1, 0, 1, -HEADER),
@@ -138,7 +161,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local rows = New("Frame", {
             Position = UDim2.fromOffset(INSET, INSET),
-            Size = UDim2.new(1, -INSET * 2 - 4, 0, 0),
+            Size = UDim2.new(1, -INSET * 2, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             Parent = body,
@@ -147,7 +170,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local grip = New("TextButton", {
             AnchorPoint = Vector2.new(1, 1),
             Position = UDim2.new(1, -2, 1, -2),
-            Size = UDim2.fromOffset(15, 15),
+            Size = UDim2.fromOffset(GEO.WidgetGrip, GEO.WidgetGrip),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
@@ -167,14 +190,23 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local hideTip, tipHover, disposeTooltip = createTooltip(Core, Theme, theme, state, gui, viewportSize)
         lifecycle.SetTooltips(hideTip, tipHover)
 
+        local bottomInset = config.Resizable ~= false and GEO.WidgetGrip + 2 or INSET
         local targetHeight = HEADER + INSET * 2
+        local targetWidth = width
         local generation = 0
+        local function contentHeight()
+            return layout.AbsoluteContentSize.Y + INSET + bottomInset
+        end
         local function constrainPosition()
-            killTween(panel, "Position")
             local viewport = viewportSize()
+            local minimum = state.min and HEADER or HEADER + math.min(contentHeight(), GEO.RowH + INSET + bottomInset)
             local x = math.clamp(panel.Position.X.Offset, 0, math.max(0, viewport.X - width))
-            local y = math.clamp(panel.Position.Y.Offset, 0, math.max(0, viewport.Y - HEADER))
-            panel.Position = UDim2.fromOffset(x, y)
+            local y = math.clamp(panel.Position.Y.Offset, 0, math.max(0, viewport.Y - minimum))
+            local position = UDim2.fromOffset(x, y)
+            if panel.Position ~= position then
+                killTween(panel, "Position")
+                panel.Position = position
+            end
         end
 
         local function updateLayout(animate)
@@ -182,16 +214,17 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local viewport = viewportSize()
             local limit = math.max(1, math.min(maxWidth, viewport.X - INSET * 2))
             width = math.clamp(width, math.min(minWidth, limit), limit)
-            local contentHeight = layout.AbsoluteContentSize.Y + INSET * 2
-            body.CanvasSize = UDim2.fromOffset(0, contentHeight)
-            local available = math.max(HEADER, math.min(maxHeight, viewport.Y - panel.Position.Y.Offset - INSET))
-            local height = state.min and HEADER or math.min(HEADER + contentHeight, available)
-            if targetHeight == height and panel.Size.X.Offset == width then
+            constrainPosition()
+            local content = contentHeight()
+            body.CanvasSize = UDim2.fromOffset(0, content)
+            local available = math.max(HEADER, math.min(maxHeight, viewport.Y - panel.Position.Y.Offset))
+            local height = state.min and HEADER or math.min(HEADER + content, available)
+            local size = UDim2.fromOffset(width, height)
+            if targetHeight == height and targetWidth == width and (animate or panel.Size == size) then
                 if state.min and panel.Size.Y.Offset == HEADER then body.Visible = false end
                 return
             end
-            targetHeight = height
-            local size = UDim2.fromOffset(width, height)
+            targetHeight, targetWidth = height, width
             if animate then
                 local transition = tween(panel, 0.20, { Size = size }, Enum.EasingStyle.Quart)
                 local current = generation
@@ -271,6 +304,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if state.listening then state.listening._cancel() end
             if not value then body.Visible = true end
             body.Interactable = not value
+            body.ScrollingEnabled = not value
+            separator.Visible = not value
+            closeHighlight.Size = UDim2.new(1, GEO.WindowRadius * 2, 1, value and 0 or GEO.WindowRadius * 2)
             grip.Visible = not value and config.Resizable ~= false
             if chevron then
                 tween(chevron, 0.20, { Rotation = value and 180 or 0 }, Enum.EasingStyle.Quart)
