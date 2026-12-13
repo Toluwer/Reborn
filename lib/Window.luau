@@ -475,6 +475,40 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end)
 
         local morphGeneration = 0
+        local headerFade = Core.fade(header)
+        local bodyFade = Core.fade(bodyGroup)
+
+        local function resetMorphContent()
+            headerFade.Reset()
+            bodyFade.Reset()
+            header.Visible = true
+            bodyGroup.Visible = true
+        end
+
+        local function fadeMorphContent(generation)
+            local function fadePart(part, fade)
+                if not part.Visible then return end
+                fade.Play(1, 0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, function()
+                    if generation == morphGeneration and state.min and not state.destroyed then
+                        part.Visible = false
+                    end
+                end)
+            end
+            fadePart(header, headerFade)
+            fadePart(bodyGroup, bodyFade)
+        end
+
+        local function revealMorphContent(generation)
+            if generation ~= morphGeneration or state.min or state.closed or state.destroyed then return end
+            local function revealPart(part, fade)
+                if not part.Visible then fade.Set(1) end
+                part.Visible = true
+                fade.Play(0, 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+            end
+            revealPart(header, headerFade)
+            revealPart(bodyGroup, bodyFade)
+        end
+
         local function setMinimized(m)
             if state.destroyed or state.min == m then return end
             if m and state.closed then return end
@@ -485,12 +519,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             state.min = m
             if m then
                 windowFade.Reset()
-                windowFrame.Interactable = true
+                windowFrame.Interactable = false
                 inputRouter.Cancel()
                 closeAllPops()
+                if state.listening then state.listening._cancel() end
                 grip.Visible = false
-                header.Visible = false
-                bodyGroup.Visible = false
                 minIcon.Visible = false
                 plusIcon.Visible = true
                 if not wasRestoring or not state.minPos then
@@ -500,33 +533,46 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 killTween(windowFrame, "Size")
                 local tw = pillRestW + 2
                 pillLayout.SetWidth(pillRestW)
-                morphingToPill = true
-                tween(windowFrame, 0.36, { Position = morphPosition(tw) }, Enum.EasingStyle.Quint)
-                local morph = tween(windowFrame, 0.36, {
-                    Size = UDim2.new(0, tw, 0, GEO.PillH + 2),
-                }, Enum.EasingStyle.Quint)
-                tween(winCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
-                tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
-                tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
-                completed(morph, function()
-                    if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
-                        morphingToPill = false
-                        local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
-                        local y = windowFrame.Position.Y.Offset + 1
-                        killTween(windowFrame, "Position")
-                        windowFrame.Visible = false
-                        snapPillRest()
-                        pill.Position = UDim2.new(0.5, center - viewportSize().X / 2, 0, y)
-                        pill.Visible = true
-                        if pill.Position ~= pillTarget then
-                            tween(pill, 0.20, { Position = pillTarget }, Enum.EasingStyle.Quint)
+                fadeMorphContent(generation)
+                task.delay(0.06, function()
+                    if generation ~= morphGeneration or not state.min or state.closed or state.destroyed then return end
+                    morphingToPill = true
+                    tween(windowFrame, 0.36, { Position = morphPosition(tw) }, Enum.EasingStyle.Quint)
+                    local morph = tween(windowFrame, 0.36, {
+                        Size = UDim2.new(0, tw, 0, GEO.PillH + 2),
+                    }, Enum.EasingStyle.Quint)
+                    tween(winCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
+                    tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
+                    tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
+                    completed(morph, function()
+                        if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
+                            morphingToPill = false
+                            header.Visible = false
+                            bodyGroup.Visible = false
+                            headerFade.Reset()
+                            bodyFade.Reset()
+                            local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
+                            local y = windowFrame.Position.Y.Offset + 1
+                            killTween(windowFrame, "Position")
+                            windowFrame.Visible = false
+                            snapPillRest()
+                            pill.Position = UDim2.new(0.5, center - viewportSize().X / 2, 0, y)
+                            pill.Visible = true
+                            if pill.Position ~= pillTarget then
+                                tween(pill, 0.20, { Position = pillTarget }, Enum.EasingStyle.Quint)
+                            end
                         end
-                    end
+                    end)
                 end)
             else
-                grip.Visible = true
-                header.Visible = true
-                bodyGroup.Visible = true
+                windowFrame.Interactable = false
+                local revealNow = windowFrame.Visible and header.Visible and bodyGroup.Visible and windowFrame.Size.Y.Offset >= H * 0.65
+                if not revealNow then
+                    header.Visible = false
+                    bodyGroup.Visible = false
+                    headerFade.Reset()
+                    bodyFade.Reset()
+                end
                 minIcon.Visible = true
                 plusIcon.Visible = false
                 killTween(windowFrame, "Position")
@@ -554,9 +600,17 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 tween(winCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                 tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                 tween(windowFrame, 0.3, { BackgroundColor3 = theme.Surface })
+                if revealNow then
+                    revealMorphContent(generation)
+                else
+                    task.delay(0.12, function() revealMorphContent(generation) end)
+                end
                 completed(restore, function()
-                    if generation == morphGeneration and not state.destroyed then
+                    if generation == morphGeneration and not state.destroyed and not state.closed then
                         state.restoring = false
+                        resetMorphContent()
+                        grip.Visible = true
+                        windowFrame.Interactable = true
                     end
                 end)
             end
@@ -577,8 +631,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 state.restoring = false
                 pill.Visible = false
                 grip.Visible = true
-                header.Visible = true
-                bodyGroup.Visible = true
+                resetMorphContent()
                 minIcon.Visible = true
                 plusIcon.Visible = false
                 killTween(windowFrame, "Position")

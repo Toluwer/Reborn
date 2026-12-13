@@ -48,6 +48,9 @@ return function(TweenService)
 
         detachTween(registry, animation)
         animation:Cancel()
+        if next(registry) == nil and liveTweens[instance] == registry then
+            liveTweens[instance] = nil
+        end
     end
 
     local function completed(animation, callback)

@@ -164,8 +164,7 @@ return function(context, tabsHolder, content, popovers)
         end
 
         if not reversing then
-            outgoing.Position = UDim2.new(0, 0, 0, 0)
-            incoming.Position = UDim2.new(direction, 0, 0, 0)
+            incoming.Position = UDim2.new(outgoing.Position.X.Scale + direction, outgoing.Position.X.Offset, 0, 0)
             incoming.CanvasPosition = Vector2.new(0, 0)
         end
 
@@ -173,7 +172,7 @@ return function(context, tabsHolder, content, popovers)
         incoming.Visible = true
         outgoing.Visible = true
 
-        local duration = reversing and math.max(0.12, 0.28 * math.abs(incoming.Position.X.Scale)) or 0.28
+        local duration = math.clamp(0.28 * math.abs(incoming.Position.X.Scale), 0.12, 0.28)
         tween(outgoing, duration, { Position = UDim2.new(-direction, 0, 0, 0) }, Enum.EasingStyle.Quart)
         local arrival = tween(incoming, duration, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quart)
         completed(arrival, function()
