@@ -65,42 +65,18 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
         local autoScale = config.AutoScale == true
-        local autoFitEnabled = config.AutoFit == true
-        local queueAutoFit = function() end
-        local displayScale = 1
+        local queueAutoScale = function() end
+        local root = gui
+
         local function physicalViewportSize()
-            if autoScale and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then
-                return gui.AbsoluteSize
-            end
             local c = workspace.CurrentCamera or camera
             if c and c.ViewportSize.X > 0 and c.ViewportSize.Y > 0 then return c.ViewportSize end
+            if gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then return gui.AbsoluteSize end
             return Vector2.new(1920, 1080)
         end
 
         local function viewportSize()
-            return physicalViewportSize() / displayScale
-        end
-
-        local function fitScale(viewport, width, height)
-            local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
-            return math.min(preferred, viewport.X * 0.96 / math.max(1, width), viewport.Y * 0.88 / math.max(1, height))
-        end
-
-        local lastViewport = physicalViewportSize()
-        local root = gui
-        local scaler
-        if autoScale then
-            local width = config.Size and config.Size.X or GEO.WindowMaxW
-            local height = config.Size and config.Size.Y or GEO.WindowMaxH
-            displayScale = fitScale(lastViewport, width, height)
-            root = New("Frame", {
-                Name = "DisplayRoot",
-                Size = UDim2.fromScale(1 / displayScale, 1 / displayScale),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Parent = gui,
-            })
-            scaler = New("UIScale", { Scale = displayScale, Parent = root })
+            return physicalViewportSize()
         end
 
         local function computeSize()
@@ -114,7 +90,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local W, H = computeSize()
 
         local state = {
-            scale = displayScale,
+            scale = 1,
             dragged  = false,
             min      = false,
             closed   = false,
@@ -164,10 +140,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             }, Enum.EasingStyle.Quint)
         end
 
-        if camera and not autoScale then
+        if camera then
             connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                 recenter()
-                if autoFitEnabled then queueAutoFit() end
+                if autoScale then queueAutoScale() end
             end)
         end
 
@@ -317,7 +293,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local tabLayout = list(tabsHolder, 3)
         local function updateTabCanvas()
-            local height = tabLayout.AbsoluteContentSize.Y / displayScale
+            local height = tabLayout.AbsoluteContentSize.Y
             tabsHolder.Size = UDim2.new(1, -20, 0, height)
             tabScroller.CanvasSize = UDim2.fromOffset(0, height)
         end
@@ -338,7 +314,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local pillRestW = 24 + pillTitleW
         local pill = New("TextButton", {
             AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0, 14 / displayScale),
+            Position = UDim2.new(0.5, 0, 0, 14),
             Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
             BackgroundColor3 = theme.Surface,
             BorderSizePixel = 0,
@@ -386,7 +362,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local pillClear = false
         local physicalPillTarget = UDim2.new(0.5, 0, 0, 14)
-        local pillTarget = UDim2.new(0.5, 0, 0, 14 / displayScale)
+        local pillTarget = UDim2.new(0.5, 0, 0, 14)
         local logicalPillWidth = 0
         local morphingToPill = false
         local hoverGeneration = 0
@@ -400,7 +376,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function applyPillTarget(position)
             physicalPillTarget = position
-            pillTarget = UDim2.new(position.X.Scale, position.X.Offset / displayScale, position.Y.Scale, position.Y.Offset / displayScale)
+            pillTarget = position
             position = pillTarget
             if pill.Visible then
                 tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
@@ -414,10 +390,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local pillLayout = createPillLayout(parent, gui, physicalViewportSize, GEO.PillH, applyPillTarget)
         local function setPillWidth(width)
             logicalPillWidth = width
-            gui:SetAttribute("RebornPillHeight", GEO.PillH * displayScale)
-            pillLayout.SetWidth(width * displayScale)
+            gui:SetAttribute("RebornPillHeight", GEO.PillH)
+            pillLayout.SetWidth(width)
         end
-        if camera and not autoScale then
+        if camera then
             connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                 pillLayout.Refresh()
                 if morphingToPill then
@@ -471,7 +447,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if not inputRouter.Begin(windowFrame, input, function(movement)
                 killTween(windowFrame, "Position")
                 local viewport = viewportSize()
-                local delta = (movement.Position - start) / displayScale
+                local delta = (movement.Position - start)
                 local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
                 local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
                 windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
@@ -508,14 +484,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local width, height = W, H
             if not inputRouter.Begin(grip, input, function(movement)
                 local viewport = viewportSize()
-                local delta = (movement.Position - start) / displayScale
+                local delta = (movement.Position - start)
                 local maxWidth, maxHeight = viewport.X * 0.96, viewport.Y * 0.88
                 local minWidth, minHeight = math.min(540, maxWidth), math.min(360, maxHeight)
                 W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                 H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                 windowFrame.Size = UDim2.new(0, W, 0, H)
             end) then return end
-            autoFitEnabled = false
+            autoScale = false
             closeAllPops()
             killTween(windowFrame, "Size")
         end)
@@ -657,7 +633,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                         resetMorphContent()
                         grip.Visible = true
                         windowFrame.Interactable = true
-                        queueAutoFit()
+                        queueAutoScale()
                     end
                 end)
             end
@@ -758,7 +734,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             windowFade.Play(0, 0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, function()
                 if not state.closed and not state.destroyed then
                     windowFrame.Interactable = true
-                    queueAutoFit()
+                    queueAutoScale()
                 end
             end)
         end
@@ -990,9 +966,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 if child:IsA("GuiObject") and child.Visible then
                     local height = child.Size.Y.Offset
                     if child.AutomaticSize == Enum.AutomaticSize.Y or child.AutomaticSize == Enum.AutomaticSize.XY then
-                        height = math.max(height, child.AbsoluteSize.Y / displayScale)
+                        height = math.max(height, child.AbsoluteSize.Y)
                         if child:IsA("TextLabel") then
-                            height = math.max(height, child.TextBounds.Y / displayScale + 4)
+                            height = math.max(height, child.TextBounds.Y + 4)
                         end
                     end
                     total = total + math.max(0, height)
@@ -1066,13 +1042,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
         end
 
-        queueAutoFit = function()
-            if not autoFitEnabled or fitQueued or state.destroyed then return end
+        queueAutoScale = function()
+            if not autoScale or fitQueued or state.destroyed then return end
             fitQueued = true
             task.delay(firstFit and 0.4 or 0.09, function()
                 fitQueued = false
                 firstFit = false
-                if autoFitEnabled and not state.destroyed then
+                if autoScale and not state.destroyed then
                     applyContentFit()
                 end
             end)
@@ -1081,11 +1057,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local function watchSection(section)
             local layout = section.Rows:FindFirstChildOfClass("UIListLayout")
             if layout then
-                connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), queueAutoFit)
+                connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), queueAutoScale)
             end
-            connect(section.Rows.ChildAdded, queueAutoFit)
-            connect(section.Rows.ChildRemoved, queueAutoFit)
-            connect(section.Frame:GetPropertyChangedSignal("Visible"), queueAutoFit)
+            connect(section.Rows.ChildAdded, queueAutoScale)
+            connect(section.Rows.ChildRemoved, queueAutoScale)
+            connect(section.Frame:GetPropertyChangedSignal("Visible"), queueAutoScale)
         end
 
         function Window:Tab(name, iconName)
@@ -1094,33 +1070,28 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             function tab:Section(...)
                 local section = addSection(self, ...)
                 watchSection(section)
-                queueAutoFit()
+                queueAutoScale()
                 return section
             end
             local setColumns = tab.SetColumns
             function tab:SetColumns(n)
                 setColumns(self, n)
-                queueAutoFit()
+                queueAutoScale()
             end
-            queueAutoFit()
+            queueAutoScale()
             return tab
         end
 
-        function Window:SetAutoFit(enabled)
-            autoFitEnabled = enabled == true
-            if autoFitEnabled then queueAutoFit() end
-        end
-
-        function Window:FitContent()
-            autoFitEnabled = true
-            queueAutoFit()
+        function Window:SetAutoScale(enabled)
+            autoScale = enabled == true
+            if autoScale then queueAutoScale() end
         end
 
         function Window:Notify(a, b)
             local cfg = normNotify(a, b)
             if state.destroyed or not Reborn.NotificationsEnabled then return end
             if not toastLayer then
-                toastLayer = buildToastLayer(root, theme, function() return displayScale end)
+                toastLayer = buildToastLayer(root, theme, function() return 1 end)
             end
             toastLayer.Notify(cfg)
         end
@@ -1195,64 +1166,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             gui:Destroy()
         end
 
-        if autoScale then
-            local pending = false
-            local function refreshDisplay()
-                if state.destroyed then return end
-                if not state.closed and (state.restoring or (state.min and not pill.Visible)) then
-                    if not pending then
-                        pending = true
-                        task.delay(0.45, function()
-                            pending = false
-                            refreshDisplay()
-                        end)
-                    end
-                    return
-                end
-
-                local physical = physicalViewportSize()
-                local nextScale = fitScale(physical, W, H)
-                if physical == lastViewport and nextScale == displayScale then return end
-                local previousViewport = lastViewport / displayScale
-                lastViewport = physical
-                inputRouter.Cancel()
-                closeAllPops()
-                hideTip()
-                displayScale = nextScale
-                state.scale = nextScale
-                root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
-                scaler.Scale = displayScale
-                local viewport = physical / displayScale
-
-                local function positionFor(x, y)
-                    if state.dragged then
-                        x = (x + W / 2) / previousViewport.X * viewport.X - W / 2
-                        y = (y + H / 2) / previousViewport.Y * viewport.Y - H / 2
-                    else
-                        x, y = (viewport.X - W) / 2, (viewport.Y - H) / 2
-                    end
-                    return rnd(clamp(x, 0, math.max(0, viewport.X - W))),
-                        rnd(clamp(y, 0, math.max(0, viewport.Y - H)))
-                end
-
-                if state.min and state.minPos then
-                    state.minPos.x, state.minPos.y = positionFor(state.minPos.x, state.minPos.y)
-                else
-                    local x, y = positionFor(windowFrame.Position.X.Offset, windowFrame.Position.Y.Offset)
-                    killTween(windowFrame, "Position")
-                    windowFrame.Position = UDim2.fromOffset(x, y)
-                end
-                setPillWidth(logicalPillWidth)
-                if state.min then
-                    pillLayout.Refresh()
-                    applyPillTarget(physicalPillTarget)
-                elseif autoFitEnabled then
-                    queueAutoFit()
-                end
-            end
-            connect(gui:GetPropertyChangedSignal("AbsoluteSize"), refreshDisplay)
-            refreshDisplay()
-        end
+        connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
+            if state.destroyed then return end
+            recenter()
+            if autoScale then queueAutoScale() end
+            pillLayout.Refresh()
+        end)
+        if autoScale then queueAutoScale() end
 
         gui.Destroying:Connect(cleanup)
         table.insert(Reborn._windows, Window)

@@ -8,7 +8,7 @@
 local Window = Reborn:CreateWindow({
     Title = "Preferences",
     Size = Vector2.new(700, 530),
-    AutoFit = true,
+    AutoScale = true,
     Theme = {
         Accent = Color3.fromRGB(44, 103, 197),
     },
@@ -19,15 +19,14 @@ local Window = Reborn:CreateWindow({
 | --- | --- | --- | --- |
 | `Title` | string | "Reborn" | Header text and initial configuration namespace. |
 | `Size` | Vector2 | (700, 530) | Requested width and height in pixels, limited by viewport size. |
-| `AutoScale` | boolean | false | Scale the window and its contents proportionally to the display; separate from AutoFit. |
-| `AutoFit` | boolean | false | Automatically choose window dimensions based on controls in every tab without scaling those controls. |
+| `AutoScale` | boolean | false | Fit the window dimensions to the controls in all tabs, without scaling the controls themselves. |
 | `Theme` | table | Default theme | Overrides individual theme colors. |
 | `Parent` | Instance | Resolved by library | Optional GUI parent. |
 | `ToggleKey` | string | nil | Text used in the minimized pill's opening hint. Does not register a keybind. |
 
-A window supports dragging by the header and resizing at the lower-right corner. Its initial size is limited to 96% of viewport width and 88% of viewport height. With `AutoScale = true`, `Size` is the logical design size rather than the physical pixel size. The scale is based on a 1280 × 720 reference viewport, capped at 1.5×, and reduced further if needed to fit the window. The existing fixed-size behavior remains the default. Very narrow displays may require a smaller scale to keep the entire window visible.
+A window supports dragging by the header and resizing at the lower-right corner. Its initial size is limited to 96% of viewport width and 88% of viewport height. With `AutoScale = true`, the window measures visible controls in every section of every tab. Two-column tabs are measured by their taller column; the greatest required tab height is used, so switching tabs does not resize the window. A single-column window can use a narrower width. The `Size` setting is the maximum dimensions for automatic sizing. Scrolling handles content that cannot fit within this limit. Changes to the amount or visibility of content trigger recalculation.
 
-With `AutoFit = true`, the window measures the visible controls in every section of every tab, including variable-height controls. Two-column tabs are measured by their taller column; the greatest required tab height is used, so switching tabs does not resize the window. A single-column window uses a narrower width while two-column layouts retain the configured width. Dimensions never exceed the requested `Size` or viewport limits, and a minimum height prevents an overly cramped window. Changing the number or visibility of controls recalculates the size. Manual dragging of the resize grip disables automatic fitting until it is explicitly re-enabled. The controls' text sizes and proportions are not altered by AutoFit.
+AutoScale changes the **window dimensions only**, never the size of the text, icons, buttons, or other controls. Manual resizing disables AutoScale until `SetAutoScale(true)` is called. Without AutoScale, the existing fixed-size behavior remains the default.
 
 ## Tabs and sections
 
@@ -53,8 +52,7 @@ Sections accept all constructors in the [component reference](components.md). Ea
 | Method | Description |
 | --- | --- |
 | `Tab(name, icon?)` | Add a tab. |
-| `SetAutoFit(boolean)` | Enable or disable automatic window sizing. |
-| `FitContent()` | Re-enable automatic fitting and recalculate window dimensions. |
+| `SetAutoScale(boolean)` | Enable or disable content-based automatic window sizing. |
 | `Search(query)` | Filter components using the query. Pass an empty string to clear the filter. |
 | `SetTitle(text)` | Update header text. The initial profile namespace and minimized pill title are unchanged. |
 | `Minimize()` | Shrink the window into its pill. |
