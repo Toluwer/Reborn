@@ -61,4 +61,4 @@ Progress:Set(75)
 
 ## Credits
 
-Icons: [Lucide](https://lucide.dev) (ISC) and [lucide-roblox](https://github.com/latte-soft/lucide-roblox).
+Icons are supplied by [Latte Softworks' lucide-roblox](https://github.com/latte-soft/lucide-roblox) (MIT) and [Lucide](https://lucide.dev) (ISC), not by an embedded sprite table. Reborn loads the installed Wally package or fetches a pinned upstream catalog for the standalone script. See [icon setup](docs/appearance.md#icons).

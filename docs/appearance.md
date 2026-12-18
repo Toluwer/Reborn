@@ -42,14 +42,20 @@ See [Theme.luau](../lib/Theme.luau) for the source defaults.
 
 ## Icons
 
-Tab icons use the bundled Lucide icon map. Pass a name such as "home", "settings", "folder", "star", or "clock".
+Reborn uses [latte-soft/lucide-roblox](https://github.com/latte-soft/lucide-roblox), not a manually embedded list of icons. All icon names supported by the upstream version can be passed directly to a tab or component. Names use Lucide's kebab-case identifiers.
 
 ```lua
-local Main = Window:Tab("Main", "home")
+local Main = Window:Tab("Main", "house")
 local Settings = Window:Tab("Settings", "settings")
+local Media = Window:Tab("Images", "image")
 ```
 
-The supported names are defined in [Icons.luau](../lib/Icons.luau). An unrecognized name produces no icon. Reborn does not expose an icon-registration API.
+For projects using Wally or Roblox Studio, install the dependency declared in the repository's `wally.toml` (version `latte-soft/lucide-icons@0.1.3`) and make the resulting Lucide ModuleScript available at `ReplicatedStorage.Packages.Lucide`, `ReplicatedStorage.Lucide`, or alongside the Reborn modules. Reborn resolves the installed module and uses its `GetAsset` API.
+
+For standalone `loadstring` use without an installed ModuleScript, Reborn loads the upstream icon catalog once from an exact pinned source commit: [latte-soft/lucide-roblox at 11213a3](https://github.com/latte-soft/lucide-roblox/tree/11213a3a4938c5594e0765d8671f2af52c5ab47e). The catalog is fetched at runtime; icon definitions are not embedded in `src/Reborn.luau`. The runtime must support `game:HttpGet` or `HttpService:GetAsync` and `loadstring`. When neither source is available, the library issues a warning and leaves icon artwork blank rather than crashing UI controls.
+
+An invalid icon name renders no icon. To browse available identifiers, use the [upstream icon index](https://github.com/latte-soft/lucide-roblox/blob/master/md/icon-index.md). Latte Softworks' package is MIT licensed; Lucide icons are ISC licensed.
+
 
 ## Notifications
 

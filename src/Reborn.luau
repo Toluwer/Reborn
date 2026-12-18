@@ -536,163 +536,122 @@ end)()
 local createIcons = (function()
     return function(Core)
         local New = Core.New
+        local sourceUrl = "https://raw.githubusercontent.com/latte-soft/lucide-roblox/11213a3a4938c5594e0765d8671f2af52c5ab47e/lib/Icons.luau"
 
-        local ICONS = {
-            activity = { 16898612629, 514, 771 },
-            antenna = { 16898612629, 869, 563 },
-            ["at-sign"] = { 16898612629, 453, 869 },
-            battery = { 16898612629, 967, 857 },
-            bell = { 16898612819, 820, 257 },
-            bluetooth = { 16898612819, 771, 355 },
-            bomb = { 16898612819, 257, 869 },
-            bookmark = { 16898612819, 514, 918 },
-            braces = { 16898612819, 147, 820 },
-            bug = { 16898612819, 257, 967 },
-            camera = { 16898612819, 967, 563 },
-            check = { 16898612819, 710, 869 },
-            ["chevron-down"] = { 16898612819, 196, 918 },
-            ["chevron-left"] = { 16898612819, 404, 967 },
-            ["chevron-right"] = { 16898612819, 869, 759 },
-            ["chevron-up"] = { 16898612819, 710, 918 },
-            ["circle-alert"] = { 16898612819, 918, 808 },
-            ["circle-check"] = { 16898612819, 869, 955 },
-            ["circle-help"] = { 16898613044, 820, 257 },
-            ["circle-x"] = { 16898613044, 820, 306 },
-            clock = { 16898613044, 771, 661 },
-            cloud = { 16898613044, 918, 306 },
-            code = { 16898613044, 355, 869 },
-            coins = { 16898613044, 869, 612 },
-            compass = { 16898613044, 514, 967 },
-            copy = { 16898613044, 918, 612 },
-            cpu = { 16898613044, 196, 869 },
-            crosshair = { 16898613044, 453, 869 },
-            crown = { 16898613044, 404, 918 },
-            database = { 16898613044, 710, 869 },
-            ["dollar-sign"] = { 16898613044, 820, 857 },
-            download = { 16898613044, 820, 906 },
-            expand = { 16898613353, 306, 771 },
-            eye = { 16898613353, 771, 563 },
-            ["eye-off"] = { 16898613353, 820, 514 },
-            ["file-code"] = { 16898613353, 869, 49 },
-            filter = { 16898613353, 612, 869 },
-            flame = { 16898613353, 967, 306 },
-            focus = { 16898613353, 771, 759 },
-            folder = { 16898613353, 404, 967 },
-            ["gamepad-2"] = { 16898613353, 710, 967 },
-            gauge = { 16898613353, 771, 955 },
-            gem = { 16898613353, 918, 857 },
-            ghost = { 16898613353, 869, 906 },
-            globe = { 16898613509, 771, 563 },
-            ["grid-2x2"] = { 16898613509, 771, 98 },
-            grip = { 16898613509, 869, 257 },
-            ["grip-vertical"] = { 16898613509, 0, 869 },
-            hammer = { 16898613509, 306, 820 },
-            hand = { 16898613509, 563, 820 },
-            hash = { 16898613509, 147, 771 },
-            heart = { 16898613509, 661, 771 },
-            home = { 16898613509, 820, 147 },
-            info = { 16898613509, 612, 869 },
-            joystick = { 16898613509, 196, 820 },
-            key = { 16898613509, 869, 404 },
-            keyboard = { 16898613509, 453, 820 },
-            layers = { 16898613509, 98, 967 },
-            ["layout-grid"] = { 16898613509, 918, 404 },
-            lightbulb = { 16898613509, 918, 196 },
-            list = { 16898613509, 869, 808 },
-            ["loader-circle"] = { 16898613509, 771, 906 },
-            ["locate-fixed"] = { 16898613509, 967, 759 },
-            lock = { 16898613509, 918, 857 },
-            ["log-out"] = { 16898613509, 820, 955 },
-            map = { 16898613613, 306, 771 },
-            maximize = { 16898613613, 771, 563 },
-            ["message-circle"] = { 16898613613, 563, 820 },
-            minimize = { 16898613613, 918, 49 },
-            minus = { 16898613613, 771, 196 },
-            moon = { 16898613613, 306, 918 },
-            ["mouse-pointer-2"] = { 16898613613, 820, 661 },
-            move = { 16898613613, 453, 820 },
-            music = { 16898613613, 967, 563 },
-            package = { 16898613613, 918, 196 },
-            palette = { 16898613613, 453, 918 },
-            ["panel-left"] = { 16898613613, 967, 453 },
-            play = { 16898613699, 918, 257 },
-            plus = { 16898613699, 257, 918 },
-            pointer = { 16898613699, 661, 771 },
-            power = { 16898613699, 820, 147 },
-            puzzle = { 16898613699, 49, 918 },
-            radar = { 16898613699, 820, 404 },
-            radio = { 16898613699, 306, 918 },
-            ["refresh-cw"] = { 16898613699, 404, 869 },
-            ["rotate-ccw"] = { 16898613699, 967, 355 },
-            ["rotate-cw"] = { 16898613699, 869, 453 },
-            scan = { 16898613699, 967, 196 },
-            search = { 16898613699, 918, 857 },
-            server = { 16898613777, 771, 0 },
-            settings = { 16898613777, 771, 257 },
-            shield = { 16898613777, 869, 0 },
-            ["shield-check"] = { 16898613777, 820, 257 },
-            ["shield-half"] = { 16898613777, 306, 771 },
-            shrink = { 16898613777, 355, 771 },
-            skull = { 16898613777, 49, 869 },
-            ["sliders-horizontal"] = { 16898613777, 820, 355 },
-            sparkles = { 16898613777, 918, 49 },
-            ["square-check"] = { 16898613777, 563, 918 },
-            star = { 16898613777, 967, 147 },
-            sun = { 16898613777, 967, 453 },
-            sword = { 16898613777, 710, 967 },
-            swords = { 16898613777, 967, 759 },
-            target = { 16898613869, 514, 771 },
-            terminal = { 16898613869, 820, 257 },
-            timer = { 16898613869, 918, 0 },
-            ["toggle-left"] = { 16898613869, 869, 49 },
-            ["trash-2"] = { 16898613869, 257, 918 },
-            ["triangle-alert"] = { 16898613869, 967, 0 },
-            upload = { 16898613869, 612, 869 },
-            user = { 16898613869, 661, 869 },
-            users = { 16898613869, 967, 98 },
-            ["volume-2"] = { 16898613869, 771, 808 },
-            wand = { 16898613869, 404, 967 },
-            ["wand-sparkles"] = { 16898613869, 453, 918 },
-            wifi = { 16898613869, 869, 808 },
-            ["wifi-off"] = { 16898613869, 918, 759 },
-            wrench = { 16898613869, 820, 906 },
-            x = { 16898613869, 869, 906 },
-            zap = { 16898613869, 918, 906 },
-            ["zoom-in"] = { 16898613869, 869, 955 },
-            ["zoom-out"] = { 16898613869, 967, 906 },
-        }
+        local function moduleAt(instance)
+            if not instance or typeof(instance) ~= "Instance" then return nil end
+            if instance:IsA("Folder") then
+                return moduleAt(instance:FindFirstChild("init") or instance:FindFirstChild("Init"))
+            end
+            if instance:IsA("ModuleScript") then
+                local ok, provider = pcall(require, instance)
+                if ok and type(provider) == "table" and type(provider.GetAsset) == "function" then
+                    return provider
+                end
+            end
+            return nil
+        end
 
-        local function icon(parent, name, size, color)
-            local d = ICONS[name]
-            if d == nil then return nil end
+        local function fromContainer(container)
+            if not container or typeof(container) ~= "Instance" then return nil end
+            local direct = moduleAt(container:FindFirstChild("Lucide"))
+            if direct then return direct end
+            local packages = container:FindFirstChild("Packages")
+            if packages then return moduleAt(packages:FindFirstChild("Lucide")) end
+            return nil
+        end
+
+        local provider
+        if typeof(script) == "Instance" then
+            local parent = script.Parent
+            provider = fromContainer(parent)
+            if not provider and parent then provider = fromContainer(parent.Parent) end
+        end
+        if not provider then
+            provider = fromContainer(game:GetService("ReplicatedStorage"))
+        end
+
+        local catalog
+        if not provider then
+            local ok, source = pcall(function() return game:HttpGet(sourceUrl) end)
+            if not ok or type(source) ~= "string" or source == "" then
+                ok, source = pcall(function()
+                    return game:GetService("HttpService"):GetAsync(sourceUrl)
+                end)
+            end
+            if ok and type(source) == "string" and type(loadstring) == "function" then
+                local compiled = loadstring(source)
+                if compiled then
+                    local loaded, data = pcall(compiled)
+                    if loaded and type(data) == "table"
+                        and type(data["48px"]) == "table"
+                        and type(data["256px"]) == "table" then
+                        catalog = data
+                    end
+                end
+            end
+        end
+
+        if not provider and not catalog then
+            warn("[Reborn] Lucide icons unavailable. Install latte-soft/lucide-icons or allow access to its pinned catalog.")
+        end
+
+        local resolved = {}
+        local function getAsset(name, size)
+            if type(name) ~= "string" then return nil end
+            name = name:lower():match("^%s*(.-)%s*$")
+            local iconSize = size and size > 48 and 256 or 48
+            local cacheKey = name .. ":" .. iconSize
+            if resolved[cacheKey] ~= nil then
+                return resolved[cacheKey] or nil
+            end
+
+            local asset
+            if provider then
+                local ok, result = pcall(provider.GetAsset, name, iconSize)
+                if ok and type(result) == "table" and type(result.Url) == "string"
+                    and typeof(result.ImageRectSize) == "Vector2"
+                    and typeof(result.ImageRectOffset) == "Vector2" then
+                    asset = result
+                end
+            elseif catalog then
+                local entry = catalog[iconSize == 48 and "48px" or "256px"][name]
+                if type(entry) == "table" and type(entry[1]) == "number"
+                    and type(entry[2]) == "table" and type(entry[3]) == "table" then
+                    asset = {
+                        Url = "rbxassetid://" .. string.format("%.0f", entry[1]),
+                        ImageRectSize = Vector2.new(entry[2][1], entry[2][2]),
+                        ImageRectOffset = Vector2.new(entry[3][1], entry[3][2]),
+                    }
+                end
+            end
+            resolved[cacheKey] = asset or false
+            return asset
+        end
+
+        local function create(parent, name, size, color)
+            size = type(size) == "number" and math.max(1, size) or 16
+            local asset = getAsset(name, size)
+            if not asset and (provider or catalog) then return nil end
             return New("ImageLabel", {
                 BackgroundTransparency = 1,
-                Size = UDim2.new(0, size, 0, size),
-                Image = "rbxassetid://" .. string.format("%.0f", d[1]),
-                ImageRectSize = Vector2.new(48, 48),
-                ImageRectOffset = Vector2.new(d[2], d[3]),
-                ImageColor3 = color or Color3.new(1, 1, 1),
                 BorderSizePixel = 0,
+                Size = UDim2.fromOffset(size, size),
+                Image = asset and asset.Url or "",
+                ImageTransparency = asset and 0 or 1,
+                ImageRectSize = asset and asset.ImageRectSize or Vector2.new(0, 0),
+                ImageRectOffset = asset and asset.ImageRectOffset or Vector2.new(0, 0),
+                ImageColor3 = color or Color3.new(1, 1, 1),
                 Parent = parent,
             })
         end
 
-        task.spawn(function()
-            pcall(function()
-                local cp = game:GetService("ContentProvider")
-                local seen, list = {}, {}
-                for _, d in pairs(ICONS) do
-                    local u = "rbxassetid://" .. string.format("%.0f", d[1])
-                    if not seen[u] then
-                        seen[u] = true
-                        table.insert(list, u)
-                    end
-                end
-                cp:PreloadAsync(list)
-            end)
-        end)
-
-        return { Map = ICONS, Create = icon }
+        return {
+            Create = create,
+            GetAsset = getAsset,
+            Provider = provider,
+            Available = provider ~= nil or catalog ~= nil,
+        }
     end
 end)()
 

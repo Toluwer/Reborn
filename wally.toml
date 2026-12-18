@@ -1,0 +1,8 @@
+[package]
+name = "toluwer/reborn"
+version = "0.9.8"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+Lucide = "latte-soft/lucide-icons@0.1.3"
