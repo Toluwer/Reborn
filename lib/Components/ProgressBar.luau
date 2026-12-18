@@ -28,7 +28,7 @@ return function(ctx)
             Parent = row,
         })
         local label = New("TextLabel", {
-            Size = UDim2.new(showValue and 0.65 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
+            Size = UDim2.new(showValue and 0.72 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
@@ -41,7 +41,7 @@ return function(ctx)
         local display = New("TextLabel", {
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.fromScale(1, 0),
-            Size = UDim2.fromScale(0.35, 1),
+            Size = UDim2.fromScale(0.28, 1),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 12,
@@ -53,21 +53,21 @@ return function(ctx)
         })
         local track = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
-            Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad),
-            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.RailH),
+            Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad - 1),
+            Size = UDim2.new(1, -GEO.RowPad * 2, 0, 6),
             BackgroundColor3 = theme.LineStrong,
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = row,
         })
-        corner(track, GEO.RailH / 2)
+        corner(track, 3)
         local fill = New("Frame", {
             Size = UDim2.new(0, 0, 1, 0),
             BackgroundColor3 = typeof(cfg.Color) == "Color3" and cfg.Color or theme.Accent,
             BorderSizePixel = 0,
             Parent = track,
         })
-        corner(fill, GEO.RailH / 2)
+        corner(fill, 3)
 
         local bar = { Value = value, Min = min, Max = max }
         local destroyed = false
