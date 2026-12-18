@@ -4853,6 +4853,13 @@ Components.Keybind = (function()
                 Parent = row,
             })
             corner(chip, GEO.ControlRadius)
+            local outline = New("UIStroke", {
+                Color = theme.Accent,
+                Thickness = 1,
+                Transparency = 1,
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                Parent = chip,
+            })
             local txt = New("TextLabel", {
                 Position = UDim2.new(0, 8, 0, 0),
                 Size = UDim2.new(1, -16, 1, 0),
@@ -4923,15 +4930,17 @@ Components.Keybind = (function()
             local function renderChip(immediate)
                 local listening = state.listening == kb and not disabled
                 local color = not disabled and (listening and theme.RowHover or hovered and theme.Overlay) or theme.Chip
-                local foreground = listening and theme.Accent or not disabled and hovered and theme.Text or theme.TextMuted
+                local foreground = listening and theme.Text or not disabled and hovered and theme.Text or theme.TextMuted
                 if immediate then
                     killTween(chip, "BackgroundColor3")
                     killTween(txt, "TextColor3")
                     chip.BackgroundColor3 = color
                     txt.TextColor3 = foreground
+                    outline.Transparency = listening and 0.35 or 1
                 else
                     tween(chip, 0.12, { BackgroundColor3 = color })
                     tween(txt, 0.12, { TextColor3 = foreground })
+                    tween(outline, 0.12, { Transparency = listening and 0.35 or 1 })
                 end
                 chip.BackgroundTransparency = disabled and 0.45 or 0
             end
@@ -4961,7 +4970,7 @@ Components.Keybind = (function()
                 kb._commit = commitBind
                 kb._chip = chip
                 kb._prev = txt.Text
-                txt.Text = "..."
+                txt.Text = "Press key"
                 renderChip(false)
             end
 
