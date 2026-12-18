@@ -2,7 +2,6 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local Window = Reborn:CreateWindow({
     Title = "Reborn",
-    Size = Vector2.new(700, 530),
     AutoScale = true,
 })
 

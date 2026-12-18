@@ -65,6 +65,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
         local autoScale = config.AutoScale == true
+        local defaultWidth = autoScale and 620 or GEO.WindowMaxW
+        local defaultHeight = autoScale and 390 or GEO.WindowMaxH
+        local designWidth = config.Size and config.Size.X or defaultWidth
+        local designHeight = config.Size and config.Size.Y or defaultHeight
+        local density = config.Size and 1 or 1.1
         local displayScale = 1
         local function physicalViewportSize()
             if autoScale and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then
@@ -80,7 +85,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function fitScale(viewport, width, height)
-            local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
+            local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5) * density
             return math.min(preferred, viewport.X * 0.96 / math.max(1, width), viewport.Y * 0.88 / math.max(1, height))
         end
 
@@ -88,9 +93,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local root = gui
         local scaler
         if autoScale then
-            local width = config.Size and config.Size.X or GEO.WindowMaxW
-            local height = config.Size and config.Size.Y or GEO.WindowMaxH
-            displayScale = fitScale(lastViewport, width, height)
+            displayScale = fitScale(lastViewport, designWidth, designHeight)
             root = New("Frame", {
                 Name = "DisplayRoot",
                 Size = UDim2.fromScale(1 / displayScale, 1 / displayScale),
@@ -103,8 +106,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function computeSize()
             local v = viewportSize()
-            local w = config.Size and config.Size.X or GEO.WindowMaxW
-            local h = config.Size and config.Size.Y or GEO.WindowMaxH
+            local w, h = designWidth, designHeight
             w = math.floor(math.min(w, v.X * 0.96) / 2) * 2
             h = math.floor(math.min(h, v.Y * 0.88) / 2) * 2
             return w, h
