@@ -47,13 +47,6 @@ return function(ctx)
             Parent = row,
         })
         corner(chip, GEO.ControlRadius)
-        local outline = New("UIStroke", {
-            Color = theme.Accent,
-            Thickness = 1,
-            Transparency = 1,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = chip,
-        })
         local txt = New("TextLabel", {
             Position = UDim2.new(0, 8, 0, 0),
             Size = UDim2.new(1, -16, 1, 0),
@@ -130,11 +123,9 @@ return function(ctx)
                 killTween(txt, "TextColor3")
                 chip.BackgroundColor3 = color
                 txt.TextColor3 = foreground
-                outline.Transparency = listening and 0.35 or 1
             else
                 tween(chip, 0.12, { BackgroundColor3 = color })
                 tween(txt, 0.12, { TextColor3 = foreground })
-                tween(outline, 0.12, { Transparency = listening and 0.35 or 1 })
             end
             chip.BackgroundTransparency = disabled and 0.45 or 0
         end
