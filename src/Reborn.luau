@@ -5731,6 +5731,7 @@ Components.Paragraph = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
                 TextSize = 13,
+                LineHeight = 1.2,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Top,
@@ -5738,7 +5739,7 @@ Components.Paragraph = (function()
                 Text = tostring(cfg.Text or ""),
                 Parent = section.Rows,
             })
-            padding(lbl, 2, GEO.RowPad, 2, GEO.RowPad)
+            padding(lbl, 5, GEO.RowPad, 5, GEO.RowPad)
             registerSearch(lbl, cfg.Text, section)
             local p = { Label = lbl }
             function p:Set(text)
