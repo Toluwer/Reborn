@@ -67,8 +67,12 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
     end
 
     local function watch(child)
-        if watched[child] or not child:IsA("ScreenGui") or child:GetAttribute(ORDER) == nil then return end
-        watched[child] = child:GetAttributeChangedSignal(WIDTH):Connect(schedule)
+        if watched[child] or not child:IsA("ScreenGui") then return end
+        watched[child] = {
+            child:GetAttributeChangedSignal(WIDTH):Connect(schedule),
+            child:GetAttributeChangedSignal(ORDER):Connect(schedule),
+            child:GetAttributeChangedSignal("RebornPillHeight"):Connect(schedule),
+        }
     end
 
     for _, child in ipairs(parent:GetChildren()) do watch(child) end
@@ -78,7 +82,7 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
     end)
     local removed = parent.ChildRemoved:Connect(function(child)
         if watched[child] then
-            watched[child]:Disconnect()
+            for _, connection in ipairs(watched[child]) do connection:Disconnect() end
             watched[child] = nil
         end
         schedule()
@@ -102,7 +106,9 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
         destroyed = true
         added:Disconnect()
         removed:Disconnect()
-        for _, connection in pairs(watched) do connection:Disconnect() end
+        for _, connections in pairs(watched) do
+            for _, connection in ipairs(connections) do connection:Disconnect() end
+        end
         table.clear(watched)
         if gui.Parent then gui:SetAttribute(WIDTH, 0) end
     end
