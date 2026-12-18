@@ -51,13 +51,6 @@ return function(ctx)
             Parent = field,
         })
         corner(box, GEO.ControlRadius)
-        local focusOutline = New("UIStroke", {
-            Color = theme.Accent,
-            Thickness = 1,
-            Transparency = 1,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = box,
-        })
         padding(box, 0, 8, 0, 8)
 
         local desiredWidth = minWidth
@@ -137,10 +130,8 @@ return function(ctx)
             if immediate then
                 killTween(box, "BackgroundColor3")
                 box.BackgroundColor3 = color
-                focusOutline.Transparency = focused and not disabled and 0.35 or 1
             else
                 tween(box, 0.12, { BackgroundColor3 = color })
-                tween(focusOutline, 0.12, { Transparency = focused and not disabled and 0.35 or 1 })
             end
         end
         box.MouseEnter:Connect(function()
