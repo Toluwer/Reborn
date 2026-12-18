@@ -65,8 +65,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
         local autoScale = config.AutoScale == true
-        local fitMaxWidth = config.Size and config.Size.X or GEO.WindowMaxW
-        local fitMaxHeight = config.Size and config.Size.Y or GEO.WindowMaxH
+        local fitMaxWidth = config.Size and config.Size.X or math.huge
+        local fitMaxHeight = config.Size and config.Size.Y or math.huge
         local queueAutoScale = function() end
         local root = gui
 
@@ -85,10 +85,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local viewport = viewportSize()
             local maxWidth = viewport.X * 0.96
             local maxHeight = viewport.Y * 0.88
-            local minimumWidth = GEO.Sidebar + GEO.ContentPadS * 2
-                + GEO.RowPad * 2 + GEO.FieldW + GEO.ControlGap
-            local minimumHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
-                + GEO.SectionHeadH + GEO.SectionHeadGap + GEO.RowH + GEO.RowGap
+            local minimumWidth = GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + GEO.RowH * 3
+            local minimumHeight = GEO.Header + 20 + GEO.ContentPadT + GEO.ContentPadB
+                + GEO.SectionHeadH + GEO.SectionHeadGap + GEO.RowH
             return math.min(maxWidth, fitMaxWidth, minimumWidth),
                 math.min(maxHeight, fitMaxHeight, minimumHeight),
                 maxWidth, maxHeight
@@ -96,6 +95,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function computeSize()
             local v = viewportSize()
+            if autoScale then
+                local minWidth, minHeight = sizeBounds()
+                return math.max(2, math.floor(minWidth / 2) * 2), math.max(2, math.floor(minHeight / 2) * 2)
+            end
             local w = config.Size and config.Size.X or GEO.WindowMaxW
             local h = config.Size and config.Size.Y or GEO.WindowMaxH
             w = math.floor(math.min(w, v.X * 0.96) / 2) * 2
@@ -972,6 +975,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         }
 
         local fitQueued = false
+        local fitAgain = false
         local firstFit = true
 
         local function sectionHeight(section)
@@ -994,36 +998,218 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             return GEO.SectionHeadH + GEO.SectionHeadGap + total, count
         end
 
+
+        local function textWidth(label, value)
+            local text = value or label.Text
+            local width = 0
+            for line in tostring(text):gmatch("[^\n]+") do
+                width = math.max(width, measureText(line, label.TextSize, label.FontFace))
+            end
+            return math.ceil(width)
+        end
+
+        local function labelWidth(text)
+            return math.ceil(measureText(tostring(text or ""), 13, F.Medium))
+        end
+
+        local function paddedTextWidth(label)
+            local width = textWidth(label)
+            local inset = label:FindFirstChildOfClass("UIPadding")
+            if inset then
+                width = width + inset.PaddingLeft.Offset + inset.PaddingRight.Offset
+            end
+            return width
+        end
+
+        local function naturalRowWidth(row, entries)
+            local entry = entries[row]
+            if not entry then return GEO.RowH * 3 end
+            local kind, cfg, el = entry.kind, entry.cfg, entry.el
+            local label = labelWidth(cfg.Text)
+            local inset = GEO.RowPad * 2
+            local gap = GEO.ControlGap
+
+            if kind == "Row" then
+                local layout = row:FindFirstChildOfClass("UIListLayout")
+                local fixedScale, fixedOffset, flexCount, flexWidth, required, count = 0, 0, 0, 0, 0, 0
+                for _, cell in ipairs(row:GetChildren()) do
+                    local child = entries[cell]
+                    if child then
+                        count = count + 1
+                        local desired = cell.Visible and naturalRowWidth(cell, entries) or 0
+                        if child.cfg.Width ~= nil then
+                            local size = cell.Size.X
+                            fixedScale = fixedScale + size.Scale
+                            fixedOffset = fixedOffset + size.Offset
+                            if size.Scale > 0 then
+                                required = math.max(required, (desired - size.Offset) / size.Scale)
+                            end
+                        else
+                            flexCount = flexCount + 1
+                            flexWidth = math.max(flexWidth, desired)
+                        end
+                    end
+                end
+                local reserved = fixedOffset + math.max(0, count - 1) * (layout and layout.Padding.Offset or GEO.GridGap)
+                if fixedScale < 1 then
+                    required = math.max(required, (reserved + flexCount * flexWidth) / (1 - fixedScale))
+                else
+                    required = math.max(required, reserved + flexCount * flexWidth)
+                end
+                return required
+            elseif kind == "Button" then
+                return paddedTextWidth(el.Button)
+            elseif kind == "Toggle" then
+                return inset + label + gap + GEO.SwitchW
+            elseif kind == "Input" then
+                local box = row:FindFirstChildWhichIsA("TextBox", true)
+                local desired = GEO.FieldMinW
+                if box then
+                    local value = box.Text ~= "" and box.Text or box.PlaceholderText
+                    desired = math.clamp(textWidth(box, value) + 20, GEO.FieldMinW, GEO.FieldW)
+                end
+                return inset + gap + math.max(label + desired, desired / 0.48)
+            elseif kind == "Keybind" then
+                local desired = math.clamp(math.ceil(measureText(tostring(el.Name or "None"), 12, F.Medium)) + 18, GEO.ChipMinW, GEO.ChipMaxW)
+                return inset + gap + math.max(label + desired, desired / 0.55)
+            elseif kind == "ColorPicker" then
+                local desired = math.max(44, measureText("#FFFFFF", 12, F.Mono)) + 9 + GEO.Swatch
+                return inset + gap + math.max(label + desired, desired * 2)
+            elseif kind == "Dropdown" then
+                local valueWidth, optionWidth = 0, 0
+                for _, child in ipairs(row:GetChildren()) do
+                    if child:IsA("TextLabel") and child.TextXAlignment == Enum.TextXAlignment.Right then
+                        valueWidth = textWidth(child)
+                    end
+                end
+                for _, child in ipairs(row:GetDescendants()) do
+                    if child:IsA("TextLabel") and child.Parent ~= row then
+                        optionWidth = math.max(optionWidth, textWidth(child))
+                    end
+                end
+                local desired = math.clamp(math.max(valueWidth, optionWidth), 24, 160)
+                return math.max(inset + 16 + 6 + gap + math.max(label + desired, desired * 2),
+                    optionWidth + GEO.PopupInset * 2 + 44)
+            elseif kind == "Slider" or kind == "ProgressBar" then
+                local left, right = label, 0
+                local fraction = kind == "Slider" and 0.65 or 0.72
+                for _, child in ipairs(row:GetChildren()) do
+                    if child:IsA("Frame") then
+                        for _, item in ipairs(child:GetChildren()) do
+                            if item:IsA("TextLabel") and item.Visible then
+                                if item.TextXAlignment == Enum.TextXAlignment.Right then
+                                    right = math.max(right, textWidth(item))
+                                else
+                                    left = textWidth(item)
+                                end
+                            end
+                        end
+                    end
+                end
+                if kind == "ProgressBar" and cfg.ShowValue == false then
+                    return inset + math.max(left, GEO.RowH * 4)
+                end
+                if cfg.Format == nil then
+                    local suffix = tostring(cfg.Suffix or "")
+                    if kind == "ProgressBar" and cfg.Suffix == nil then
+                        right = math.max(right, measureText("100%", 12, F.Medium))
+                    else
+                        right = math.max(right,
+                            measureText(tostring(tonumber(el.Min or cfg.Min) or 0) .. suffix, 12, F.Medium),
+                            measureText(tostring(tonumber(el.Max or cfg.Max) or 100) .. suffix, 12, F.Medium))
+                    end
+                end
+                return inset + math.max((left + GEO.MeterValueGap) / fraction, right / (1 - fraction), GEO.RowH * 4)
+            elseif kind == "Paragraph" then
+                local full, longest = textWidth(row), 0
+                for word in row.Text:gmatch("%S+") do
+                    longest = math.max(longest, measureText(word, row.TextSize, row.FontFace))
+                end
+                local balanced = math.min(full, math.max(longest, math.sqrt(full * row.TextSize * 6)))
+                return inset + balanced
+            elseif kind == "Image" then
+                local width = math.max(0, row.Size.Y.Offset)
+                for _, child in ipairs(row:GetDescendants()) do
+                    if child:IsA("TextLabel") and child.TextTruncate == Enum.TextTruncate.AtEnd then
+                        width = math.max(width, textWidth(child) + math.max(inset, -child.Size.X.Offset))
+                    end
+                end
+                return width
+            end
+            return inset + label
+        end
+
+        local function sectionWidth(section, entries)
+            local width = GEO.RowH * 3
+            for _, child in ipairs(section.Frame:GetChildren()) do
+                if child:IsA("Frame") and child.LayoutOrder == 1 then
+                    local heading, count = 4, 0
+                    for _, label in ipairs(child:GetChildren()) do
+                        if label:IsA("TextLabel") then
+                            heading = heading + paddedTextWidth(label) + (count > 0 and 8 or 0)
+                            count = count + 1
+                        end
+                    end
+                    width = math.max(width, heading)
+                end
+            end
+            for _, row in ipairs(section.Rows:GetChildren()) do
+                if row:IsA("GuiObject") and row.Visible then
+                    local desired = naturalRowWidth(row, entries)
+                    local size = row.Size.X
+                    if size.Scale > 0 then
+                        desired = (desired - size.Offset) / size.Scale
+                    elseif size.Offset > 0 then
+                        desired = size.Offset
+                    end
+                    width = math.max(width, desired)
+                end
+            end
+            return width
+        end
+
         local function contentFitSize()
-            local tallest = 0
+            local tallest, widest = 0, 0
+            local entries = {}
+            for _, entry in ipairs(state.elements) do
+                if not entry.destroyed then entries[entry.row] = entry end
+            end
             for _, tab in ipairs(state.tabs) do
-                local columns = { 0, 0 }
-                local sections = { 0, 0 }
+                local heights, widths, sections = { 0, 0 }, { 0, 0 }, { 0, 0 }
                 for _, section in ipairs(state.sections) do
                     if section._tab == tab and section.Frame.Parent and section.Frame.Visible then
                         local column = tab.Columns and section.Frame.Parent == tab.Columns[2] and 2 or 1
                         if sections[column] > 0 then
-                            columns[column] = columns[column] + GEO.SectionGap
+                            heights[column] = heights[column] + GEO.SectionGap
                         end
-                        local height = sectionHeight(section)
-                        columns[column] = columns[column] + height
+                        heights[column] = heights[column] + sectionHeight(section)
+                        widths[column] = math.max(widths[column], sectionWidth(section, entries))
                         sections[column] = sections[column] + 1
                     end
                 end
-                tallest = math.max(tallest, columns[1], columns[2])
+                local tabWidth = tab.Columns and (math.max(widths[1], widths[2]) * 2 + GEO.GridGap) or widths[1]
+                tallest = math.max(tallest, heights[1], heights[2])
+                widest = math.max(widest, tabWidth)
             end
-            if #state.tabs == 0 then return nil end
 
             local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
-            local desiredHeight = GEO.Header + GEO.ContentPadT + tallest + GEO.ContentPadB + 12
-            local width = math.floor(math.max(2, math.min(fitMaxWidth, maxWidth)) / 2) * 2
-            local height = math.floor(math.max(2, math.clamp(desiredHeight, minHeight, math.min(fitMaxHeight, maxHeight))) / 2) * 2
+            local desiredWidth = math.max(
+                GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + widest,
+                GEO.HeaderPad * 2 + clusterW + textWidth(titleLbl)
+            )
+            local tabHeight = #state.tabs * GEO.TabH + math.max(0, #state.tabs - 1) * 3 + 20
+            local desiredHeight = GEO.Header + 20 + math.max(tabHeight, GEO.ContentPadT + tallest + GEO.ContentPadB)
+            local widthLimit = math.floor(math.min(fitMaxWidth, maxWidth) / 2) * 2
+            local heightLimit = math.floor(math.min(fitMaxHeight, maxHeight) / 2) * 2
+            local width = math.max(2, math.min(widthLimit, math.ceil(math.max(minWidth, desiredWidth) / 2) * 2))
+            local height = math.max(2, math.min(heightLimit, math.ceil(math.max(minHeight, desiredHeight) / 2) * 2))
             return width, height
         end
 
         local function applyContentFit()
             if state.destroyed or state.closed or state.min or state.restoring then return end
             local width, height = contentFitSize()
+            if not autoScale or state.destroyed or state.closed or state.min or state.restoring then return end
             if not width or (width == W and height == H) then return end
             W, H = width, height
             local viewport = viewportSize()
@@ -1052,14 +1238,20 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         queueAutoScale = function()
-            if not autoScale or fitQueued or state.destroyed then return end
+            if not autoScale or state.destroyed then return end
+            if fitQueued then
+                fitAgain = true
+                return
+            end
             fitQueued = true
-            task.delay(firstFit and 0.4 or 0.09, function()
-                fitQueued = false
+            task.delay(firstFit and 0.12 or 0.09, function()
                 firstFit = false
+                fitAgain = false
                 if autoScale and not state.destroyed then
                     applyContentFit()
                 end
+                fitQueued = false
+                if fitAgain then queueAutoScale() end
             end)
         end
 
@@ -1068,8 +1260,33 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if layout then
                 connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), queueAutoScale)
             end
-            connect(section.Rows.ChildAdded, queueAutoScale)
-            connect(section.Rows.ChildRemoved, queueAutoScale)
+            local textConnections = {}
+            local function watchText(child)
+                local listeners = {}
+                if child:IsA("TextLabel") or child:IsA("TextButton") or child:IsA("TextBox") then
+                    table.insert(listeners, connect(child:GetPropertyChangedSignal("Text"), queueAutoScale))
+                    if child:IsA("TextBox") then
+                        table.insert(listeners, connect(child:GetPropertyChangedSignal("PlaceholderText"), queueAutoScale))
+                    end
+                end
+                if child:IsA("GuiObject") and (child.Parent == section.Rows or (child.Parent and child.Parent.Parent == section.Rows)) then
+                    table.insert(listeners, connect(child:GetPropertyChangedSignal("Visible"), queueAutoScale))
+                end
+                if #listeners > 0 then textConnections[child] = listeners end
+            end
+            for _, child in ipairs(section.Frame:GetDescendants()) do watchText(child) end
+            connect(section.Frame.DescendantAdded, function(child)
+                watchText(child)
+                queueAutoScale()
+            end)
+            connect(section.Frame.DescendantRemoving, function(child)
+                local listeners = textConnections[child]
+                if listeners then
+                    for _, listener in ipairs(listeners) do listener:Disconnect() end
+                    textConnections[child] = nil
+                end
+                queueAutoScale()
+            end)
             connect(section.Frame:GetPropertyChangedSignal("Visible"), queueAutoScale)
         end
 
@@ -1112,6 +1329,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         function Window:SetTitle(text)
             Window.Title = tostring(text or "")
             titleLbl.Text = Window.Title
+            queueAutoScale()
         end
 
         attachConfig(Reborn, Core, Window, state, config)
