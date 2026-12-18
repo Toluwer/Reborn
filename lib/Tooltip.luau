@@ -1,4 +1,4 @@
-return function(Core, Theme, theme, state, gui, viewportSize)
+return function(Core, Theme, theme, state, gui, viewportSize, root)
     local New = Core.New
     local corner = Core.corner
     local F = Theme.Fonts
@@ -14,7 +14,7 @@ return function(Core, Theme, theme, state, gui, viewportSize)
         BorderSizePixel = 0,
         Visible = false,
         ZIndex = 60,
-        Parent = gui,
+        Parent = root or gui,
     })
     corner(tipWrap, 6)
     local tipFace = New("Frame", {
@@ -52,7 +52,8 @@ return function(Core, Theme, theme, state, gui, viewportSize)
     local function showTip(text, row)
         local clean = tostring(text or "")
         if clean == "" then return end
-        local rp, rs = row.AbsolutePosition, row.AbsoluteSize
+        local scale = state.scale or 1
+        local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
         local vy = viewportSize()
         local generation = tipState.gen
         local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)

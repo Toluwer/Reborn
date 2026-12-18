@@ -65,7 +65,7 @@ return function(ctx)
         local destroyed = false
         local function fitChip()
             if destroyed or not row.Parent then return end
-            local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
             local width = math.min(desiredWidth, limit)
             chip.Size = UDim2.fromOffset(width, GEO.ChipH)

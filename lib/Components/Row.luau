@@ -51,7 +51,7 @@ return function(ctx)
 
             local availableScale = math.max(0, 1 - fixedScale)
             local reserved = fixedOffset + gap * (count - 1)
-            local width = container.AbsoluteSize.X
+            local width = container.AbsoluteSize.X / (ctx.state.scale or 1)
             local scale = flexible > 0 and availableScale / flexible or 0
             local offset = flexible > 0 and -rnd(reserved / flexible) or 0
             if width > 0 and width * scale + offset < 0 then

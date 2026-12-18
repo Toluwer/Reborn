@@ -722,7 +722,7 @@ local createNotifications = (function()
             error   = { color = DEFAULT_THEME.Error,   name = "circle-x" },
         }
 
-        local function buildToastLayer(gui, theme)
+        local function buildToastLayer(gui, theme, getScale)
             local layer = New("Frame", {
                 AnchorPoint = Vector2.new(1, 0),
                 Position = UDim2.new(1, -18, 0, 18),
@@ -746,7 +746,7 @@ local createNotifications = (function()
             local function relayout(animate)
                 local y = 0
                 for _, item in ipairs(state.items) do
-                    local h = item.toast.AbsoluteSize.Y
+                    local h = item.toast.AbsoluteSize.Y / (getScale and getScale() or 1)
                     if h < 12 then h = item.estH or 46 end
                     if animate then
                         tween(item.toast, 0.18, { Position = UDim2.new(0, 0, 0, y) })
@@ -1220,7 +1220,7 @@ local createNavigation = (function()
                 corner(bd, 4)
                 padding(bd, 0, 5, 0, 5)
                 local function layoutHeading()
-                    local width = math.max(0, head.AbsoluteSize.X - 4)
+                    local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 4)
                     local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                     local gap = badgeWidth >= 16 and 8 or 0
                     bd.Visible = gap > 0
@@ -1528,9 +1528,10 @@ local createPopovers = (function()
         end
 
         local function mountPop(row, pop, popH, popW, alignRight)
-            local rp, rs = row.AbsolutePosition, row.AbsoluteSize
-            local wp = windowFrame.AbsolutePosition
-            local wb = wp.Y + windowFrame.AbsoluteSize.Y
+            local scale = state.scale or 1
+            local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
+            local wp = windowFrame.AbsolutePosition / scale
+            local wb = wp.Y + windowFrame.AbsoluteSize.Y / scale
             local topMin = wp.Y + GEO.Header + 8
             local viewport = viewportBounds and viewportBounds()
             if viewport then
@@ -1567,6 +1568,10 @@ local createPopovers = (function()
                 local d = cy - lastCanvasY
                 lastCanvasY = cy
                 if d == 0 or state.activeTab ~= tab then return end
+                if state.scale and state.scale ~= 1 then
+                    closeAll()
+                    return
+                end
                 local wp = windowFrame.AbsolutePosition
                 local wb = wp.Y + windowFrame.AbsoluteSize.Y
                 local topMin = wp.Y + GEO.Header + 8
@@ -2177,7 +2182,7 @@ local bindKeybinds = (function()
 end)()
 
 local createTooltip = (function()
-    return function(Core, Theme, theme, state, gui, viewportSize)
+    return function(Core, Theme, theme, state, gui, viewportSize, root)
         local New = Core.New
         local corner = Core.corner
         local F = Theme.Fonts
@@ -2193,7 +2198,7 @@ local createTooltip = (function()
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 60,
-            Parent = gui,
+            Parent = root or gui,
         })
         corner(tipWrap, 6)
         local tipFace = New("Frame", {
@@ -2231,7 +2236,8 @@ local createTooltip = (function()
         local function showTip(text, row)
             local clean = tostring(text or "")
             if clean == "" then return end
-            local rp, rs = row.AbsolutePosition, row.AbsoluteSize
+            local scale = state.scale or 1
+            local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
             local vy = viewportSize()
             local generation = tipState.gen
             local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
@@ -2766,7 +2772,7 @@ local createPillLayout = (function()
                 local width = child:GetAttribute(WIDTH)
                 local order = child:GetAttribute(ORDER)
                 if child:IsA("ScreenGui") and type(width) == "number" and width > 0 and type(order) == "number" then
-                    table.insert(result, { gui = child, width = width, order = order })
+                    table.insert(result, { gui = child, width = width, order = order, height = child:GetAttribute("RebornPillHeight") or pillHeight })
                 end
             end
             table.sort(result, function(a, b)
@@ -2790,8 +2796,10 @@ local createPillLayout = (function()
                     last = last + 1
                 end
                 local x = -total / 2
+                local rowHeight = 0
                 for index = first, last do
                     local item = active[index]
+                    rowHeight = math.max(rowHeight, item.height)
                     if item.gui == gui then
                         local nextPosition = UDim2.new(0.5, x + item.width / 2, 0, y)
                         if nextPosition ~= position then
@@ -2803,7 +2811,7 @@ local createPillLayout = (function()
                     x = x + item.width + GAP
                 end
                 first = last + 1
-                y = y + pillHeight + GAP
+                y = y + rowHeight + GAP
             end
         end
 
@@ -2928,10 +2936,41 @@ local createWindow = (function()
             local inputRouter = createInput(UserInputService, connect)
 
             local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
-            local function viewportSize()
+            local autoScale = config.AutoScale == true
+            local displayScale = 1
+            local function physicalViewportSize()
+                if autoScale and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then
+                    return gui.AbsoluteSize
+                end
                 local c = workspace.CurrentCamera or camera
-                if c then return c.ViewportSize end
+                if c and c.ViewportSize.X > 0 and c.ViewportSize.Y > 0 then return c.ViewportSize end
                 return Vector2.new(1920, 1080)
+            end
+
+            local function viewportSize()
+                return physicalViewportSize() / displayScale
+            end
+
+            local function fitScale(viewport, width, height)
+                local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
+                return math.min(preferred, viewport.X * 0.96 / math.max(1, width), viewport.Y * 0.88 / math.max(1, height))
+            end
+
+            local lastViewport = physicalViewportSize()
+            local root = gui
+            local scaler
+            if autoScale then
+                local width = config.Size and config.Size.X or GEO.WindowMaxW
+                local height = config.Size and config.Size.Y or GEO.WindowMaxH
+                displayScale = fitScale(lastViewport, width, height)
+                root = New("Frame", {
+                    Name = "DisplayRoot",
+                    Size = UDim2.fromScale(1 / displayScale, 1 / displayScale),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Parent = gui,
+                })
+                scaler = New("UIScale", { Scale = displayScale, Parent = root })
             end
 
             local function computeSize()
@@ -2945,6 +2984,7 @@ local createWindow = (function()
             local W, H = computeSize()
 
             local state = {
+                scale = displayScale,
                 dragged  = false,
                 min      = false,
                 closed   = false,
@@ -2965,7 +3005,7 @@ local createWindow = (function()
                 BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
-                Parent = gui,
+                Parent = root,
             })
             local windowFade = Core.fade(windowFrame)
             local confirmFade, settleConfirm
@@ -2994,7 +3034,7 @@ local createWindow = (function()
                 }, Enum.EasingStyle.Quint)
             end
 
-            if camera then
+            if camera and not autoScale then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                     recenter()
                 end)
@@ -3146,7 +3186,7 @@ local createWindow = (function()
             })
             local tabLayout = list(tabsHolder, 3)
             local function updateTabCanvas()
-                local height = tabLayout.AbsoluteContentSize.Y
+                local height = tabLayout.AbsoluteContentSize.Y / displayScale
                 tabsHolder.Size = UDim2.new(1, -20, 0, height)
                 tabScroller.CanvasSize = UDim2.fromOffset(0, height)
             end
@@ -3167,7 +3207,7 @@ local createWindow = (function()
             local pillRestW = 24 + pillTitleW
             local pill = New("TextButton", {
                 AnchorPoint = Vector2.new(0.5, 0),
-                Position = UDim2.new(0.5, 0, 0, 14),
+                Position = UDim2.new(0.5, 0, 0, 14 / displayScale),
                 Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
                 BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
@@ -3176,7 +3216,7 @@ local createWindow = (function()
                 ClipsDescendants = true,
                 Visible = false,
                 ZIndex = 40,
-                Parent = gui,
+                Parent = root,
             })
             corner(pill, GEO.PillH / 2)
             local pillContent = New("Frame", {
@@ -3214,7 +3254,9 @@ local createWindow = (function()
                 Parent = pillContent,
             })
             local pillClear = false
-            local pillTarget = UDim2.new(0.5, 0, 0, 14)
+            local physicalPillTarget = UDim2.new(0.5, 0, 0, 14)
+            local pillTarget = UDim2.new(0.5, 0, 0, 14 / displayScale)
+            local logicalPillWidth = 0
             local morphingToPill = false
             local hoverGeneration = 0
 
@@ -3225,8 +3267,10 @@ local createWindow = (function()
                 )
             end
 
-            local pillLayout = createPillLayout(parent, gui, viewportSize, GEO.PillH, function(position)
-                pillTarget = position
+            local function applyPillTarget(position)
+                physicalPillTarget = position
+                pillTarget = UDim2.new(position.X.Scale, position.X.Offset / displayScale, position.Y.Scale, position.Y.Offset / displayScale)
+                position = pillTarget
                 if pill.Visible then
                     tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
                 else
@@ -3235,8 +3279,14 @@ local createWindow = (function()
                         tween(windowFrame, 0.20, { Position = morphPosition(pillRestW + 2) }, Enum.EasingStyle.Quint)
                     end
                 end
-            end)
-            if camera then
+            end
+            local pillLayout = createPillLayout(parent, gui, physicalViewportSize, GEO.PillH, applyPillTarget)
+            local function setPillWidth(width)
+                logicalPillWidth = width
+                gui:SetAttribute("RebornPillHeight", GEO.PillH * displayScale)
+                pillLayout.SetWidth(width * displayScale)
+            end
+            if camera and not autoScale then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                     pillLayout.Refresh()
                     if morphingToPill then
@@ -3265,7 +3315,7 @@ local createWindow = (function()
                 pillHint.Text = hint
                 local w = 22 + pillTitleW + rnd(measureText(hint, 12, F.Regular)) + 12
                 if generation ~= hoverGeneration or not state.min or not pill.Visible or state.destroyed then return end
-                pillLayout.SetWidth(w)
+                setPillWidth(w)
                 tween(pill, 0.2, { Size = UDim2.new(0, w, 0, GEO.PillH) }, Enum.EasingStyle.Quint)
                 tween(pillContent, 0.2, { Size = UDim2.new(0, w, 1, 0) }, Enum.EasingStyle.Quint)
                 tween(pillHint, 0.2, { TextTransparency = pillClear and 0.55 or 0 })
@@ -3274,7 +3324,7 @@ local createWindow = (function()
             pill.MouseLeave:Connect(function()
                 hoverGeneration = hoverGeneration + 1
                 if not state.min or not pill.Visible or state.destroyed then return end
-                pillLayout.SetWidth(pillRestW)
+                setPillWidth(pillRestW)
                 tween(pill, 0.2, { Size = UDim2.new(0, pillRestW, 0, GEO.PillH) }, Enum.EasingStyle.Quint)
                 tween(pillContent, 0.2, { Size = UDim2.new(0, pillRestW, 1, 0) }, Enum.EasingStyle.Quint)
                 tween(pillHint, 0.2, { TextTransparency = 1 })
@@ -3290,7 +3340,7 @@ local createWindow = (function()
                 if not inputRouter.Begin(windowFrame, input, function(movement)
                     killTween(windowFrame, "Position")
                     local viewport = viewportSize()
-                    local delta = movement.Position - start
+                    local delta = (movement.Position - start) / displayScale
                     local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
                     local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
                     windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
@@ -3299,7 +3349,7 @@ local createWindow = (function()
                 killTween(windowFrame, "Position")
             end)
 
-            local popovers = createPopovers(Core, Theme, state, gui, windowFrame, connect)
+            local popovers = createPopovers(Core, Theme, state, root, windowFrame, connect)
             local closeAllPops = popovers.CloseAll
             local lifecycle = createLifecycle(state, popovers, inputRouter)
 
@@ -3327,7 +3377,7 @@ local createWindow = (function()
                 local width, height = W, H
                 if not inputRouter.Begin(grip, input, function(movement)
                     local viewport = viewportSize()
-                    local delta = movement.Position - start
+                    local delta = (movement.Position - start) / displayScale
                     local maxWidth, maxHeight = viewport.X * 0.96, viewport.Y * 0.88
                     local minWidth, minHeight = math.min(540, maxWidth), math.min(360, maxHeight)
                     W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
@@ -3396,7 +3446,7 @@ local createWindow = (function()
                     killTween(windowFrame, "Position")
                     killTween(windowFrame, "Size")
                     local tw = pillRestW + 2
-                    pillLayout.SetWidth(pillRestW)
+                    setPillWidth(pillRestW)
                     fadeMorphContent(generation)
                     task.delay(0.06, function()
                         if generation ~= morphGeneration or not state.min or state.closed or state.destroyed then return end
@@ -3452,7 +3502,7 @@ local createWindow = (function()
                     end
                     pill.Visible = false
                     killTween(pill, "Position")
-                    pillLayout.SetWidth(0)
+                    setPillWidth(0)
                     snapPillRest()
                     local tx, ty
                     if state.minPos then
@@ -3486,7 +3536,7 @@ local createWindow = (function()
                 morphGeneration = morphGeneration + 1
                 morphingToPill = false
                 hoverGeneration = hoverGeneration + 1
-                pillLayout.SetWidth(0)
+                setPillWidth(0)
                 killTween(pill, "Position")
                 inputRouter.Cancel()
                 closeAllPops()
@@ -3579,7 +3629,7 @@ local createWindow = (function()
 
             local applyFilter = lifecycle.Search
 
-            local hideTip, tipHover, disposeTooltip = createTooltip(Core, Theme, theme, state, gui, viewportSize)
+            local hideTip, tipHover, disposeTooltip = createTooltip(Core, Theme, theme, state, gui, viewportSize, root)
             lifecycle.SetTooltips(hideTip, tipHover)
             windowFrame:GetPropertyChangedSignal("Visible"):Connect(function()
                 if not windowFrame.Visible then hideTip() end
@@ -3800,7 +3850,7 @@ local createWindow = (function()
                 local cfg = normNotify(a, b)
                 if state.destroyed or not Reborn.NotificationsEnabled then return end
                 if not toastLayer then
-                    toastLayer = buildToastLayer(gui, theme)
+                    toastLayer = buildToastLayer(root, theme, function() return displayScale end)
                 end
                 toastLayer.Notify(cfg)
             end
@@ -3873,6 +3923,63 @@ local createWindow = (function()
                 if state.destroyed then return end
                 cleanup()
                 gui:Destroy()
+            end
+
+            if autoScale then
+                local pending = false
+                local function refreshDisplay()
+                    if state.destroyed then return end
+                    if not state.closed and (state.restoring or (state.min and not pill.Visible)) then
+                        if not pending then
+                            pending = true
+                            task.delay(0.45, function()
+                                pending = false
+                                refreshDisplay()
+                            end)
+                        end
+                        return
+                    end
+
+                    local physical = physicalViewportSize()
+                    local nextScale = fitScale(physical, W, H)
+                    if physical == lastViewport and nextScale == displayScale then return end
+                    local previousViewport = lastViewport / displayScale
+                    lastViewport = physical
+                    inputRouter.Cancel()
+                    closeAllPops()
+                    hideTip()
+                    displayScale = nextScale
+                    state.scale = nextScale
+                    root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
+                    scaler.Scale = displayScale
+                    local viewport = physical / displayScale
+
+                    local function positionFor(x, y)
+                        if state.dragged then
+                            x = (x + W / 2) / previousViewport.X * viewport.X - W / 2
+                            y = (y + H / 2) / previousViewport.Y * viewport.Y - H / 2
+                        else
+                            x, y = (viewport.X - W) / 2, (viewport.Y - H) / 2
+                        end
+                        return rnd(clamp(x, 0, math.max(0, viewport.X - W))),
+                            rnd(clamp(y, 0, math.max(0, viewport.Y - H)))
+                    end
+
+                    if state.min and state.minPos then
+                        state.minPos.x, state.minPos.y = positionFor(state.minPos.x, state.minPos.y)
+                    else
+                        local x, y = positionFor(windowFrame.Position.X.Offset, windowFrame.Position.Y.Offset)
+                        killTween(windowFrame, "Position")
+                        windowFrame.Position = UDim2.fromOffset(x, y)
+                    end
+                    setPillWidth(logicalPillWidth)
+                    if state.min then
+                        pillLayout.Refresh()
+                        applyPillTarget(physicalPillTarget)
+                    end
+                end
+                connect(gui:GetPropertyChangedSignal("AbsoluteSize"), refreshDisplay)
+                refreshDisplay()
             end
 
             gui.Destroying:Connect(cleanup)
@@ -4251,7 +4358,7 @@ Components.Slider = (function()
                 handle.Position = UDim2.fromScale(progress, 0.5)
             end
             local function updateTrackVisibility()
-                rail.Visible = track.AbsoluteSize.X > GEO.HandleD
+                rail.Visible = track.AbsoluteSize.X / (ctx.state.scale or 1) > GEO.HandleD
             end
             track:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateTrackVisibility)
             updateTrackVisibility()
@@ -4463,7 +4570,7 @@ Components.Dropdown = (function()
             local desiredWidth = 0
             local function layoutValue()
                 local reserved = GEO.RowPad * 2 + iconSize + iconGap + GEO.ControlGap
-                local available = math.max(0, row.AbsoluteSize.X - reserved)
+                local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - reserved)
                 local width = math.min(desiredWidth, math.floor(available * 0.5))
                 val.Size = UDim2.fromOffset(width, 16)
                 lbl.Size = UDim2.new(1, -reserved - width, 0, 16)
@@ -4499,9 +4606,9 @@ Components.Dropdown = (function()
                 local generation = transition
                 if o then
                     closeAllPops(pop)
-                    local x, y, cappedH = mountPop(row, pop, popH, row.AbsoluteSize.X)
+                    local x, y, cappedH = mountPop(row, pop, popH, row.AbsoluteSize.X / (ctx.state.scale or 1))
                     listScroll.CanvasPosition = Vector2.new(0, 0)
-                    direction = y < row.AbsolutePosition.Y and 1 or -1
+                    direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
                     if not pop.Visible then
                         pop.Position = UDim2.new(0, x, 0, y + direction * 7)
                         popFade.Set(1)
@@ -4748,7 +4855,7 @@ Components.Keybind = (function()
             local destroyed = false
             local function fitChip()
                 if destroyed or not row.Parent then return end
-                local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+                local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
                 local width = math.min(desiredWidth, limit)
                 chip.Size = UDim2.fromOffset(width, GEO.ChipH)
@@ -4969,7 +5076,7 @@ Components.ColorPicker = (function()
             })
             corner(swatch, GEO.ControlRadius)
             local function layoutTrigger()
-                local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+                local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
                 local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
                 trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
@@ -5205,7 +5312,7 @@ Components.ColorPicker = (function()
                 if o then
                     closeAllPops(pop)
                     local x, y, cappedH = mountPop(row, pop, popH, GEO.PopW, true)
-                    direction = y < row.AbsolutePosition.Y and 1 or -1
+                    direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
                     if not pop.Visible then
                         pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                         popFade.Set(1)
@@ -5320,7 +5427,7 @@ Components.Input = (function()
             local destroyed = false
 
             local function maximumWidth()
-                local width = row.AbsoluteSize.X
+                local width = row.AbsoluteSize.X / (ctx.state.scale or 1)
                 if width <= 0 then return GEO.FieldW end
                 local available = math.max(0, width - GEO.RowPad * 2 - gap)
                 local labelReserve = math.min(64, available * 0.5)
@@ -6116,7 +6223,7 @@ Components.Row = (function()
 
                 local availableScale = math.max(0, 1 - fixedScale)
                 local reserved = fixedOffset + gap * (count - 1)
-                local width = container.AbsoluteSize.X
+                local width = container.AbsoluteSize.X / (ctx.state.scale or 1)
                 local scale = flexible > 0 and availableScale / flexible or 0
                 local offset = flexible > 0 and -rnd(reserved / flexible) or 0
                 if width > 0 and width * scale + offset < 0 then

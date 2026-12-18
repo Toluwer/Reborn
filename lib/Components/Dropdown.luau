@@ -146,7 +146,7 @@ return function(ctx)
         local desiredWidth = 0
         local function layoutValue()
             local reserved = GEO.RowPad * 2 + iconSize + iconGap + GEO.ControlGap
-            local available = math.max(0, row.AbsoluteSize.X - reserved)
+            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - reserved)
             local width = math.min(desiredWidth, math.floor(available * 0.5))
             val.Size = UDim2.fromOffset(width, 16)
             lbl.Size = UDim2.new(1, -reserved - width, 0, 16)
@@ -182,9 +182,9 @@ return function(ctx)
             local generation = transition
             if o then
                 closeAllPops(pop)
-                local x, y, cappedH = mountPop(row, pop, popH, row.AbsoluteSize.X)
+                local x, y, cappedH = mountPop(row, pop, popH, row.AbsoluteSize.X / (ctx.state.scale or 1))
                 listScroll.CanvasPosition = Vector2.new(0, 0)
-                direction = y < row.AbsolutePosition.Y and 1 or -1
+                direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
                 if not pop.Visible then
                     pop.Position = UDim2.new(0, x, 0, y + direction * 7)
                     popFade.Set(1)

@@ -8,6 +8,7 @@
 local Window = Reborn:CreateWindow({
     Title = "Preferences",
     Size = Vector2.new(700, 530),
+    AutoScale = true,
     Theme = {
         Accent = Color3.fromRGB(44, 103, 197),
     },
@@ -18,11 +19,12 @@ local Window = Reborn:CreateWindow({
 | --- | --- | --- | --- |
 | `Title` | string | "Reborn" | Header text and initial configuration namespace. |
 | `Size` | Vector2 | (700, 530) | Requested width and height in pixels, limited by viewport size. |
+| `AutoScale` | boolean | false | Scale the window and its contents proportionally to the available display and adapt when it changes. |
 | `Theme` | table | Default theme | Overrides individual theme colors. |
 | `Parent` | Instance | Resolved by library | Optional GUI parent. |
 | `ToggleKey` | string | nil | Text used in the minimized pill's opening hint. Does not register a keybind. |
 
-A window supports dragging by the header and resizing at the lower-right corner. Its initial size is limited to 96% of viewport width and 88% of viewport height.
+A window supports dragging by the header and resizing at the lower-right corner. Its initial size is limited to 96% of viewport width and 88% of viewport height. With `AutoScale = true`, `Size` is the logical design size rather than the physical pixel size. The scale is based on a 1280 × 720 reference viewport, capped at 1.5×, and reduced further if needed to fit the window. The existing fixed-size behavior remains the default. Very narrow displays may require a smaller scale to keep the entire window visible.
 
 ## Tabs and sections
 

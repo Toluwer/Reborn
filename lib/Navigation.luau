@@ -82,7 +82,7 @@ return function(context, tabsHolder, content, popovers)
             corner(bd, 4)
             padding(bd, 0, 5, 0, 5)
             local function layoutHeading()
-                local width = math.max(0, head.AbsoluteSize.X - 4)
+                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 4)
                 local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                 local gap = badgeWidth >= 16 and 8 or 0
                 bd.Visible = gap > 0

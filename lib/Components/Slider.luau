@@ -123,7 +123,7 @@ return function(ctx)
             handle.Position = UDim2.fromScale(progress, 0.5)
         end
         local function updateTrackVisibility()
-            rail.Visible = track.AbsoluteSize.X > GEO.HandleD
+            rail.Visible = track.AbsoluteSize.X / (ctx.state.scale or 1) > GEO.HandleD
         end
         track:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateTrackVisibility)
         updateTrackVisibility()

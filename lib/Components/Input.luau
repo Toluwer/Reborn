@@ -60,7 +60,7 @@ return function(ctx)
         local destroyed = false
 
         local function maximumWidth()
-            local width = row.AbsoluteSize.X
+            local width = row.AbsoluteSize.X / (ctx.state.scale or 1)
             if width <= 0 then return GEO.FieldW end
             local available = math.max(0, width - GEO.RowPad * 2 - gap)
             local labelReserve = math.min(64, available * 0.5)

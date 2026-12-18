@@ -20,7 +20,7 @@ return function(Reborn, Core, Theme, Icons)
         error   = { color = DEFAULT_THEME.Error,   name = "circle-x" },
     }
 
-    local function buildToastLayer(gui, theme)
+    local function buildToastLayer(gui, theme, getScale)
         local layer = New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -18, 0, 18),
@@ -44,7 +44,7 @@ return function(Reborn, Core, Theme, Icons)
         local function relayout(animate)
             local y = 0
             for _, item in ipairs(state.items) do
-                local h = item.toast.AbsoluteSize.Y
+                local h = item.toast.AbsoluteSize.Y / (getScale and getScale() or 1)
                 if h < 12 then h = item.estH or 46 end
                 if animate then
                     tween(item.toast, 0.18, { Position = UDim2.new(0, 0, 0, y) })

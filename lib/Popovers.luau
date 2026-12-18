@@ -60,9 +60,10 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
     end
 
     local function mountPop(row, pop, popH, popW, alignRight)
-        local rp, rs = row.AbsolutePosition, row.AbsoluteSize
-        local wp = windowFrame.AbsolutePosition
-        local wb = wp.Y + windowFrame.AbsoluteSize.Y
+        local scale = state.scale or 1
+        local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
+        local wp = windowFrame.AbsolutePosition / scale
+        local wb = wp.Y + windowFrame.AbsoluteSize.Y / scale
         local topMin = wp.Y + GEO.Header + 8
         local viewport = viewportBounds and viewportBounds()
         if viewport then
@@ -99,6 +100,10 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
             local d = cy - lastCanvasY
             lastCanvasY = cy
             if d == 0 or state.activeTab ~= tab then return end
+            if state.scale and state.scale ~= 1 then
+                closeAll()
+                return
+            end
             local wp = windowFrame.AbsolutePosition
             local wb = wp.Y + windowFrame.AbsoluteSize.Y
             local topMin = wp.Y + GEO.Header + 8

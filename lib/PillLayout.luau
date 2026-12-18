@@ -14,7 +14,7 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
             local width = child:GetAttribute(WIDTH)
             local order = child:GetAttribute(ORDER)
             if child:IsA("ScreenGui") and type(width) == "number" and width > 0 and type(order) == "number" then
-                table.insert(result, { gui = child, width = width, order = order })
+                table.insert(result, { gui = child, width = width, order = order, height = child:GetAttribute("RebornPillHeight") or pillHeight })
             end
         end
         table.sort(result, function(a, b)
@@ -38,8 +38,10 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
                 last = last + 1
             end
             local x = -total / 2
+            local rowHeight = 0
             for index = first, last do
                 local item = active[index]
+                rowHeight = math.max(rowHeight, item.height)
                 if item.gui == gui then
                     local nextPosition = UDim2.new(0.5, x + item.width / 2, 0, y)
                     if nextPosition ~= position then
@@ -51,7 +53,7 @@ return function(parent, gui, viewportSize, pillHeight, onPosition)
                 x = x + item.width + GAP
             end
             first = last + 1
-            y = y + pillHeight + GAP
+            y = y + rowHeight + GAP
         end
     end
 

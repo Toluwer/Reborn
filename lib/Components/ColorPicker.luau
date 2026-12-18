@@ -62,7 +62,7 @@ return function(ctx)
         })
         corner(swatch, GEO.ControlRadius)
         local function layoutTrigger()
-            local available = math.max(0, row.AbsoluteSize.X - GEO.RowPad * 2 - GEO.ControlGap)
+            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
             local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
             trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
@@ -298,7 +298,7 @@ return function(ctx)
             if o then
                 closeAllPops(pop)
                 local x, y, cappedH = mountPop(row, pop, popH, GEO.PopW, true)
-                direction = y < row.AbsolutePosition.Y and 1 or -1
+                direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
                 if not pop.Visible then
                     pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                     popFade.Set(1)
