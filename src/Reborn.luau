@@ -4853,13 +4853,6 @@ Components.Keybind = (function()
                 Parent = row,
             })
             corner(chip, GEO.ControlRadius)
-            local outline = New("UIStroke", {
-                Color = theme.Accent,
-                Thickness = 1,
-                Transparency = 1,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Parent = chip,
-            })
             local txt = New("TextLabel", {
                 Position = UDim2.new(0, 8, 0, 0),
                 Size = UDim2.new(1, -16, 1, 0),
@@ -4936,11 +4929,9 @@ Components.Keybind = (function()
                     killTween(txt, "TextColor3")
                     chip.BackgroundColor3 = color
                     txt.TextColor3 = foreground
-                    outline.Transparency = listening and 0.35 or 1
                 else
                     tween(chip, 0.12, { BackgroundColor3 = color })
                     tween(txt, 0.12, { TextColor3 = foreground })
-                    tween(outline, 0.12, { Transparency = listening and 0.35 or 1 })
                 end
                 chip.BackgroundTransparency = disabled and 0.45 or 0
             end
@@ -5419,7 +5410,7 @@ Components.Input = (function()
                 Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
                 Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
                 BackgroundTransparency = 1,
-                ClipsDescendants = false,
+                ClipsDescendants = true,
                 BorderSizePixel = 0,
                 ZIndex = 5,
                 Parent = row,
@@ -5443,13 +5434,6 @@ Components.Input = (function()
                 Parent = field,
             })
             corner(box, GEO.ControlRadius)
-            local outline = New("UIStroke", {
-                Color = theme.Accent,
-                Thickness = 1,
-                Transparency = 1,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Parent = box,
-            })
             padding(box, 0, 8, 0, 8)
 
             local desiredWidth = minWidth
@@ -5529,10 +5513,8 @@ Components.Input = (function()
                 if immediate then
                     killTween(box, "BackgroundColor3")
                     box.BackgroundColor3 = color
-                    outline.Transparency = focused and not disabled and 0.35 or 1
                 else
                     tween(box, 0.12, { BackgroundColor3 = color })
-                    tween(outline, 0.12, { Transparency = focused and not disabled and 0.35 or 1 })
                 end
             end
             box.MouseEnter:Connect(function()
