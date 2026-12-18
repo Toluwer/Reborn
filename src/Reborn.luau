@@ -2880,6 +2880,8 @@ local createWindow = (function()
 
             local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
             local autoScale = config.AutoScale == true
+            local fitMaxWidth = config.Size and config.Size.X or GEO.WindowMaxW
+            local fitMaxHeight = config.Size and config.Size.Y or GEO.WindowMaxH
             local queueAutoScale = function() end
             local root = gui
 
@@ -2892,6 +2894,19 @@ local createWindow = (function()
 
             local function viewportSize()
                 return physicalViewportSize()
+            end
+
+            local function sizeBounds()
+                local viewport = viewportSize()
+                local maxWidth = viewport.X * 0.96
+                local maxHeight = viewport.Y * 0.88
+                local minimumWidth = GEO.Sidebar + GEO.ContentPadS * 2
+                    + GEO.RowPad * 2 + GEO.FieldW + GEO.ControlGap
+                local minimumHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
+                    + GEO.SectionHeadH + GEO.SectionHeadGap + GEO.RowH + GEO.RowGap
+                return math.min(maxWidth, fitMaxWidth, minimumWidth),
+                    math.min(maxHeight, fitMaxHeight, minimumHeight),
+                    maxWidth, maxHeight
             end
 
             local function computeSize()
@@ -3296,19 +3311,21 @@ local createWindow = (function()
             grip.InputBegan:Connect(function(input)
                 if state.closed or state.min or state.restoring or not inputRouter.IsPointer(input) then return end
                 local start = input.Position
-                local width, height = W, H
+                local width = windowFrame.Size.X.Offset
+                local height = windowFrame.Size.Y.Offset
                 if not inputRouter.Begin(grip, input, function(movement)
                     local viewport = viewportSize()
-                    local delta = (movement.Position - start)
-                    local maxWidth, maxHeight = viewport.X * 0.96, viewport.Y * 0.88
-                    local minWidth, minHeight = math.min(540, maxWidth), math.min(360, maxHeight)
+                    local delta = movement.Position - start
+                    local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
                     W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                     H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
-                    windowFrame.Size = UDim2.new(0, W, 0, H)
+                    windowFrame.Size = UDim2.fromOffset(W, H)
                 end) then return end
                 autoScale = false
                 closeAllPops()
                 killTween(windowFrame, "Size")
+                killTween(windowFrame, "Position")
+                W, H = width, height
             end)
 
             local morphGeneration = 0
@@ -3771,8 +3788,6 @@ local createWindow = (function()
 
             local fitQueued = false
             local firstFit = true
-            local fitMaxWidth = config.Size and config.Size.X or GEO.WindowMaxW
-            local fitMaxHeight = config.Size and config.Size.Y or GEO.WindowMaxH
 
             local function sectionHeight(section)
                 local rows = section.Rows
@@ -3791,39 +3806,33 @@ local createWindow = (function()
                     end
                 end
                 if count > 1 then total = total + (count - 1) * GEO.RowGap end
-                return GEO.SectionHeadH + GEO.SectionHeadGap + total
+                return GEO.SectionHeadH + GEO.SectionHeadGap + total, count
             end
 
             local function contentFitSize()
                 local tallest = 0
-                local columnsRequired = false
-                local hasSections = false
                 for _, tab in ipairs(state.tabs) do
                     local columns = { 0, 0 }
-                    local counts = { 0, 0 }
-                    if tab.Columns then columnsRequired = true end
+                    local sections = { 0, 0 }
                     for _, section in ipairs(state.sections) do
                         if section._tab == tab and section.Frame.Parent and section.Frame.Visible then
-                            hasSections = true
                             local column = tab.Columns and section.Frame.Parent == tab.Columns[2] and 2 or 1
-                            if counts[column] > 0 then
+                            if sections[column] > 0 then
                                 columns[column] = columns[column] + GEO.SectionGap
                             end
-                            columns[column] = columns[column] + sectionHeight(section)
-                            counts[column] = counts[column] + 1
+                            local height = sectionHeight(section)
+                            columns[column] = columns[column] + height
+                            sections[column] = sections[column] + 1
                         end
                     end
                     tallest = math.max(tallest, columns[1], columns[2])
                 end
                 if #state.tabs == 0 then return nil end
 
-                local desiredWidth = columnsRequired and fitMaxWidth
-                    or math.min(fitMaxWidth, math.max(540, GEO.Sidebar + 380))
+                local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
                 local desiredHeight = GEO.Header + GEO.ContentPadT + tallest + GEO.ContentPadB + 12
-                desiredHeight = math.max(math.min(fitMaxHeight, 240), desiredHeight)
-                local viewport = viewportSize()
-                local width = math.floor(math.max(2, math.min(desiredWidth, viewport.X * 0.96)) / 2) * 2
-                local height = math.floor(math.max(2, math.min(desiredHeight, fitMaxHeight, viewport.Y * 0.88)) / 2) * 2
+                local width = math.floor(math.max(2, math.min(fitMaxWidth, maxWidth)) / 2) * 2
+                local height = math.floor(math.max(2, math.clamp(desiredHeight, minHeight, math.min(fitMaxHeight, maxHeight))) / 2) * 2
                 return width, height
             end
 
