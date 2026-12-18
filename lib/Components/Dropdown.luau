@@ -176,7 +176,7 @@ return function(ctx)
         local popFade = ctx.fade(pop)
         local direction = -1
         local function setOpen(o)
-            if dd._open == o then return end
+            if dd._open == o or (o and #options == 0) then return end
             dd._open = o
             transition = transition + 1
             local generation = transition
@@ -342,6 +342,7 @@ return function(ctx)
                 buildOption(i, opt)
             end
             popH = popupHeight()
+            pop.Size = UDim2.new(1, 0, 0, popH)
             emptyLbl.Visible = #options == 0
             syncAll()
             local searchText = tostring(cfg.Text or "")
