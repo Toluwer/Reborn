@@ -52,10 +52,7 @@ return function(Reborn, Core, Window, state, config)
         elseif kind == "Input" then
             return element.Text
         elseif kind == "Image" then
-            return element.Image.Image
-        elseif kind == "List" then
-            if element.Selected == nil then return false end
-            return element.Selected
+            if type(element.Source) == "string" then return element.Source end
         end
         return nil
     end
@@ -87,12 +84,6 @@ return function(Reborn, Core, Window, state, config)
             if type(value) == "string" then element:Set(value, false) end
         elseif kind == "Image" then
             if type(value) == "string" or finite(value) then element:SetImage(value) end
-        elseif kind == "List" then
-            if value == false then
-                element:SetSelected(nil, false)
-            elseif finite(value) then
-                element:SetSelected(value, false)
-            end
         end
     end
 

@@ -49,7 +49,7 @@ Progress:Set(75)
 | [Getting started](docs/README.md) | Loading, API conventions, and choosing an interface |
 | [Windows](docs/windows.md) | Tabs, sections, search, visibility, and minimized pills |
 | [Widgets](docs/widgets.md) | Multiple panels, sizing, collapsing, and cleanup |
-| [Components](docs/components.md) | Options, methods, and callbacks for all 12 components |
+| [Components](docs/components.md) | Options, methods, and callbacks for all 11 components |
 | [Configuration](docs/configuration.md) | Flags, profiles, persistence, and return values |
 | [Appearance and notifications](docs/appearance.md) | Theme colors, icons, and notification options |
 

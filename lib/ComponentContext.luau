@@ -141,7 +141,6 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     context.addButton = Components.Button(context)
     context.addParagraph = Components.Paragraph(context)
     context.addImage = Components.Image(context)
-    context.addList = Components.List(context)
     context.addRowContainer = Components.Row(context)
 
     return context

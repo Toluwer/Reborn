@@ -42,7 +42,7 @@ See [Theme.luau](../lib/Theme.luau) for the source defaults.
 
 ## Icons
 
-Tab icons and list item icons use the bundled Lucide icon map. Pass a name such as "home", "settings", "folder", "star", or "clock".
+Tab icons use the bundled Lucide icon map. Pass a name such as "home", "settings", "folder", "star", or "clock".
 
 ```lua
 local Main = Window:Tab("Main", "home")

@@ -2,97 +2,55 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local Controls = Reborn:CreateWidget({
     Title = "Controls",
-    Id = "controls",
-    Width = 260,
+    Id = "example-controls",
+    Width = 280,
     Position = Vector2.new(24, 80),
 })
 
 local Status = Controls:Paragraph("Ready")
 local Enabled = Controls:Toggle({
     Text = "Enabled",
-    Flag = "enabled",
     Value = true,
+    Flag = "enabled",
     Callback = function(value)
-        Status:Set(value and "Enabled" or "Disabled")
+        Status:Set(value and "Enabled" or "Paused")
     end,
 })
 
-local Intensity = Controls:Slider({
-    Text = "Intensity",
-    Flag = "intensity",
+local Volume = Controls:Slider({
+    Text = "Volume",
     Min = 0,
     Max = 100,
     Value = 65,
     Suffix = "%",
+    Flag = "volume",
+})
+
+Controls:Dropdown({
+    Text = "Mode",
+    Options = { "Normal", "Quiet", "Manual" },
+    Value = "Normal",
+    Flag = "mode",
 })
 
 local Actions = Controls:Row()
 Actions:Button("Reset", function()
-    Enabled:Set(true, true)
-    Intensity:Set(65)
+    Enabled:Set(true)
+    Volume:Set(65)
+    Status:Set("Controls reset")
 end)
-Actions:Button("Collapse", function()
-    Controls:Minimize()
-end)
-
-local Settings = Reborn:CreateWidget({
-    Title = "Settings",
-    Id = "settings",
-    Width = 260,
-    Position = Vector2.new(300, 80),
-})
-
-Settings:Dropdown({
-    Text = "Mode",
-    Options = { "Default", "Compact", "Custom" },
-    Flag = "mode",
-})
-Settings:ColorPicker({
-    Text = "Accent",
-    Value = "#2C67C5",
-    Flag = "accent",
-})
-Settings:Input({
-    Text = "Profile",
-    Value = "default",
-    Flag = "profile",
-})
-Settings:Keybind({
-    Text = "Toggle controls",
-    Value = "K",
+Actions:Button({
+    Text = "Save",
+    Primary = true,
     Callback = function()
-        Controls:ToggleCollapsed()
+        Status:Set(Controls:SaveConfig("default") and "Saved" or "Save failed")
     end,
 })
-Settings:Button("Save settings", function()
-    Settings:SaveConfig("default")
-end)
-Settings:Button("Load settings", function()
-    Settings:LoadConfig("default")
-end)
 
-local Clock = Reborn:CreateWidget({
-    Title = "Clock",
-    Width = 190,
-    Position = Vector2.new(24, 360),
-    Resizable = false,
+Controls:Keybind({
+    Text = "Collapse",
+    Value = "K",
+    Callback = function(_, _, processed)
+        if not processed then Controls:ToggleCollapsed() end
+    end,
 })
-local Time = Clock:Paragraph(os.date("%H:%M:%S"))
-local Minute = Clock:ProgressBar({
-    Text = "Minute",
-    Max = 60,
-    Value = tonumber(os.date("%S")),
-    Suffix = "s",
-})
-local elapsed = 0
-local connection = game:GetService("RunService").Heartbeat:Connect(function(dt)
-    elapsed = elapsed + dt
-    if elapsed >= 1 then
-        elapsed = 0
-        Time:Set(os.date("%H:%M:%S"))
-        Minute:Set(tonumber(os.date("%S")))
-    end
-end)
-Clock:AddCleanup(function()
-    connection:Disconnect()
-end)

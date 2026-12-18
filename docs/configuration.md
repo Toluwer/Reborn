@@ -65,7 +65,6 @@ The default profile name is "default".
 | ColorPicker | Hexadecimal color string |
 | Input | String |
 | Image | Image content string |
-| List | Selected one-based index, or false for no selection |
 
 Button, Paragraph and Row do not save a value themselves. Supported child controls inside a row can still be saved.
 
@@ -86,7 +85,7 @@ Widget:SetConfig({
 Widget:SetConfig(values)
 ```
 
-Restoring settings does not invoke component callbacks. Update application state explicitly after loading if it depends on those callbacks. Missing keys leave current values unchanged; invalid values are ignored by the applicable restore method. The list is stored by index rather than by item identity, so populate its items in the same order before restoring selection.
+Restoring settings does not invoke component callbacks. Update application state explicitly after loading if it depends on those callbacks. Missing keys leave current values unchanged; invalid values are ignored by the applicable restore method. Images retain their source value, provided the source is a supported string.
 
 ## Storage
 

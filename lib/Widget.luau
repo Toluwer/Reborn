@@ -432,7 +432,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Button = context.addButton,
             Paragraph = context.addParagraph,
             Image = context.addImage,
-            List = context.addList,
             Row = context.addRowContainer,
         }
         for name, add in pairs(componentMethods) do

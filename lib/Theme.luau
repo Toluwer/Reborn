@@ -82,12 +82,9 @@ local GEO = {
     ToastW       = 294,
     PillH        = 34,
     GridGap      = 8,
-    ImageH       = 96,
-    ImageMinH    = 24,
+    ImageH       = 156,
+    ImageMinH    = 64,
     ImageMaxH    = 400,
-    ListH        = 120,
-    ListMaxH     = 260,
-    ListMinH     = 46,
 }
 
 return { Default = DEFAULT_THEME, Fonts = F, Geometry = GEO }

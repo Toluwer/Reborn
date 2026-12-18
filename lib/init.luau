@@ -27,7 +27,6 @@ local Components = {
     Button = require(script.Components.Button),
     Paragraph = require(script.Components.Paragraph),
     Image = require(script.Components.Image),
-    List = require(script.Components.List),
     Row = require(script.Components.Row),
 }
 

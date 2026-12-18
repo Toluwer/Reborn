@@ -26,7 +26,7 @@ Constructors do not accept a universal initial `Enabled` or `Visible` option. Ca
 
 ## Component index
 
-[Button](#button) · [Toggle](#toggle) · [Slider](#slider) · [ProgressBar](#progressbar) · [Dropdown](#dropdown) · [Input](#input) · [Keybind](#keybind) · [ColorPicker](#colorpicker) · [Paragraph](#paragraph) · [Image](#image) · [List](#list) · [Row](#row)
+[Button](#button) · [Toggle](#toggle) · [Slider](#slider) · [ProgressBar](#progressbar) · [Dropdown](#dropdown) · [Input](#input) · [Keybind](#keybind) · [ColorPicker](#colorpicker) · [Paragraph](#paragraph) · [Image](#image) · [Row](#row)
 
 ## Button
 
@@ -317,79 +317,38 @@ The configuration table accepts `Text` and `Tooltip`. `Set(text)` changes the te
 
 ## Image
 
-Displays an image, optionally with accompanying text.
+An image card that loads a remote URL or a local image file and reports errors instead of showing an empty frame.
 
 ```lua
-local Preview = Section:Image({
-    Image = "rbxassetid://123456",
-    Height = 96,
-    ScaleType = "Fit",
-    CornerRadius = 7,
+local Picture = Section:Image({
+    Image = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/preview.png",
+    Height = 180,
     Title = "Preview",
-    Subtitle = "Selected asset",
-    Meta = "Image",
+    Subtitle = "Remote PNG",
+    ScaleType = "Fit",
 })
 
-Preview:SetSubtitle("Updated asset")
+Picture:SetImage("https://example.com/another-photo.jpg")
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `Image` | Text, if supplied | Asset ID or image content string. |
-| `Height` | 96 | Pixel height, clamped to 24–400. |
-| `ScaleType` | "Crop" | "Crop", "Fit", or "Stretch". |
-| `CornerRadius` | 7 | Radius, clamped to 0–8. |
-| `Title` | nil | Optional side title. |
-| `Subtitle` | nil | Optional side subtitle. |
-| `Meta` | nil | Optional side metadata. |
-| `Width` | Full width | Supported for images without side text. |
+| `Image` | `Text` if omitted | HTTP(S) image URL or local file path. |
+| `Height` | 156 | Component height, clamped to accommodate its caption. |
+| `ScaleType` | "Fit" | "Fit", "Crop", or "Stretch". |
+| `Title` | nil | Optional caption title. |
+| `Subtitle` | nil | Optional second caption line. |
+| `Meta` | nil | Optional right-aligned metadata. |
+| `Width` | Full width | Component width. |
 | `Callback` | nil | `function()` on activation. |
+| `OnLoaded` | nil | `function(source)` on successful image load. |
+| `OnError` | nil | `function(message)` when loading fails. |
 
-`SetImage(source)` changes the image; `Set(source)` is an alias. `SetTitle`, `SetSubtitle` and `SetMeta` update their respective labels only if those labels were created initially. The `Image` property is the underlying ImageLabel, not the image URI. Numeric asset IDs are converted to `rbxassetid://` strings. Image content must be supported by the runtime; this component does not download or decode arbitrary remote images.
+Remote images are downloaded, checked for PNG, JPEG, WebP, GIF, or BMP signatures, cached locally, and displayed through a file-backed content URI. This path requires runtime support for HTTP requests, local file writing, and local image loading (for example, `writefile` and `getcustomasset`). Unsupported formats and blocked requests show an error within the card. The component does not require uploading an image to Roblox; standard Roblox clients do not provide the local-file capability needed for this route.
 
-## List
+The download limit is 6 MB per image. Recognizing the format does not guarantee that every runtime can decode it, and GIF animation may not be supported.
 
-A scrollable collection with single selection.
-
-```lua
-local Items = Section:List({
-    Text = "Items",
-    Height = 120,
-    MaxHeight = 260,
-    Flag = "selection",
-    SelectionChanged = function(item, index)
-        print(item, index)
-    end,
-})
-
-Items:SetItems({
-    { Text = "Workspace", Secondary = "Default", Icon = "folder", Trailing = "01" },
-    "Favorites",
-})
-
-Items:Add("Recent")
-Items:SetSelected(1, true)
-```
-
-| Option | Default | Description |
-| --- | --- | --- |
-| `Text` | nil | Optional list heading. |
-| `Height` | 120 | Minimum/base height, clamped to 46–260. |
-| `MaxHeight` | 260 | Maximum height, clamped to at least base height and at most 2000. |
-| `SelectionChanged` | nil | `function(item, index)`; Callback is an equivalent option. |
-
-Items may be strings or tables with `Text`, `Secondary`, `Icon` and `Trailing`. The callback receives the original item and its one-based index; clearing selection yields nil values.
-
-| Method | Description |
-| --- | --- |
-| `Add(item)` | Append an item; return its index. |
-| `Remove(index)` | Remove an item; return true on success. |
-| `Clear()` | Remove all items and clear selection. |
-| `SetItems(items)` | Replace the list and clear selection. |
-| `SetSelected(index, fire?)` | Select a valid index, or nil to clear. |
-| `Set(index, fire?)` | Alias for SetSelected. |
-
-`Selected` is the current index or nil. Removing an earlier item adjusts the selected index. Removing or replacing items does not fire selection callbacks.
+`SetImage(source)` and `Set(source)` load a new image. `SetTitle`, `SetSubtitle` and `SetMeta` update existing caption labels. The returned `Image` is the underlying ImageLabel; `Source`, `Loaded`, and `Error` expose current status.
 
 ## Row
 
@@ -414,6 +373,6 @@ Actions:Button({
 
 `Gap` defaults to 8 pixels. Children without explicit widths share the remaining space. Children with explicit widths reserve their own space.
 
-Row supports exactly five child constructors: `Button`, `Toggle`, `Dropdown`, `Keybind` and `ColorPicker`. Larger components such as Slider, ProgressBar and List belong directly to the section or widget.
+Row supports exactly five child constructors: `Button`, `Toggle`, `Dropdown`, `Keybind` and `ColorPicker`. Larger components such as Slider and ProgressBar belong directly to the section or widget.
 
 Destroying a row also destroys its children. Hiding the row hides its child controls.

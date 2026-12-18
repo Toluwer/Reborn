@@ -83,12 +83,9 @@ local Theme = (function()
         ToastW       = 294,
         PillH        = 34,
         GridGap      = 8,
-        ImageH       = 96,
-        ImageMinH    = 24,
+        ImageH       = 156,
+        ImageMinH    = 64,
         ImageMaxH    = 400,
-        ListH        = 120,
-        ListMaxH     = 260,
-        ListMinH     = 46,
     }
 
     return { Default = DEFAULT_THEME, Fonts = F, Geometry = GEO }
@@ -963,10 +960,7 @@ local attachConfig = (function()
             elseif kind == "Input" then
                 return element.Text
             elseif kind == "Image" then
-                return element.Image.Image
-            elseif kind == "List" then
-                if element.Selected == nil then return false end
-                return element.Selected
+                if type(element.Source) == "string" then return element.Source end
             end
             return nil
         end
@@ -998,12 +992,6 @@ local attachConfig = (function()
                 if type(value) == "string" then element:Set(value, false) end
             elseif kind == "Image" then
                 if type(value) == "string" or finite(value) then element:SetImage(value) end
-            elseif kind == "List" then
-                if value == false then
-                    element:SetSelected(nil, false)
-                elseif finite(value) then
-                    element:SetSelected(value, false)
-                end
             end
         end
 
@@ -1161,7 +1149,6 @@ local createNavigation = (function()
         local addButton = context.addButton
         local addParagraph = context.addParagraph
         local addImage = context.addImage
-        local addList = context.addList
         local addRowContainer = context.addRowContainer
         local closeAllPops = popovers.CloseAll
 
@@ -1256,7 +1243,6 @@ local createNavigation = (function()
             function section:Button(a, b) return addButton(section, normCfg(a, b)) end
             function section:Paragraph(a, b) return addParagraph(section, normCfg(a, b)) end
             function section:Image(a, b) return addImage(section, normCfg(a, b)) end
-            function section:List(a, b) return addList(section, normCfg(a, b)) end
             function section:Row(a, b) return addRowContainer(section, normCfg(a, b)) end
             return section
         end
@@ -2108,7 +2094,6 @@ local createComponentContext = (function()
         context.addButton = Components.Button(context)
         context.addParagraph = Components.Paragraph(context)
         context.addImage = Components.Image(context)
-        context.addList = Components.List(context)
         context.addRowContainer = Components.Row(context)
 
         return context
@@ -2729,7 +2714,6 @@ local createWidget = (function()
                 Button = context.addButton,
                 Paragraph = context.addParagraph,
                 Image = context.addImage,
-                List = context.addList,
                 Row = context.addRowContainer,
             }
             for name, add in pairs(componentMethods) do
@@ -5740,14 +5724,14 @@ Components.Paragraph = (function()
 end)()
 
 Components.Image = (function()
+    local cache = {}
+
     return function(ctx)
-        local rnd = ctx.rnd
-        local clamp = ctx.clamp
-        local toWidth = ctx.toWidth
         local New = ctx.New
         local corner = ctx.corner
-        local list = ctx.list
-        local tween = ctx.tween
+        local clamp = ctx.clamp
+        local rnd = ctx.rnd
+        local toWidth = ctx.toWidth
         local theme = ctx.theme
         local GEO = ctx.GEO
         local F = ctx.F
@@ -5757,417 +5741,276 @@ Components.Image = (function()
         local registerSearch = ctx.registerSearch
         local finishElement = ctx.finishElement
 
-        local function toAsset(v)
-            local t = type(v)
-            if t == "number" then return "rbxassetid://" .. string.format("%.0f", v) end
-            if t == "string" then
-                local s = string.match(v, "^%s*(.-)%s*$")
-                if s == "" then return nil end
-                if string.find(s, "://", 1, true) then return s end
-                if string.match(s, "^%d+$") then return "rbxassetid://" .. s end
-                return s
+        local function runtime(name)
+            if type(getgenv) == "function" then
+                local ok, env = pcall(getgenv)
+                if ok and type(env) == "table" and type(env[name]) == "function" then
+                    return env[name]
+                end
             end
-            return nil
+            local env = getfenv()
+            if type(env[name]) == "function" then return env[name] end
+            if type(_G[name]) == "function" then return _G[name] end
         end
 
-        local function toScaleType(v)
-            local s = string.lower(tostring(v or ""))
-            if string.find(s, "fit", 1, true) then return Enum.ScaleType.Fit end
-            if string.find(s, "stretch", 1, true) then return Enum.ScaleType.Stretch end
-            return Enum.ScaleType.Crop
+        local function fetch(url)
+            local request = runtime("request") or runtime("http_request")
+            if request then
+                local ok, response = pcall(request, { Url = url, Method = "GET" })
+                if not ok or type(response) ~= "table" then return nil, "Request failed" end
+                local status = tonumber(response.StatusCode or response.status_code)
+                if response.Success == false or status and (status < 200 or status >= 300) then
+                    return nil, "HTTP " .. tostring(status or "error")
+                end
+                if type(response.Body) == "string" then return response.Body end
+                return nil, "Empty response"
+            end
+            local ok, result = pcall(function() return game:HttpGet(url) end)
+            if ok and type(result) == "string" then return result end
+            local httpOk, body = pcall(function()
+                return game:GetService("HttpService"):GetAsync(url)
+            end)
+            if httpOk and type(body) == "string" then return body end
+            return nil, "HTTP access unavailable"
+        end
+
+        local function formatOf(data)
+            if data:byte(1) == 137 and data:sub(2, 4) == "PNG" then return "png" end
+            if data:byte(1) == 255 and data:byte(2) == 216 and data:byte(3) == 255 then return "jpg" end
+            if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
+            if data:sub(1, 6) == "GIF89a" or data:sub(1, 6) == "GIF87a" then return "gif" end
+            if data:sub(1, 2) == "BM" then return "bmp" end
+        end
+
+        local function pathFor(url, extension)
+            local hash = 0
+            for index = 1, #url do
+                hash = (hash * 131 + url:byte(index)) % 2147483647
+            end
+            local folder = "reborn-images"
+            local makefolder = runtime("makefolder")
+            local isfolder = runtime("isfolder")
+            if makefolder and isfolder then
+                local ok, exists = pcall(isfolder, folder)
+                if not ok or not exists then pcall(makefolder, folder) end
+                return folder .. "/" .. string.format("%08x", hash) .. "." .. extension
+            end
+            return folder .. "-" .. string.format("%08x", hash) .. "." .. extension
+        end
+
+        local function localImage(source)
+            if cache[source] then return cache[source] end
+            local uri
+            if source:match("^https?://") then
+                local data, failure = fetch(source)
+                if not data then return nil, failure end
+                if #data < 12 or #data > 6 * 1024 * 1024 then
+                    return nil, "Image exceeds size limit or is empty"
+                end
+                local extension = formatOf(data)
+                if not extension then return nil, "Unsupported image file" end
+                local path = pathFor(source, extension)
+                local customWriter = runtime("writecustomasset")
+                if customWriter then
+                    local ok, result = pcall(customWriter, path, data)
+                    if ok and type(result) == "string" and result ~= "" then uri = result end
+                end
+                if not uri then
+                    local write = runtime("writefile")
+                    local load = runtime("getcustomasset") or runtime("getsynasset")
+                    if not write or not load then return nil, "External image loading unsupported in this runtime" end
+                    if not pcall(write, path, data) then return nil, "Unable to save downloaded image" end
+                    local ok, result = pcall(load, path)
+                    if ok and type(result) == "string" and result ~= "" then uri = result end
+                end
+            else
+                local load = runtime("getcustomasset") or runtime("getsynasset")
+                if not load then return nil, "Local image loading unsupported in this runtime" end
+                local ok, result = pcall(load, source)
+                if ok and type(result) == "string" and result ~= "" then uri = result end
+            end
+            if not uri then return nil, "Image format not supported by runtime" end
+            cache[source] = uri
+            return uri
         end
 
         local function addImage(section, cfg)
             cfg = cfg or {}
-            local raw = cfg.Image ~= nil and cfg.Image or cfg.Text
-            local src = toAsset(raw)
-            local h = clamp(rnd(tonumber(cfg.Height) or GEO.ImageH), GEO.ImageMinH, GEO.ImageMaxH)
-            local st = toScaleType(cfg.ScaleType)
-            local r = clamp(rnd(tonumber(cfg.CornerRadius) or 7), 0, 8)
-            local side = (cfg.Title ~= nil) or (cfg.Subtitle ~= nil) or (cfg.Meta ~= nil)
-            local row, face = makeRow(section, h, toWidth(not side and cfg.Width, nil))
-            local artW = h - 2
-            local img = New("ImageLabel", {
-                Size = side and UDim2.new(0, artW, 1, 0) or UDim2.new(1, 0, 1, 0),
-                BackgroundTransparency = 1,
-                Image = src or "",
-                ScaleType = st,
+            local caption = cfg.Title ~= nil or cfg.Subtitle ~= nil or cfg.Meta ~= nil
+            local captionH = caption and (cfg.Subtitle ~= nil and 44 or 28) or 0
+            local height = clamp(rnd(tonumber(cfg.Height) or GEO.ImageH), math.max(64, captionH + 56), GEO.ImageMaxH)
+            local row, face = makeRow(section, height, toWidth(cfg.Width, nil))
+            local viewport = New("Frame", {
+                Position = UDim2.fromOffset(6, 6),
+                Size = UDim2.new(1, -12, 1, -12 - captionH),
+                BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
+                ClipsDescendants = true,
                 Parent = face,
             })
-            corner(img, r)
-            local titleLbl, subLbl, metaLbl
-            if side then
-                local pad = 10
-                local txt = New("Frame", {
-                    Position = UDim2.new(0, artW + pad, 0, 0),
-                    Size = UDim2.new(1, -(artW + pad), 1, 0),
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    Parent = face,
-                })
-                local tl = list(txt, 3)
-                tl.VerticalAlignment = Enum.VerticalAlignment.Center
-                local order = 0
-                local function addLine(text, size, font, color, wrap)
-                    order = order + 1
-                    local props = {
-                        Size = UDim2.new(1, 0, 0, wrap and 0 or size + 4),
-                        BackgroundTransparency = 1,
-                        FontFace = font,
-                        TextSize = size,
-                        TextColor3 = color,
-                        TextXAlignment = Enum.TextXAlignment.Left,
-                        TextYAlignment = Enum.TextYAlignment.Center,
-                        LayoutOrder = order,
-                        Text = tostring(text or ""),
-                        BorderSizePixel = 0,
-                        Parent = txt,
-                    }
-                    if wrap then
-                        props.AutomaticSize = Enum.AutomaticSize.Y
-                        props.TextWrapped = true
-                    else
-                        props.TextTruncate = Enum.TextTruncate.AtEnd
-                    end
-                    return New("TextLabel", props)
-                end
-                if cfg.Title ~= nil then
-                    titleLbl = addLine(cfg.Title, 14, F.Semibold, theme.Text, true)
-                end
-                if cfg.Subtitle ~= nil then
-                    subLbl = addLine(cfg.Subtitle, 12, F.Regular, theme.TextMuted, true)
-                end
-                if cfg.Meta ~= nil then
-                    metaLbl = addLine(cfg.Meta, 11, F.Regular, theme.TextFaint, false)
-                end
-            end
-            local ov = nil
-            local imgDisabled = false
-            if cfg.Callback then
-                ov = overlayBtn(row)
-                ov.Activated:Connect(function()
-                    if imgDisabled then return end
-                    if cfg.Callback then cfg.Callback() end
-                end)
-                ov.MouseEnter:Connect(function()
-                    if imgDisabled then return end
-                    tween(img, 0.13, { ImageTransparency = 0.1 })
-                end)
-                ov.MouseLeave:Connect(function()
-                    tween(img, 0.13, { ImageTransparency = imgDisabled and 0.5 or 0 })
-                end)
-            end
-            registerSearch(row, raw, section)
-            local o = { Image = img }
-            function o:SetImage(v)
-                img.Image = toAsset(v) or ""
-            end
-            o.Set = o.SetImage
-            function o:SetTitle(v)
-                if titleLbl then titleLbl.Text = tostring(v or "") end
-            end
-            function o:SetSubtitle(v)
-                if subLbl then subLbl.Text = tostring(v or "") end
-            end
-            function o:SetMeta(v)
-                if metaLbl then metaLbl.Text = tostring(v or "") end
-            end
-            local function setEnabled(v)
-                imgDisabled = not v
-                setRowDim(row, face, imgDisabled)
-                img.ImageTransparency = imgDisabled and 0.5 or 0
-                if titleLbl then titleLbl.TextTransparency = imgDisabled and 0.5 or 0 end
-                if subLbl then subLbl.TextTransparency = imgDisabled and 0.5 or 0 end
-                if metaLbl then metaLbl.TextTransparency = imgDisabled and 0.5 or 0 end
-            end
-            return finishElement("Image", o, cfg, row, ov and { ov } or { img }, nil, setEnabled)
-        end
-
-        return addImage
-    end
-end)()
-
-Components.List = (function()
-    return function(ctx)
-        local rnd = ctx.rnd
-        local clamp = ctx.clamp
-        local New = ctx.New
-        local corner = ctx.corner
-        local tween = ctx.tween
-        local measureText = ctx.measureText
-        local theme = ctx.theme
-        local GEO = ctx.GEO
-        local F = ctx.F
-        local icon = ctx.icon
-        local makeRow = ctx.makeRow
-        local setRowDim = ctx.setRowDim
-        local registerSearch = ctx.registerSearch
-        local finishElement = ctx.finishElement
-
-        local function addList(section, cfg)
-            cfg = cfg or {}
-            if cfg.Callback == nil and cfg.SelectionChanged ~= nil then
-                cfg.Callback = cfg.SelectionChanged
-            end
-            local baseH = clamp(rnd(tonumber(cfg.Height) or GEO.ListH), GEO.ListMinH, GEO.ListMaxH)
-            local maxH = math.max(clamp(rnd(tonumber(cfg.MaxHeight) or GEO.ListMaxH), GEO.ListMinH, 2000), baseH)
-            local row, face = makeRow(section, baseH)
-            local lbl = nil
-            if cfg.Text ~= nil and tostring(cfg.Text) ~= "" then
-                lbl = New("TextLabel", {
-                    Position = UDim2.new(0, GEO.RowPad, 0, 8),
-                    Size = UDim2.new(1, -GEO.RowPad * 2, 0, 14),
-                    BackgroundTransparency = 1,
-                    FontFace = F.Semibold,
-                    TextSize = 11,
-                    TextColor3 = theme.TextFaint,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = string.upper(tostring(cfg.Text)),
-                    ZIndex = 5,
-                    Parent = row,
-                })
-            end
-            local scroll = New("ScrollingFrame", {
-                Position = UDim2.new(0, 5, 0, lbl and 27 or 5),
-                Size = UDim2.new(1, -10, 1, lbl and -32 or -10),
+            corner(viewport, 5)
+            local image = New("ImageLabel", {
+                Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ScrollBarThickness = 4,
-                ScrollBarImageColor3 = theme.LineStrong,
-                ScrollingDirection = Enum.ScrollingDirection.Y,
-                CanvasSize = UDim2.new(0, 0, 0, 0),
-                AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                ZIndex = 2,
-                Parent = face,
+                Image = "",
+                ImageTransparency = 1,
+                ScaleType = cfg.ScaleType == "Crop" and Enum.ScaleType.Crop
+                    or cfg.ScaleType == "Stretch" and Enum.ScaleType.Stretch or Enum.ScaleType.Fit,
+                Parent = viewport,
             })
-            New("UIListLayout", {
-                Padding = UDim.new(0, 2),
-                SortOrder = Enum.SortOrder.LayoutOrder,
-                FillDirection = Enum.FillDirection.Vertical,
-                Parent = scroll,
-            })
-            local emptyLbl = New("TextLabel", {
-                Size = UDim2.new(1, -16, 0, GEO.OptH),
+            local status = New("TextLabel", {
+                Position = UDim2.fromOffset(12, 0),
+                Size = UDim2.new(1, -24, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 12,
                 TextColor3 = theme.TextFaint,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                Text = "No items",
-                Parent = scroll,
+                TextWrapped = true,
+                Text = "Loading image",
+                Parent = viewport,
             })
-            local items = {}
-            local sumH = 0
-            local nextOrder = 1
-            local selectedRec = nil
-            local lstDisabled = false
-            local lst = { Selected = nil }
 
-            local function fitHeight()
-                local n = #items
-                local total = (lbl and 32 or 10) + sumH + math.max(0, n - 1) * 2
-                local height = clamp(total, baseH, maxH)
-                if row.Size.Y.Offset ~= height then
-                    row.Size = UDim2.new(1, 0, 0, height)
+            local titleLabel, subtitleLabel, metaLabel
+            if caption then
+                if cfg.Title ~= nil then
+                    titleLabel = New("TextLabel", {
+                        Position = UDim2.new(0, 12, 1, -captionH - 2),
+                        Size = UDim2.new(1, cfg.Meta ~= nil and -102 or -24, 0, 20),
+                        BackgroundTransparency = 1,
+                        FontFace = F.Semibold,
+                        TextSize = 13,
+                        TextColor3 = theme.Text,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        Text = tostring(cfg.Title),
+                        Parent = face,
+                    })
                 end
-                emptyLbl.Visible = n == 0
-            end
-            local function indexOf(rec)
-                for i, r in ipairs(items) do
-                    if r == rec then return i end
-                end
-                return nil
-            end
-            local function applySel(rec, on)
-                rec._sel = on
-                rec.frame.BackgroundColor3 = theme.Accent
-                rec.frame.BackgroundTransparency = on and 0.85 or 1
-                rec.primary.TextColor3 = on and theme.Text or theme.TextMuted
-            end
-            local function selectRec(rec, fire)
-                if selectedRec and selectedRec ~= rec then
-                    applySel(selectedRec, false)
-                end
-                selectedRec = rec
-                if rec then applySel(rec, true) end
-                local i = rec ~= nil and indexOf(rec) or nil
-                lst.Selected = i
-                if fire and cfg.Callback then
-                    cfg.Callback(rec ~= nil and rec.item or nil, i)
-                end
-            end
-            local function buildItem(item)
-                if type(item) ~= "table" then item = { Text = item } end
-                local primary = tostring(item.Text or "")
-                local secondary = item.Secondary ~= nil and tostring(item.Secondary) or nil
-                local trailing = item.Trailing ~= nil and tostring(item.Trailing) or nil
-                local ih = secondary and (GEO.OptH + 10) or GEO.OptH
-                local ob = New("TextButton", {
-                    Size = UDim2.new(1, -6, 0, ih),
-                    BackgroundTransparency = 1,
-                    BackgroundColor3 = theme.Accent,
-                    Text = "",
-                    AutoButtonColor = false,
-                    LayoutOrder = nextOrder,
-                    Parent = scroll,
-                })
-                nextOrder = nextOrder + 1
-                corner(ob, 6)
-                local ic = nil
-                if item.Icon ~= nil then
-                    ic = icon(ob, tostring(item.Icon), 16, theme.TextMuted)
-                    if ic then
-                        ic.AnchorPoint = Vector2.new(0, 0.5)
-                        ic.Position = UDim2.new(0, 12, 0.5, 0)
-                        ic.ZIndex = 2
-                    end
-                end
-                local tx0 = ic ~= nil and 36 or 12
-                local trailingWidth = trailing and rnd(measureText(trailing, 11, F.Regular)) or 0
-                local trailRes = trailing and trailingWidth + 14 or 0
-                local prim = New("TextLabel", {
-                    AnchorPoint = secondary and Vector2.new(0, 0) or Vector2.new(0, 0.5),
-                    Position = secondary and UDim2.new(0, tx0, 0, 5) or UDim2.new(0, tx0, 0.5, 0),
-                    Size = UDim2.new(1, -(tx0 + 12 + trailRes), 0, 16),
-                    BackgroundTransparency = 1,
-                    FontFace = F.Medium,
-                    TextSize = 13,
-                    TextColor3 = theme.TextMuted,
-                    TextTransparency = lstDisabled and 0.5 or 0,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = primary,
-                    ZIndex = 2,
-                    Parent = ob,
-                })
-                if secondary then
-                    New("TextLabel", {
-                        Position = UDim2.new(0, tx0, 0, 21),
-                        Size = UDim2.new(1, -(tx0 + 12 + trailRes), 0, 14),
+                if cfg.Subtitle ~= nil then
+                    subtitleLabel = New("TextLabel", {
+                        Position = UDim2.new(0, 12, 1, -20),
+                        Size = UDim2.new(1, -24, 0, 15),
                         BackgroundTransparency = 1,
                         FontFace = F.Regular,
                         TextSize = 11,
-                        TextColor3 = theme.TextFaint,
+                        TextColor3 = theme.TextMuted,
                         TextXAlignment = Enum.TextXAlignment.Left,
                         TextTruncate = Enum.TextTruncate.AtEnd,
-                        Text = secondary,
-                        ZIndex = 2,
-                        Parent = ob,
+                        Text = tostring(cfg.Subtitle),
+                        Parent = face,
                     })
                 end
-                if trailing then
-                    New("TextLabel", {
-                        AnchorPoint = Vector2.new(1, 0.5),
-                        Position = UDim2.new(1, -10, 0.5, 0),
-                        Size = UDim2.new(0, trailingWidth + 4, 0, 14),
+                if cfg.Meta ~= nil then
+                    metaLabel = New("TextLabel", {
+                        AnchorPoint = Vector2.new(1, 0),
+                        Position = UDim2.new(1, -12, 1, -captionH - 2),
+                        Size = UDim2.fromOffset(76, 20),
                         BackgroundTransparency = 1,
                         FontFace = F.Regular,
                         TextSize = 11,
                         TextColor3 = theme.TextFaint,
                         TextXAlignment = Enum.TextXAlignment.Right,
                         TextTruncate = Enum.TextTruncate.AtEnd,
-                        Text = trailing,
-                        ZIndex = 2,
-                        Parent = ob,
+                        Text = tostring(cfg.Meta),
+                        Parent = face,
                     })
                 end
-                local rec
-                ob.MouseEnter:Connect(function()
-                    if lstDisabled then return end
-                    if not rec._sel then
-                        tween(ob, 0.1, { BackgroundTransparency = 0.93 })
-                    end
-                    tween(prim, 0.1, { TextColor3 = theme.Text })
-                end)
-                ob.MouseLeave:Connect(function()
-                    tween(ob, 0.1, { BackgroundTransparency = rec._sel and 0.85 or 1 })
-                    tween(prim, 0.1, { TextColor3 = rec._sel and theme.Text or theme.TextMuted })
-                end)
-                ob.Activated:Connect(function()
-                    if lstDisabled then return end
-                    selectRec(rec, true)
-                end)
-                rec = { frame = ob, primary = prim, item = item, h = ih }
-                table.insert(items, rec)
-                sumH = sumH + ih
-                return #items
             end
 
-            function lst:Add(item)
-                local index = buildItem(item)
-                fitHeight()
-                return index
+            local disabled = false
+            local generation = 0
+            local element = { Image = image, Source = nil, Loaded = false, Error = nil }
+
+            local function errorState(message)
+                element.Loaded = false
+                element.Error = message
+                image.ImageTransparency = 1
+                status.Text = message
+                status.Visible = true
+                if type(cfg.OnError) == "function" then pcall(cfg.OnError, message) end
             end
-            function lst:Remove(index)
-                if type(index) ~= "number" or index ~= index or math.abs(index) == math.huge then return false end
-                index = math.floor(index)
-                if index < 1 or index > #items then return false end
-                local rec = items[index]
-                table.remove(items, index)
-                sumH = sumH - rec.h
-                if selectedRec == rec then
-                    selectedRec = nil
-                end
-                lst.Selected = selectedRec and indexOf(selectedRec) or nil
-                rec.frame:Destroy()
-                fitHeight()
-                return true
+
+            local function ready()
+                if element.Loaded then return end
+                element.Loaded = true
+                element.Error = nil
+                image.ImageTransparency = disabled and 0.5 or 0
+                status.Visible = false
+                if type(cfg.OnLoaded) == "function" then pcall(cfg.OnLoaded, element.Source) end
             end
-            local function clearItems()
-                for _, rec in ipairs(items) do
-                    rec.frame:Destroy()
-                end
-                items = {}
-                sumH = 0
-                selectedRec = nil
-                lst.Selected = nil
-                nextOrder = 1
-            end
-            function lst:Clear()
-                clearItems()
-                fitHeight()
-            end
-            function lst:SetItems(t)
-                clearItems()
-                if type(t) == "table" then
-                    for _, item in ipairs(t) do
-                        buildItem(item)
-                    end
-                end
-                fitHeight()
-            end
-            function lst:SetSelected(index, fire)
-                if index == nil then
-                    selectRec(nil, fire and true or false)
+
+            image:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+                if image.IsLoaded and image.Image ~= "" then ready() end
+            end)
+
+            function element:SetImage(value)
+                generation = generation + 1
+                local ticket = generation
+                local source = type(value) == "string" and value:match("^%s*(.-)%s*$") or nil
+                element.Source, element.Loaded, element.Error = source, false, nil
+                image.Image = ""
+                image.ImageTransparency = 1
+                status.Text = "Loading image"
+                status.Visible = true
+                if not source or source == "" then
+                    errorState("No image selected")
                     return
                 end
-                if type(index) ~= "number" or index ~= index or math.abs(index) == math.huge then return end
-                index = math.floor(index)
-                if index < 1 or index > #items then return end
-                selectRec(items[index], fire and true or false)
+                task.spawn(function()
+                    local uri, failure = localImage(source)
+                    if ticket ~= generation or not row.Parent then return end
+                    if not uri then
+                        errorState(failure or "Image unavailable")
+                        return
+                    end
+                    image.Image = uri
+                    if image.IsLoaded then ready() end
+                    task.delay(12, function()
+                        if ticket == generation and row.Parent and not image.IsLoaded then
+                            errorState("Image could not be displayed")
+                        end
+                    end)
+                end)
             end
-            function lst:Set(v, fire)
-                lst:SetSelected(v, fire)
+            element.Set = element.SetImage
+
+            function element:SetTitle(value)
+                if titleLabel then titleLabel.Text = tostring(value or "") end
             end
-            registerSearch(row, cfg.Text, section)
-            local function setEnabled(v)
-                lstDisabled = not v
-                setRowDim(row, face, lstDisabled)
-                if lbl then lbl.TextTransparency = lstDisabled and 0.5 or 0 end
-                emptyLbl.TextTransparency = lstDisabled and 0.5 or 0
-                for _, rec in ipairs(items) do
-                    rec.primary.TextTransparency = lstDisabled and 0.5 or 0
-                    rec.frame.BackgroundTransparency = rec._sel and 0.85 or 1
-                end
+            function element:SetSubtitle(value)
+                if subtitleLabel then subtitleLabel.Text = tostring(value or "") end
             end
-            return finishElement("List", lst, cfg, row, { row }, nil, setEnabled)
+            function element:SetMeta(value)
+                if metaLabel then metaLabel.Text = tostring(value or "") end
+            end
+
+            local overlay
+            if type(cfg.Callback) == "function" then
+                overlay = overlayBtn(row)
+                overlay.Activated:Connect(function()
+                    if not disabled then cfg.Callback() end
+                end)
+            end
+            local function setEnabled(value)
+                disabled = not value
+                setRowDim(row, face, disabled)
+                image.ImageTransparency = not element.Loaded and 1 or disabled and 0.5 or 0
+                if titleLabel then titleLabel.TextTransparency = disabled and 0.5 or 0 end
+                if subtitleLabel then subtitleLabel.TextTransparency = disabled and 0.5 or 0 end
+                if metaLabel then metaLabel.TextTransparency = disabled and 0.5 or 0 end
+            end
+            row.Destroying:Connect(function() generation = generation + 1 end)
+            registerSearch(row, tostring(cfg.Title or "") .. " " .. tostring(cfg.Subtitle or ""), section)
+            local output = finishElement("Image", element, cfg, row, overlay and {overlay} or {viewport}, nil, setEnabled)
+            output:SetImage(cfg.Image or cfg.Text)
+            return output
         end
 
-        return addList
+        return addImage
     end
 end)()
+
 
 Components.Row = (function()
     return function(ctx)

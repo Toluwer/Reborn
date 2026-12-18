@@ -79,7 +79,7 @@ Avoid referencing components of a widget after it has closed. If two widgets com
 | `Close()` | Stop widget functionality, animate dismissal, and destroy its GUI. |
 | `Destroy()` | Immediately destroy the widget without a closing animation. |
 
-All 12 component constructors and the six [configuration methods](configuration.md) are available directly on the widget. `Widget:Toggle(config)` creates a toggle component; it does not collapse the panel. Use `ToggleCollapsed()` for that operation.
+All 11 component constructors and the six [configuration methods](configuration.md) are available directly on the widget. `Widget:Toggle(config)` creates a toggle component; it does not collapse the panel. Use `ToggleCollapsed()` for that operation.
 
 The returned object exposes `Title`, `Theme` and `Gui`.
 
