@@ -24,17 +24,18 @@ return function(ctx)
     local function addDropdown(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
+        face.Size = UDim2.new(1, 0, 0, GEO.RowH)
         local iconSize = 16
         local iconGap = 6
         local lbl = rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
 
         local chev = icon(row, "chevron-down", iconSize, theme.TextFaint)
         chev.AnchorPoint = Vector2.new(1, 0.5)
-        chev.Position = UDim2.new(1, -GEO.RowPad, 0.5, 0)
+        chev.Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH / 2)
 
         local val = New("TextLabel", {
             AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -GEO.RowPad - iconSize - iconGap, 0.5, 0),
+            Position = UDim2.new(1, -GEO.RowPad - iconSize - iconGap, 0, GEO.RowH / 2),
             Size = UDim2.new(0, 60, 0, 16),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
@@ -76,8 +77,8 @@ return function(ctx)
         local popH = popupHeight()
         local pop = New("Frame", {
             ClipsDescendants = true,
-            Position = UDim2.new(0, 0, 1, 6),
-            Size = UDim2.new(1, 0, 0, popH),
+            Position = UDim2.new(0, 0, 0, GEO.RowH + 4),
+            Size = UDim2.new(1, 0, 0, 0),
             BackgroundColor3 = Color3.fromRGB(43, 43, 43),
             BorderSizePixel = 0,
             Visible = false,
@@ -173,37 +174,30 @@ return function(ctx)
         end
 
         local transition = 0
-        local popFade = ctx.fade(pop)
-        local direction = -1
         local function setOpen(o)
             if dd._open == o or (o and #options == 0) then return end
             dd._open = o
             transition = transition + 1
             local generation = transition
             if o then
-                closeAllPops(pop)
-                local x, y, cappedH = mountPop(row, pop, popH, row.AbsoluteSize.X / (ctx.state.scale or 1))
+                closeAllPops()
                 listScroll.CanvasPosition = Vector2.new(0, 0)
-                direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
-                if not pop.Visible then
-                    pop.Position = UDim2.new(0, x, 0, y + direction * 7)
-                    popFade.Set(1)
-                end
                 pop.Visible = true
                 pop.Interactable = true
-                popFade.Play(0, 0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                tween(pop, 0.22, { Position = UDim2.new(0, x, 0, y) }, Enum.EasingStyle.Quart)
+                pop.Size = UDim2.new(1, 0, 0, 0)
+                tween(pop, 0.20, { Size = UDim2.new(1, 0, 0, popH) }, Enum.EasingStyle.Quart)
+                tween(row, 0.20, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH) }, Enum.EasingStyle.Quart)
                 tween(chev, 0.20, { Rotation = 180 }, Enum.EasingStyle.Quart)
-                registerPop(row, pop, setOpen, cappedH)
             else
-                local pos = pop.Position
                 pop.Interactable = false
-                tween(pop, 0.15, { Position = UDim2.new(0, pos.X.Offset, 0, pos.Y.Offset + direction * 6) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-                popFade.Play(1, 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In, function()
-                    if generation == transition and not dd._open and pop.Parent then pop.Visible = false end
+                tween(pop, 0.18, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quart)
+                tween(row, 0.18, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH) }, Enum.EasingStyle.Quart)
+                tween(chev, 0.18, { Rotation = 0 }, Enum.EasingStyle.Quart)
+                task.delay(0.18, function()
+                    if generation == transition and not dd._open and pop.Parent then
+                        pop.Visible = false
+                    end
                 end)
-                tween(chev, 0.17, { Rotation = 0 }, Enum.EasingStyle.Quart)
-                unregisterPop(pop)
             end
         end
 
@@ -275,6 +269,7 @@ return function(ctx)
 
         local disabled = false
         local btn = overlayBtn(row)
+        btn.Size = UDim2.new(1, 0, 0, GEO.RowH)
         btn.Activated:Connect(function()
             if disabled then return end
             setOpen(not dd._open)
@@ -342,7 +337,10 @@ return function(ctx)
                 buildOption(i, opt)
             end
             popH = popupHeight()
-            pop.Size = UDim2.new(1, 0, 0, popH)
+            if dd._open then
+                pop.Size = UDim2.new(1, 0, 0, popH)
+                row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH)
+            end
             emptyLbl.Visible = #options == 0
             syncAll()
             local searchText = tostring(cfg.Text or "")
@@ -357,7 +355,8 @@ return function(ctx)
             val.TextTransparency = disabled and 0.5 or 0
             chev.ImageTransparency = disabled and 0.5 or 0
         end
-        return finishElement("Dropdown", dd, cfg, row, { btn }, pop, setEnabled)
+        lbl.Position = UDim2.new(0, GEO.RowPad, 0, GEO.RowH / 2)
+        return finishElement("Dropdown", dd, cfg, row, { btn }, nil, setEnabled)
     end
 
     return addDropdown
