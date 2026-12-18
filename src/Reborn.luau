@@ -5418,6 +5418,7 @@ Components.Input = (function()
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
                 Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
+                BackgroundColor3 = theme.Accent,
                 BackgroundTransparency = 1,
                 ClipsDescendants = true,
                 BorderSizePixel = 0,
@@ -5425,8 +5426,8 @@ Components.Input = (function()
                 Parent = row,
             })
             local box = New("TextBox", {
-                Position = UDim2.fromOffset(2, 2),
-                Size = UDim2.new(1, -4, 1, -4),
+                Position = UDim2.fromOffset(1, 1),
+                Size = UDim2.new(1, -2, 1, -2),
                 BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
                 Text = cfg.Value == nil and "" or tostring(cfg.Value),
@@ -5442,18 +5443,8 @@ Components.Input = (function()
                 ZIndex = 2,
                 Parent = field,
             })
-            corner(box, math.max(0, GEO.ControlRadius - 2))
+            corner(box, math.max(0, GEO.ControlRadius - 1))
             corner(field, GEO.ControlRadius)
-            local focusOutline = New("Frame", {
-                Position = UDim2.fromOffset(1, 1),
-                Size = UDim2.new(1, -2, 1, -2),
-                BackgroundColor3 = theme.Accent,
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ZIndex = 1,
-                Parent = field,
-            })
-            corner(focusOutline, GEO.ControlRadius)
             padding(box, 0, 8, 0, 8)
 
             local desiredWidth = minWidth
@@ -5533,10 +5524,10 @@ Components.Input = (function()
                 if immediate then
                     killTween(box, "BackgroundColor3")
                     box.BackgroundColor3 = color
-                    focusOutline.BackgroundTransparency = focused and not disabled and 0.35 or 1
+                    field.BackgroundTransparency = focused and not disabled and 0.35 or 1
                 else
                     tween(box, 0.12, { BackgroundColor3 = color })
-                    tween(focusOutline, 0.12, { BackgroundTransparency = focused and not disabled and 0.35 or 1 })
+                    tween(field, 0.12, { BackgroundTransparency = focused and not disabled and 0.35 or 1 })
                 end
             end
             box.MouseEnter:Connect(function()
