@@ -79,7 +79,7 @@ return function(ctx)
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH + 6),
             Size = UDim2.new(0, GEO.PopW, 0, popH),
-            BackgroundColor3 = theme.Overlay,
+            BackgroundColor3 = Color3.fromRGB(43, 43, 43),
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 25,
