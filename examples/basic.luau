@@ -2,7 +2,7 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local Window = Reborn:CreateWindow({
     Title = "Controls",
-    AutoScale = true,
+    AutoFit = true,
 })
 
 local Main = Window:Tab("Main", "home")

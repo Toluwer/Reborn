@@ -65,6 +65,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
         local autoScale = config.AutoScale == true
+        local autoFitEnabled = config.AutoFit == true
+        local queueAutoFit = function() end
         local displayScale = 1
         local function physicalViewportSize()
             if autoScale and gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then
@@ -165,6 +167,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         if camera and not autoScale then
             connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                 recenter()
+                if autoFitEnabled then queueAutoFit() end
             end)
         end
 
@@ -512,6 +515,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                 windowFrame.Size = UDim2.new(0, W, 0, H)
             end) then return end
+            autoFitEnabled = false
             closeAllPops()
             killTween(windowFrame, "Size")
         end)
@@ -653,6 +657,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                         resetMorphContent()
                         grip.Visible = true
                         windowFrame.Interactable = true
+                        queueAutoFit()
                     end
                 end)
             end
@@ -751,7 +756,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             windowFrame.Visible = true
             windowFrame.Interactable = false
             windowFade.Play(0, 0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, function()
-                if not state.closed and not state.destroyed then windowFrame.Interactable = true end
+                if not state.closed and not state.destroyed then
+                    windowFrame.Interactable = true
+                    queueAutoFit()
+                end
             end)
         end
 
@@ -970,8 +978,142 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Gui = gui,
         }
 
+        local fitQueued = false
+        local firstFit = true
+        local fitMaxWidth = config.Size and config.Size.X or GEO.WindowMaxW
+        local fitMaxHeight = config.Size and config.Size.Y or GEO.WindowMaxH
+
+        local function sectionHeight(section)
+            local rows = section.Rows
+            local total, count = 0, 0
+            for _, child in ipairs(rows:GetChildren()) do
+                if child:IsA("GuiObject") and child.Visible then
+                    local height = child.Size.Y.Offset
+                    if child.AutomaticSize == Enum.AutomaticSize.Y or child.AutomaticSize == Enum.AutomaticSize.XY then
+                        height = math.max(height, child.AbsoluteSize.Y / displayScale)
+                        if child:IsA("TextLabel") then
+                            height = math.max(height, child.TextBounds.Y / displayScale + 4)
+                        end
+                    end
+                    total = total + math.max(0, height)
+                    count = count + 1
+                end
+            end
+            if count > 1 then total = total + (count - 1) * GEO.RowGap end
+            return GEO.SectionHeadH + GEO.SectionHeadGap + total
+        end
+
+        local function contentFitSize()
+            local tallest = 0
+            local columnsRequired = false
+            local hasSections = false
+            for _, tab in ipairs(state.tabs) do
+                local columns = { 0, 0 }
+                local counts = { 0, 0 }
+                if tab.Columns then columnsRequired = true end
+                for _, section in ipairs(state.sections) do
+                    if section._tab == tab and section.Frame.Parent and section.Frame.Visible then
+                        hasSections = true
+                        local column = tab.Columns and section.Frame.Parent == tab.Columns[2] and 2 or 1
+                        if counts[column] > 0 then
+                            columns[column] = columns[column] + GEO.SectionGap
+                        end
+                        columns[column] = columns[column] + sectionHeight(section)
+                        counts[column] = counts[column] + 1
+                    end
+                end
+                tallest = math.max(tallest, columns[1], columns[2])
+            end
+            if #state.tabs == 0 then return nil end
+
+            local desiredWidth = columnsRequired and fitMaxWidth
+                or math.min(fitMaxWidth, math.max(540, GEO.Sidebar + 380))
+            local desiredHeight = GEO.Header + GEO.ContentPadT + tallest + GEO.ContentPadB + 12
+            desiredHeight = math.max(math.min(fitMaxHeight, 240), desiredHeight)
+            local viewport = viewportSize()
+            local width = math.floor(math.max(2, math.min(desiredWidth, viewport.X * 0.96)) / 2) * 2
+            local height = math.floor(math.max(2, math.min(desiredHeight, fitMaxHeight, viewport.Y * 0.88)) / 2) * 2
+            return width, height
+        end
+
+        local function applyContentFit()
+            if state.destroyed or state.closed or state.min or state.restoring then return end
+            local width, height = contentFitSize()
+            if not width or (width == W and height == H) then return end
+            W, H = width, height
+            local viewport = viewportSize()
+            local x, y
+            if state.dragged then
+                x = clamp(windowFrame.Position.X.Offset, 0, math.max(0, viewport.X - W))
+                y = clamp(windowFrame.Position.Y.Offset, 0, math.max(0, viewport.Y - H))
+            else
+                x = (viewport.X - W) / 2
+                y = (viewport.Y - H) / 2
+            end
+            local goalPosition = UDim2.fromOffset(rnd(x), rnd(y))
+            local goalSize = UDim2.fromOffset(W, H)
+            closeAllPops()
+            if windowFrame.Visible then
+                tween(windowFrame, 0.22, {
+                    Size = goalSize,
+                    Position = goalPosition,
+                }, Enum.EasingStyle.Quart)
+            else
+                killTween(windowFrame, "Size")
+                killTween(windowFrame, "Position")
+                windowFrame.Size = goalSize
+                windowFrame.Position = goalPosition
+            end
+        end
+
+        queueAutoFit = function()
+            if not autoFitEnabled or fitQueued or state.destroyed then return end
+            fitQueued = true
+            task.delay(firstFit and 0.4 or 0.09, function()
+                fitQueued = false
+                firstFit = false
+                if autoFitEnabled and not state.destroyed then
+                    applyContentFit()
+                end
+            end)
+        end
+
+        local function watchSection(section)
+            local layout = section.Rows:FindFirstChildOfClass("UIListLayout")
+            if layout then
+                connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), queueAutoFit)
+            end
+            connect(section.Rows.ChildAdded, queueAutoFit)
+            connect(section.Rows.ChildRemoved, queueAutoFit)
+            connect(section.Frame:GetPropertyChangedSignal("Visible"), queueAutoFit)
+        end
+
         function Window:Tab(name, iconName)
-            return addTab(name, iconName)
+            local tab = addTab(name, iconName)
+            local addSection = tab.Section
+            function tab:Section(...)
+                local section = addSection(self, ...)
+                watchSection(section)
+                queueAutoFit()
+                return section
+            end
+            local setColumns = tab.SetColumns
+            function tab:SetColumns(n)
+                setColumns(self, n)
+                queueAutoFit()
+            end
+            queueAutoFit()
+            return tab
+        end
+
+        function Window:SetAutoFit(enabled)
+            autoFitEnabled = enabled == true
+            if autoFitEnabled then queueAutoFit() end
+        end
+
+        function Window:FitContent()
+            autoFitEnabled = true
+            queueAutoFit()
         end
 
         function Window:Notify(a, b)
@@ -1104,6 +1246,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 if state.min then
                     pillLayout.Refresh()
                     applyPillTarget(physicalPillTarget)
+                elseif autoFitEnabled then
+                    queueAutoFit()
                 end
             end
             connect(gui:GetPropertyChangedSignal("AbsoluteSize"), refreshDisplay)
