@@ -27,7 +27,7 @@ return function(ctx)
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
             BackgroundTransparency = 1,
-            ClipsDescendants = false,
+            ClipsDescendants = true,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
@@ -51,13 +51,6 @@ return function(ctx)
             Parent = field,
         })
         corner(box, GEO.ControlRadius)
-        local outline = New("UIStroke", {
-            Color = theme.Accent,
-            Thickness = 1,
-            Transparency = 1,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = box,
-        })
         padding(box, 0, 8, 0, 8)
 
         local desiredWidth = minWidth
@@ -137,10 +130,8 @@ return function(ctx)
             if immediate then
                 killTween(box, "BackgroundColor3")
                 box.BackgroundColor3 = color
-                outline.Transparency = focused and not disabled and 0.35 or 1
             else
                 tween(box, 0.12, { BackgroundColor3 = color })
-                tween(outline, 0.12, { Transparency = focused and not disabled and 0.35 or 1 })
             end
         end
         box.MouseEnter:Connect(function()
