@@ -27,7 +27,7 @@ return function(ctx)
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
             BackgroundTransparency = 1,
-            ClipsDescendants = false,
+            ClipsDescendants = true,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
@@ -52,12 +52,22 @@ return function(ctx)
         })
         corner(box, GEO.ControlRadius)
         corner(field, GEO.ControlRadius)
+        local outlineFrame = New("Frame", {
+            Position = UDim2.fromOffset(2, 2),
+            Size = UDim2.new(1, -4, 1, -4),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Active = false,
+            ZIndex = 6,
+            Parent = field,
+        })
+        corner(outlineFrame, math.max(0, GEO.ControlRadius - 2))
         local focusOutline = New("UIStroke", {
             Color = theme.Accent,
             Thickness = 1,
             Transparency = 1,
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = field,
+            Parent = outlineFrame,
         })
         padding(box, 0, 8, 0, 8)
 
