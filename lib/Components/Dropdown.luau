@@ -78,7 +78,7 @@ return function(ctx)
             ClipsDescendants = true,
             Position = UDim2.new(0, 0, 1, 6),
             Size = UDim2.new(1, 0, 0, popH),
-            BackgroundColor3 = theme.Overlay,
+            BackgroundColor3 = Color3.fromRGB(43, 43, 43),
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 25,
