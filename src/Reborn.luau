@@ -4312,19 +4312,19 @@ Components.Slider = (function()
             local rail = New("Frame", {
                 AnchorPoint = Vector2.new(0, 0.5),
                 Position = UDim2.new(0, GEO.HandleD / 2, 0.5, 0),
-                Size = UDim2.new(1, -GEO.HandleD, 0, GEO.RailH),
+                Size = UDim2.new(1, -GEO.HandleD, 0, 6),
                 BackgroundColor3 = theme.LineStrong,
                 BorderSizePixel = 0,
                 Parent = track,
             })
-            corner(rail, GEO.RailH / 2)
+            corner(rail, 3)
             local fill = New("Frame", {
                 Size = UDim2.fromScale(0, 1),
                 BackgroundColor3 = theme.Accent,
                 BorderSizePixel = 0,
                 Parent = rail,
             })
-            corner(fill, GEO.RailH / 2)
+            corner(fill, 3)
             local handle = New("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(0, 0.5),
