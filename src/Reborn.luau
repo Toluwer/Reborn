@@ -3071,7 +3071,7 @@ local createWindow = (function()
 
             local bodyGroup = New("Frame", {
                 Position = UDim2.new(0, 0, 0, GEO.Header),
-                Size = UDim2.new(1, 0, 1, -GEO.Header),
+                Size = UDim2.new(1, 0, 1, -GEO.Header - 20),
                 BackgroundTransparency = 1,
                 Parent = windowFace,
             })
@@ -3292,7 +3292,7 @@ local createWindow = (function()
 
             local grip = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 1),
-                Position = UDim2.new(1, -1, 1, -1),
+                Position = UDim2.new(1, -4, 1, -4),
                 Size = UDim2.new(0, 20, 0, 20),
                 BackgroundTransparency = 1,
                 Text = "",
@@ -3300,8 +3300,8 @@ local createWindow = (function()
                 ZIndex = 25,
                 Parent = windowFace,
             })
-            local gripIcon = icon(grip, "grip", 14, theme.TextFaint)
-            gripIcon.Position = UDim2.new(0.5, -7, 0.5, -7)
+            local gripIcon = icon(grip, "move-diagonal-2", 13, theme.TextFaint)
+            gripIcon.Position = UDim2.new(0.5, -6.5, 0.5, -6.5)
             grip.MouseEnter:Connect(function()
                 tween(gripIcon, 0.12, { ImageColor3 = theme.Text })
             end)
