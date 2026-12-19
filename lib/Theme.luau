@@ -1,6 +1,7 @@
 local DEFAULT_THEME = {
     Background   = Color3.fromRGB(17, 17, 17),
     Surface      = Color3.fromRGB(24, 24, 24),
+    SectionSurface = Color3.fromRGB(30, 30, 30),
     Overlay      = Color3.fromRGB(36, 36, 36),
     Chip         = Color3.fromRGB(24, 24, 24),
     RowHover     = Color3.fromRGB(45, 45, 45),

@@ -22,6 +22,7 @@ Theme values are Color3 values. The default table is exposed as `Reborn.Theme`; 
 | --- | --- | --- |
 | Background | #111111 | Base background |
 | Surface | #181818 | Window and panel surfaces |
+| SectionSurface | #1E1E1E | Visible background of collapsible section containers |
 | Overlay | #242424 | Component and popup surfaces |
 | Chip | #181818 | Keybind chip |
 | RowHover | #2D2D2D | Hovered row |

@@ -2,6 +2,7 @@ local Theme = (function()
     local DEFAULT_THEME = {
         Background   = Color3.fromRGB(17, 17, 17),
         Surface      = Color3.fromRGB(24, 24, 24),
+        SectionSurface = Color3.fromRGB(30, 30, 30),
         Overlay      = Color3.fromRGB(36, 36, 36),
         Chip         = Color3.fromRGB(24, 24, 24),
         RowHover     = Color3.fromRGB(45, 45, 45),
@@ -1183,15 +1184,19 @@ local createNavigation = (function()
                 layoutHeading()
             end
 
+            local sectionInset = 8
             local body = New("Frame", {
                 LayoutOrder = 2,
                 Size = UDim2.new(1, 0, 0, 0),
-                BackgroundTransparency = 1,
+                BackgroundColor3 = theme.SectionSurface,
+                BorderSizePixel = 0,
                 ClipsDescendants = true,
                 Parent = sec,
             })
+            corner(body, GEO.RowRadius + 2)
             local rows = New("Frame", {
-                Size = UDim2.new(1, 0, 0, 0),
+                Position = UDim2.fromOffset(sectionInset, sectionInset),
+                Size = UDim2.new(1, -sectionInset * 2, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 Parent = body,
@@ -1220,7 +1225,8 @@ local createNavigation = (function()
 
             local function contentHeight()
                 local scale = math.max(0.01, state.scale or 1)
-                return math.max(0, math.ceil(rowLayout.AbsoluteContentSize.Y / scale))
+                local rowsHeight = math.ceil(rowLayout.AbsoluteContentSize.Y / scale)
+                return rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
             end
 
             local function resizeBody(animate)
