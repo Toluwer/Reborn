@@ -3294,7 +3294,7 @@ local createWindow = (function()
             local pillRestW = 24 + pillTitleW
             local pill = New("TextButton", {
                 AnchorPoint = Vector2.new(0.5, 0),
-                Position = UDim2.new(0.5, 0, 0, 14 / displayScale),
+                Position = UDim2.new(0.5, 0, 0, 14),
                 Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
                 BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
@@ -3303,7 +3303,7 @@ local createWindow = (function()
                 ClipsDescendants = true,
                 Visible = false,
                 ZIndex = 40,
-                Parent = root,
+                Parent = gui,
             })
             corner(pill, GEO.PillH / 2)
             local pillContent = New("Frame", {
@@ -3342,23 +3342,23 @@ local createWindow = (function()
             })
             local pillClear = false
             local physicalPillTarget = UDim2.new(0.5, 0, 0, 14)
-            local pillTarget = UDim2.new(0.5, 0, 0, 14 / displayScale)
+            local pillTarget = physicalPillTarget
             local logicalPillWidth = 0
             local morphingToPill = false
             local hoverGeneration = 0
 
-            local function morphPosition(width)
-                return UDim2.fromOffset(
-                    viewportSize().X / 2 + pillTarget.X.Offset - width / 2,
-                    pillTarget.Y.Offset - 1
-                )
+            local function morphPosition(physicalWidth)
+                local viewport = physicalViewportSize()
+                local x = (viewport.X * physicalPillTarget.X.Scale + physicalPillTarget.X.Offset
+                    - physicalWidth / 2) / displayScale
+                local y = (viewport.Y * physicalPillTarget.Y.Scale + physicalPillTarget.Y.Offset
+                    - 1) / displayScale
+                return UDim2.fromOffset(x, y)
             end
 
             local function applyPillTarget(position)
                 physicalPillTarget = position
-                pillTarget = UDim2.new(position.X.Scale, position.X.Offset / displayScale,
-                    position.Y.Scale, position.Y.Offset / displayScale)
-                position = pillTarget
+                pillTarget = position
                 if pill.Visible then
                     tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
                 else
@@ -3371,8 +3371,8 @@ local createWindow = (function()
             local pillLayout = createPillLayout(parent, gui, physicalViewportSize, GEO.PillH, applyPillTarget)
             local function setPillWidth(width)
                 logicalPillWidth = width
-                gui:SetAttribute("RebornPillHeight", GEO.PillH * displayScale)
-                pillLayout.SetWidth(width * displayScale)
+                gui:SetAttribute("RebornPillHeight", GEO.PillH)
+                pillLayout.SetWidth(width)
             end
             if camera then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
@@ -3543,10 +3543,10 @@ local createWindow = (function()
                         morphingToPill = true
                         tween(windowFrame, 0.36, { Position = morphPosition(tw) }, Enum.EasingStyle.Quint)
                         local morph = tween(windowFrame, 0.36, {
-                            Size = UDim2.new(0, tw, 0, GEO.PillH + 2),
+                            Size = UDim2.fromOffset(tw / displayScale, (GEO.PillH + 2) / displayScale),
                         }, Enum.EasingStyle.Quint)
-                        tween(winCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
-                        tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 + 1) }, Enum.EasingStyle.Quint)
+                        tween(winCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
+                        tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
                         tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
                         completed(morph, function()
                             if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
@@ -3556,11 +3556,13 @@ local createWindow = (function()
                                 headerFade.Reset()
                                 bodyFade.Reset()
                                 local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
-                                local y = windowFrame.Position.Y.Offset + 1
+                                local y = windowFrame.Position.Y.Offset + 1 / displayScale
                                 killTween(windowFrame, "Position")
                                 windowFrame.Visible = false
                                 snapPillRest()
-                                pill.Position = UDim2.new(0.5, center - viewportSize().X / 2, 0, y)
+                                pill.Position = UDim2.new(0.5,
+                                    center * displayScale - physicalViewportSize().X / 2,
+                                    0, y * displayScale)
                                 pill.Visible = true
                                 if pill.Position ~= pillTarget then
                                     tween(pill, 0.20, { Position = pillTarget }, Enum.EasingStyle.Quint)
@@ -3584,10 +3586,13 @@ local createWindow = (function()
                     local v = viewportSize()
                     morphingToPill = false
                     if not windowFrame.Visible then
-                        local tw = pill.Size.X.Offset + 2
-                        local center = v.X / 2 + pill.Position.X.Offset
-                        windowFrame.Position = UDim2.fromOffset(center - tw / 2, pill.Position.Y.Offset - 1)
-                        windowFrame.Size = UDim2.new(0, tw, 0, GEO.PillH + 2)
+                        local tw = (pill.Size.X.Offset + 2) / displayScale
+                        local center = (physicalViewportSize().X / 2 + pill.Position.X.Offset) / displayScale
+                        windowFrame.Position = UDim2.fromOffset(
+                            center - tw / 2,
+                            (pill.Position.Y.Offset - 1) / displayScale
+                        )
+                        windowFrame.Size = UDim2.fromOffset(tw, (GEO.PillH + 2) / displayScale)
                         windowFrame.Visible = true
                     end
                     pill.Visible = false
