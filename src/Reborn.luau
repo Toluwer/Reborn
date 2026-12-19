@@ -2914,11 +2914,18 @@ local createWindow = (function()
                     maxWidth, maxHeight
             end
 
+            local function comfortableWidth()
+                local minimumWidth, _, maxWidth = sizeBounds()
+                local available = math.min(fitMaxWidth, maxWidth)
+                return math.min(available, math.max(minimumWidth, GEO.WindowMaxW * 0.95))
+            end
+
             local function computeSize()
                 local v = viewportSize()
                 if autoScale then
-                    local minWidth, minHeight = sizeBounds()
-                    return math.max(2, math.floor(minWidth / 2) * 2), math.max(2, math.floor(minHeight / 2) * 2)
+                    local _, minHeight = sizeBounds()
+                    return math.max(2, math.floor(comfortableWidth() / 2) * 2),
+                        math.max(2, math.floor(minHeight / 2) * 2)
                 end
                 local w = config.Size and config.Size.X or GEO.WindowMaxW
                 local h = config.Size and config.Size.Y or GEO.WindowMaxH
@@ -4015,6 +4022,7 @@ local createWindow = (function()
 
                 local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
                 local desiredWidth = math.max(
+                    comfortableWidth(),
                     GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + widest,
                     GEO.HeaderPad * 2 + clusterW + textWidth(titleLbl)
                 )
