@@ -18,15 +18,16 @@ local Window = Reborn:CreateWindow({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Title` | string | "Reborn" | Header text and initial configuration namespace. |
-| `Size` | Vector2 | (700, 530) | Requested width and height in pixels, limited by viewport size. |
-| `AutoScale` | boolean | false | Fit the window dimensions to the controls in all tabs, without scaling the controls themselves. |
+| `Size` | Vector2 | (700, 530) | Logical window design dimensions, with a layout-derived minimum; limited by the available display. |
+| `AutoScale` | boolean | false | Scale the entire window and its controls proportionally to the user's display size. |
 | `Theme` | table | Default theme | Overrides individual theme colors. |
 | `Parent` | Instance | Resolved by library | Optional GUI parent. |
 | `ToggleKey` | string | nil | Text used in the minimized pill's opening hint. Does not register a keybind. |
 
-A window supports dragging by the header and resizing at the lower-right corner. Its initial size is limited to 96% of viewport width and 88% of viewport height. With `AutoScale = true`, the window measures visible controls in every section of every tab. Two-column tabs are measured by their taller column; the greatest required tab height is used, so switching tabs does not resize the window. AutoScale uses a comfortable starting width based on Reborn's normal window geometry, and increases it only when controls require more room. It does not try to make every label fit without truncation or expand to the full viewport. Height is calculated from the tallest tab but capped at a balanced window size, leaving longer tabs scrollable. The normal geometric limits apply even when `Size` is omitted; a provided `Size` can reduce those limits. The available viewport also limits both dimensions. Scrolling handles content that cannot fit within this limit. Changes to the amount or visibility of content trigger recalculation.
+A window supports dragging by the header and resizing at the lower-right corner. When `AutoScale = true`, its `Size` is a logical design size: the entire interface (including text, controls, spacing, icons and the minimized pill) scales to the display. The scale uses a 1280 × 720 reference viewport, ranges up to 1.5×, and reduces further when necessary so the window fits within 96% of viewport width and 88% of viewport height. Display changes update the scale without measuring the contents of tabs.
 
-AutoScale changes the **window dimensions only**, never the size of the text, icons, buttons, or other controls. The sidebar and divider extend to the bottom edge of the rounded window. The bottom-left corner keeps the sidebar shade, while the bottom-right remains the main surface shade; there is no separate footer strip. Manual resizing uses minimum dimensions derived from the sidebar, padding, and control geometry rather than separate hard-coded pixel thresholds. It also starts from the current rendered dimensions so interrupting an automatic resize does not snap the window back. Dragging the resize grip disables AutoScale until `SetAutoScale(true)` is called. Without AutoScale, the existing fixed-size behavior remains the default.
+The window cannot shrink below the geometry needed by the sidebar and controls (approximately 565 × 326 logical pixels with the default theme). The initial size and the resize grip use the same minimum, adjusted for unusually small viewports. Large or long tab contents scroll. User resizing changes the logical window dimensions while preserving the active display scale, and the window retains the new dimensions when the display changes. The existing sidebar shades, divider and rounded corners remain unchanged. The `AutoScale` option can be switched using `Window:SetAutoScale(boolean)`. Leaving it disabled uses fixed-size behavior at scale 1.
+
 
 ## Tabs and sections
 
@@ -52,7 +53,7 @@ Sections accept all constructors in the [component reference](components.md). Ea
 | Method | Description |
 | --- | --- |
 | `Tab(name, icon?)` | Add a tab. |
-| `SetAutoScale(boolean)` | Enable or disable content-based automatic window sizing. |
+| `SetAutoScale(boolean)` | Enable or disable proportional display-based scaling. |
 | `Search(query)` | Filter components using the query. Pass an empty string to clear the filter. |
 | `SetTitle(text)` | Update header text. The initial profile namespace and minimized pill title are unchanged. |
 | `Minimize()` | Shrink the window into its pill. |

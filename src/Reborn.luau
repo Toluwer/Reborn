@@ -2886,60 +2886,64 @@ local createWindow = (function()
 
             local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
             local autoScale = config.AutoScale == true
-            local autoWidthLimit = GEO.WindowMaxW + GEO.ContentPadS * 4
-            local autoHeightLimit = GEO.WindowMaxH + GEO.SliderH * 2
-            local fitMaxWidth = math.min(config.Size and config.Size.X or math.huge, autoWidthLimit)
-            local fitMaxHeight = math.min(config.Size and config.Size.Y or math.huge, autoHeightLimit)
-            local queueAutoScale = function() end
-            local root = gui
+            local refreshDisplay = function() end
+            local minimumLogicalWidth = GEO.Sidebar + 1 + GEO.ContentPadS * 2
+                + math.max(GEO.FieldW * 2 + GEO.GridGap,
+                    GEO.FieldW + GEO.RowPad * 2 + GEO.ControlGap)
+            local minimumLogicalHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
+                + 2 * (GEO.SectionHeadH + GEO.SectionHeadGap
+                    + GEO.SliderH + GEO.RowH + GEO.RowGap)
+            local designWidth = math.max(minimumLogicalWidth, config.Size and config.Size.X or GEO.WindowMaxW)
+            local designHeight = math.max(minimumLogicalHeight, config.Size and config.Size.Y or GEO.WindowMaxH)
 
             local function physicalViewportSize()
-                local c = workspace.CurrentCamera or camera
-                if c and c.ViewportSize.X > 0 and c.ViewportSize.Y > 0 then return c.ViewportSize end
                 if gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then return gui.AbsoluteSize end
+                local current = workspace.CurrentCamera or camera
+                if current and current.ViewportSize.X > 0 and current.ViewportSize.Y > 0 then
+                    return current.ViewportSize
+                end
                 return Vector2.new(1920, 1080)
             end
 
+            local function fitScale(viewport, width, height)
+                local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
+                return math.min(preferred, viewport.X * 0.96 / math.max(1, width),
+                    viewport.Y * 0.88 / math.max(1, height))
+            end
+
+            local lastViewport = physicalViewportSize()
+            local displayScale = autoScale and fitScale(lastViewport, designWidth, designHeight) or 1
+            local root = New("Frame", {
+                Name = "DisplayRoot",
+                Size = UDim2.fromScale(1 / displayScale, 1 / displayScale),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = gui,
+            })
+            local scaler = New("UIScale", { Scale = displayScale, Parent = root })
+
             local function viewportSize()
-                return physicalViewportSize()
+                return physicalViewportSize() / displayScale
             end
 
             local function sizeBounds()
                 local viewport = viewportSize()
                 local maxWidth = viewport.X * 0.96
                 local maxHeight = viewport.Y * 0.88
-                local minimumWidth = GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + GEO.RowH * 3
-                local minimumHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
-                    + GEO.SectionHeadH + GEO.SectionHeadGap + GEO.RowH
-                return math.min(maxWidth, fitMaxWidth, minimumWidth),
-                    math.min(maxHeight, fitMaxHeight, minimumHeight),
+                return math.min(maxWidth, minimumLogicalWidth), math.min(maxHeight, minimumLogicalHeight),
                     maxWidth, maxHeight
             end
 
-            local function comfortableWidth()
-                local minimumWidth, _, maxWidth = sizeBounds()
-                local available = math.min(fitMaxWidth, maxWidth, viewportSize().X * 0.92)
-                return math.min(available,
-                    math.max(minimumWidth, GEO.WindowMaxW + GEO.ContentPadS * 2))
-            end
-
             local function computeSize()
-                local v = viewportSize()
-                if autoScale then
-                    local _, minHeight = sizeBounds()
-                    return math.max(2, math.floor(comfortableWidth() / 2) * 2),
-                        math.max(2, math.floor(minHeight / 2) * 2)
-                end
-                local w = config.Size and config.Size.X or GEO.WindowMaxW
-                local h = config.Size and config.Size.Y or GEO.WindowMaxH
-                w = math.floor(math.min(w, v.X * 0.96) / 2) * 2
-                h = math.floor(math.min(h, v.Y * 0.88) / 2) * 2
-                return w, h
+                local viewport = viewportSize()
+                local width = math.floor(math.min(designWidth, viewport.X * 0.96) / 2) * 2
+                local height = math.floor(math.min(designHeight, viewport.Y * 0.88) / 2) * 2
+                return math.max(2, width), math.max(2, height)
             end
             local W, H = computeSize()
 
             local state = {
-                scale = 1,
+                scale = displayScale,
                 dragged  = false,
                 min      = false,
                 closed   = false,
@@ -2991,8 +2995,7 @@ local createWindow = (function()
 
             if camera then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
-                    recenter()
-                    if autoScale then queueAutoScale() end
+                    refreshDisplay()
                 end)
             end
 
@@ -3142,7 +3145,7 @@ local createWindow = (function()
             })
             local tabLayout = list(tabsHolder, 3)
             local function updateTabCanvas()
-                local height = tabLayout.AbsoluteContentSize.Y
+                local height = tabLayout.AbsoluteContentSize.Y / displayScale
                 tabsHolder.Size = UDim2.new(1, -20, 0, height)
                 tabScroller.CanvasSize = UDim2.fromOffset(0, height)
             end
@@ -3163,7 +3166,7 @@ local createWindow = (function()
             local pillRestW = 24 + pillTitleW
             local pill = New("TextButton", {
                 AnchorPoint = Vector2.new(0.5, 0),
-                Position = UDim2.new(0.5, 0, 0, 14),
+                Position = UDim2.new(0.5, 0, 0, 14 / displayScale),
                 Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
                 BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
@@ -3211,7 +3214,7 @@ local createWindow = (function()
             })
             local pillClear = false
             local physicalPillTarget = UDim2.new(0.5, 0, 0, 14)
-            local pillTarget = UDim2.new(0.5, 0, 0, 14)
+            local pillTarget = UDim2.new(0.5, 0, 0, 14 / displayScale)
             local logicalPillWidth = 0
             local morphingToPill = false
             local hoverGeneration = 0
@@ -3225,7 +3228,8 @@ local createWindow = (function()
 
             local function applyPillTarget(position)
                 physicalPillTarget = position
-                pillTarget = position
+                pillTarget = UDim2.new(position.X.Scale, position.X.Offset / displayScale,
+                    position.Y.Scale, position.Y.Offset / displayScale)
                 position = pillTarget
                 if pill.Visible then
                     tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
@@ -3239,8 +3243,8 @@ local createWindow = (function()
             local pillLayout = createPillLayout(parent, gui, physicalViewportSize, GEO.PillH, applyPillTarget)
             local function setPillWidth(width)
                 logicalPillWidth = width
-                gui:SetAttribute("RebornPillHeight", GEO.PillH)
-                pillLayout.SetWidth(width)
+                gui:SetAttribute("RebornPillHeight", GEO.PillH * displayScale)
+                pillLayout.SetWidth(width * displayScale)
             end
             if camera then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
@@ -3296,7 +3300,7 @@ local createWindow = (function()
                 if not inputRouter.Begin(windowFrame, input, function(movement)
                     killTween(windowFrame, "Position")
                     local viewport = viewportSize()
-                    local delta = (movement.Position - start)
+                    local delta = (movement.Position - start) / displayScale
                     local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
                     local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
                     windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
@@ -3334,14 +3338,12 @@ local createWindow = (function()
                 local width = windowFrame.Size.X.Offset
                 local height = windowFrame.Size.Y.Offset
                 if not inputRouter.Begin(grip, input, function(movement)
-                    local viewport = viewportSize()
-                    local delta = movement.Position - start
+                    local delta = (movement.Position - start) / displayScale
                     local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
                     W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                     H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                     windowFrame.Size = UDim2.fromOffset(W, H)
                 end) then return end
-                autoScale = false
                 closeAllPops()
                 killTween(windowFrame, "Size")
                 killTween(windowFrame, "Position")
@@ -3485,7 +3487,7 @@ local createWindow = (function()
                             resetMorphContent()
                             grip.Visible = true
                             windowFrame.Interactable = true
-                            queueAutoScale()
+                            refreshDisplay()
                         end
                     end)
                 end
@@ -3586,7 +3588,7 @@ local createWindow = (function()
                 windowFade.Play(0, 0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, function()
                     if not state.closed and not state.destroyed then
                         windowFrame.Interactable = true
-                        queueAutoScale()
+                        refreshDisplay()
                     end
                 end)
             end
@@ -3806,352 +3808,80 @@ local createWindow = (function()
                 Gui = gui,
             }
 
-            local fitQueued = false
-            local fitAgain = false
-            local firstFit = true
-
-            local function sectionHeight(section)
-                local rows = section.Rows
-                local total, count = 0, 0
-                for _, child in ipairs(rows:GetChildren()) do
-                    if child:IsA("GuiObject") and child.Visible then
-                        local height = child.Size.Y.Offset
-                        if child.AutomaticSize == Enum.AutomaticSize.Y or child.AutomaticSize == Enum.AutomaticSize.XY then
-                            height = math.max(height, child.AbsoluteSize.Y)
-                            if child:IsA("TextLabel") then
-                                height = math.max(height, child.TextBounds.Y + 4)
-                            end
-                        end
-                        total = total + math.max(0, height)
-                        count = count + 1
+            local refreshPending = false
+            refreshDisplay = function(force)
+                if state.destroyed then return end
+                if state.restoring or (state.min and not pill.Visible) then
+                    if not refreshPending then
+                        refreshPending = true
+                        task.delay(0.4, function()
+                            refreshPending = false
+                            refreshDisplay(force)
+                        end)
                     end
-                end
-                if count > 1 then total = total + (count - 1) * GEO.RowGap end
-                return GEO.SectionHeadH + GEO.SectionHeadGap + total, count
-            end
-
-
-            local function textWidth(label, value)
-                local text = value or label.Text
-                local width = 0
-                for line in tostring(text):gmatch("[^\n]+") do
-                    width = math.max(width, measureText(line, label.TextSize, label.FontFace))
-                end
-                return math.ceil(width)
-            end
-
-            local function labelWidth(text)
-                return math.ceil(measureText(tostring(text or ""), 13, F.Medium))
-            end
-
-            local function paddedTextWidth(label)
-                local width = textWidth(label)
-                local inset = label:FindFirstChildOfClass("UIPadding")
-                if inset then
-                    width = width + inset.PaddingLeft.Offset + inset.PaddingRight.Offset
-                end
-                return width
-            end
-
-            local function naturalRowWidth(row, entries)
-                local entry = entries[row]
-                if not entry then return GEO.RowH * 3 end
-                local kind, cfg, el = entry.kind, entry.cfg, entry.el
-                local label = labelWidth(cfg.Text)
-                local inset = GEO.RowPad * 2
-                local gap = GEO.ControlGap
-
-                if kind == "Row" then
-                    local layout = row:FindFirstChildOfClass("UIListLayout")
-                    local fixedScale, fixedOffset, flexCount, flexWidth, required, count = 0, 0, 0, 0, 0, 0
-                    for _, cell in ipairs(row:GetChildren()) do
-                        local child = entries[cell]
-                        if child then
-                            count = count + 1
-                            local desired = cell.Visible and naturalRowWidth(cell, entries) or 0
-                            if child.cfg.Width ~= nil then
-                                local size = cell.Size.X
-                                fixedScale = fixedScale + size.Scale
-                                fixedOffset = fixedOffset + size.Offset
-                                if size.Scale > 0 then
-                                    required = math.max(required, (desired - size.Offset) / size.Scale)
-                                end
-                            else
-                                flexCount = flexCount + 1
-                                flexWidth = math.max(flexWidth, desired)
-                            end
-                        end
-                    end
-                    local reserved = fixedOffset + math.max(0, count - 1) * (layout and layout.Padding.Offset or GEO.GridGap)
-                    if fixedScale < 1 then
-                        required = math.max(required, (reserved + flexCount * flexWidth) / (1 - fixedScale))
-                    else
-                        required = math.max(required, reserved + flexCount * flexWidth)
-                    end
-                    return required
-                elseif kind == "Button" then
-                    return paddedTextWidth(el.Button)
-                elseif kind == "Toggle" then
-                    return inset + label + gap + GEO.SwitchW
-                elseif kind == "Input" then
-                    local box = row:FindFirstChildWhichIsA("TextBox", true)
-                    local desired = GEO.FieldMinW
-                    if box then
-                        local value = box.Text ~= "" and box.Text or box.PlaceholderText
-                        desired = math.clamp(textWidth(box, value) + 20, GEO.FieldMinW, GEO.FieldW)
-                    end
-                    return inset + gap + math.max(label + desired, desired / 0.48)
-                elseif kind == "Keybind" then
-                    local desired = math.clamp(math.ceil(measureText(tostring(el.Name or "None"), 12, F.Medium)) + 18, GEO.ChipMinW, GEO.ChipMaxW)
-                    return inset + gap + math.max(label + desired, desired / 0.55)
-                elseif kind == "ColorPicker" then
-                    local desired = math.max(44, measureText("#FFFFFF", 12, F.Mono)) + 9 + GEO.Swatch
-                    return inset + gap + math.max(label + desired, desired * 2)
-                elseif kind == "Dropdown" then
-                    local valueWidth, optionWidth = 0, 0
-                    for _, child in ipairs(row:GetChildren()) do
-                        if child:IsA("TextLabel") and child.TextXAlignment == Enum.TextXAlignment.Right then
-                            valueWidth = textWidth(child)
-                        end
-                    end
-                    for _, child in ipairs(row:GetDescendants()) do
-                        if child:IsA("TextLabel") and child.Parent ~= row then
-                            optionWidth = math.max(optionWidth, textWidth(child))
-                        end
-                    end
-                    local desired = math.clamp(math.max(valueWidth, optionWidth), 24, 160)
-                    return math.max(inset + 16 + 6 + gap + math.max(label + desired, desired * 2),
-                        optionWidth + GEO.PopupInset * 2 + 44)
-                elseif kind == "Slider" or kind == "ProgressBar" then
-                    local left, right = label, 0
-                    local fraction = kind == "Slider" and 0.65 or 0.72
-                    for _, child in ipairs(row:GetChildren()) do
-                        if child:IsA("Frame") then
-                            for _, item in ipairs(child:GetChildren()) do
-                                if item:IsA("TextLabel") and item.Visible then
-                                    if item.TextXAlignment == Enum.TextXAlignment.Right then
-                                        right = math.max(right, textWidth(item))
-                                    else
-                                        left = textWidth(item)
-                                    end
-                                end
-                            end
-                        end
-                    end
-                    if kind == "ProgressBar" and cfg.ShowValue == false then
-                        return inset + math.max(left, GEO.RowH * 4)
-                    end
-                    if cfg.Format == nil then
-                        local suffix = tostring(cfg.Suffix or "")
-                        if kind == "ProgressBar" and cfg.Suffix == nil then
-                            right = math.max(right, measureText("100%", 12, F.Medium))
-                        else
-                            right = math.max(right,
-                                measureText(tostring(tonumber(el.Min or cfg.Min) or 0) .. suffix, 12, F.Medium),
-                                measureText(tostring(tonumber(el.Max or cfg.Max) or 100) .. suffix, 12, F.Medium))
-                        end
-                    end
-                    return inset + math.max((left + GEO.MeterValueGap) / fraction, right / (1 - fraction), GEO.RowH * 4)
-                elseif kind == "Paragraph" then
-                    local full, longest = textWidth(row), 0
-                    for word in row.Text:gmatch("%S+") do
-                        longest = math.max(longest, measureText(word, row.TextSize, row.FontFace))
-                    end
-                    local balanced = math.min(full, math.max(longest, math.sqrt(full * row.TextSize * 6)))
-                    return inset + balanced
-                elseif kind == "Image" then
-                    local width = math.max(0, row.Size.Y.Offset)
-                    for _, child in ipairs(row:GetDescendants()) do
-                        if child:IsA("TextLabel") and child.TextTruncate == Enum.TextTruncate.AtEnd then
-                            width = math.max(width, textWidth(child) + math.max(inset, -child.Size.X.Offset))
-                        end
-                    end
-                    return width
-                end
-                return inset + label
-            end
-
-            local function sectionWidth(section, entries)
-                local width = GEO.RowH * 3
-                for _, child in ipairs(section.Frame:GetChildren()) do
-                    if child:IsA("Frame") and child.LayoutOrder == 1 then
-                        local heading, count = 4, 0
-                        for _, label in ipairs(child:GetChildren()) do
-                            if label:IsA("TextLabel") then
-                                heading = heading + paddedTextWidth(label) + (count > 0 and 8 or 0)
-                                count = count + 1
-                            end
-                        end
-                        width = math.max(width, heading)
-                    end
-                end
-                for _, row in ipairs(section.Rows:GetChildren()) do
-                    if row:IsA("GuiObject") and row.Visible then
-                        local desired = naturalRowWidth(row, entries)
-                        local size = row.Size.X
-                        if size.Scale > 0 then
-                            desired = (desired - size.Offset) / size.Scale
-                        elseif size.Offset > 0 then
-                            desired = size.Offset
-                        end
-                        width = math.max(width, desired)
-                    end
-                end
-                return width
-            end
-
-            local function contentFitSize()
-                local tallest, widest = 0, 0
-                local entries = {}
-                for _, entry in ipairs(state.elements) do
-                    if not entry.destroyed then entries[entry.row] = entry end
-                end
-                for _, tab in ipairs(state.tabs) do
-                    local heights, widths, sections = { 0, 0 }, { 0, 0 }, { 0, 0 }
-                    for _, section in ipairs(state.sections) do
-                        if section._tab == tab and section.Frame.Parent and section.Frame.Visible then
-                            local column = tab.Columns and section.Frame.Parent == tab.Columns[2] and 2 or 1
-                            if sections[column] > 0 then
-                                heights[column] = heights[column] + GEO.SectionGap
-                            end
-                            heights[column] = heights[column] + sectionHeight(section)
-                            widths[column] = math.max(widths[column], sectionWidth(section, entries))
-                            sections[column] = sections[column] + 1
-                        end
-                    end
-                    local tabWidth = tab.Columns and (math.max(widths[1], widths[2]) * 2 + GEO.GridGap) or widths[1]
-                    tallest = math.max(tallest, heights[1], heights[2])
-                    widest = math.max(widest, tabWidth)
-                end
-
-                local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
-                local desiredWidth = math.max(
-                    comfortableWidth(),
-                    GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + widest,
-                    GEO.HeaderPad * 2 + clusterW + textWidth(titleLbl)
-                )
-                local tabHeight = #state.tabs * GEO.TabH + math.max(0, #state.tabs - 1) * 3 + 20
-                local desiredHeight = GEO.Header + math.max(tabHeight, GEO.ContentPadT + tallest + GEO.ContentPadB)
-                local viewport = viewportSize()
-                local widthLimit = math.floor(math.min(fitMaxWidth, maxWidth, viewport.X * 0.92) / 2) * 2
-                local heightLimit = math.floor(math.min(fitMaxHeight, maxHeight, viewport.Y * 0.72) / 2) * 2
-                local width = math.max(2, math.min(widthLimit, math.ceil(math.max(minWidth, desiredWidth) / 2) * 2))
-                local height = math.max(2, math.min(heightLimit, math.ceil(math.max(minHeight, desiredHeight) / 2) * 2))
-                return width, height
-            end
-
-            local function applyContentFit()
-                if state.destroyed or state.closed or state.min or state.restoring then return end
-                local width, height = contentFitSize()
-                if not autoScale or state.destroyed or state.closed or state.min or state.restoring then return end
-                if not width or (width == W and height == H) then return end
-                W, H = width, height
-                local viewport = viewportSize()
-                local x, y
-                if state.dragged then
-                    x = clamp(windowFrame.Position.X.Offset, 0, math.max(0, viewport.X - W))
-                    y = clamp(windowFrame.Position.Y.Offset, 0, math.max(0, viewport.Y - H))
-                else
-                    x = (viewport.X - W) / 2
-                    y = (viewport.Y - H) / 2
-                end
-                local goalPosition = UDim2.fromOffset(rnd(x), rnd(y))
-                local goalSize = UDim2.fromOffset(W, H)
-                closeAllPops()
-                if windowFrame.Visible then
-                    tween(windowFrame, 0.22, {
-                        Size = goalSize,
-                        Position = goalPosition,
-                    }, Enum.EasingStyle.Quart)
-                else
-                    killTween(windowFrame, "Size")
-                    killTween(windowFrame, "Position")
-                    windowFrame.Size = goalSize
-                    windowFrame.Position = goalPosition
-                end
-            end
-
-            queueAutoScale = function()
-                if not autoScale or state.destroyed then return end
-                if fitQueued then
-                    fitAgain = true
                     return
                 end
-                fitQueued = true
-                task.delay(firstFit and 0.12 or 0.09, function()
-                    firstFit = false
-                    fitAgain = false
-                    if autoScale and not state.destroyed then
-                        applyContentFit()
-                    end
-                    fitQueued = false
-                    if fitAgain then queueAutoScale() end
-                end)
-            end
+                local physical = physicalViewportSize()
+                local nextScale = autoScale and fitScale(physical, designWidth, designHeight) or 1
+                if not force and physical == lastViewport and nextScale == displayScale then return end
+                local previousViewport = lastViewport / displayScale
+                lastViewport = physical
+                inputRouter.Cancel()
+                closeAllPops()
+                hideTip()
+                displayScale = nextScale
+                state.scale = nextScale
+                root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
+                scaler.Scale = displayScale
+                local viewport = physical / displayScale
+                local maxWidth = math.max(2, math.floor(viewport.X * 0.96 / 2) * 2)
+                local maxHeight = math.max(2, math.floor(viewport.Y * 0.88 / 2) * 2)
+                if W > maxWidth or H > maxHeight then
+                    W, H = math.min(W, maxWidth), math.min(H, maxHeight)
+                    if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
+                end
 
-            local function watchSection(section)
-                local layout = section.Rows:FindFirstChildOfClass("UIListLayout")
-                if layout then
-                    connect(layout:GetPropertyChangedSignal("AbsoluteContentSize"), queueAutoScale)
+                local function positionFor(x, y)
+                    if state.dragged then
+                        x = (x + W / 2) / previousViewport.X * viewport.X - W / 2
+                        y = (y + H / 2) / previousViewport.Y * viewport.Y - H / 2
+                    else
+                        x, y = (viewport.X - W) / 2, (viewport.Y - H) / 2
+                    end
+                    return rnd(clamp(x, 0, math.max(0, viewport.X - W))),
+                        rnd(clamp(y, 0, math.max(0, viewport.Y - H)))
                 end
-                local textConnections = {}
-                local function watchText(child)
-                    local listeners = {}
-                    if child:IsA("TextLabel") or child:IsA("TextButton") or child:IsA("TextBox") then
-                        table.insert(listeners, connect(child:GetPropertyChangedSignal("Text"), queueAutoScale))
-                        if child:IsA("TextBox") then
-                            table.insert(listeners, connect(child:GetPropertyChangedSignal("PlaceholderText"), queueAutoScale))
-                        end
-                    end
-                    if child:IsA("GuiObject") and (child.Parent == section.Rows or (child.Parent and child.Parent.Parent == section.Rows)) then
-                        table.insert(listeners, connect(child:GetPropertyChangedSignal("Visible"), queueAutoScale))
-                    end
-                    if #listeners > 0 then textConnections[child] = listeners end
+                if state.min and state.minPos then
+                    state.minPos.x, state.minPos.y = positionFor(state.minPos.x, state.minPos.y)
+                else
+                    local x, y = positionFor(windowFrame.Position.X.Offset, windowFrame.Position.Y.Offset)
+                    killTween(windowFrame, "Position")
+                    windowFrame.Position = UDim2.fromOffset(x, y)
                 end
-                for _, child in ipairs(section.Frame:GetDescendants()) do watchText(child) end
-                connect(section.Frame.DescendantAdded, function(child)
-                    watchText(child)
-                    queueAutoScale()
-                end)
-                connect(section.Frame.DescendantRemoving, function(child)
-                    local listeners = textConnections[child]
-                    if listeners then
-                        for _, listener in ipairs(listeners) do listener:Disconnect() end
-                        textConnections[child] = nil
-                    end
-                    queueAutoScale()
-                end)
-                connect(section.Frame:GetPropertyChangedSignal("Visible"), queueAutoScale)
+                updateTabCanvas()
+                setPillWidth(logicalPillWidth)
+                if state.min then
+                    pillLayout.Refresh()
+                    applyPillTarget(physicalPillTarget)
+                end
             end
 
             function Window:Tab(name, iconName)
-                local tab = addTab(name, iconName)
-                local addSection = tab.Section
-                function tab:Section(...)
-                    local section = addSection(self, ...)
-                    watchSection(section)
-                    queueAutoScale()
-                    return section
-                end
-                local setColumns = tab.SetColumns
-                function tab:SetColumns(n)
-                    setColumns(self, n)
-                    queueAutoScale()
-                end
-                queueAutoScale()
-                return tab
+                return addTab(name, iconName)
             end
 
             function Window:SetAutoScale(enabled)
-                autoScale = enabled == true
-                if autoScale then queueAutoScale() end
+                local nextEnabled = enabled == true
+                if autoScale == nextEnabled then return end
+                autoScale = nextEnabled
+                refreshDisplay(true)
             end
 
             function Window:Notify(a, b)
                 local cfg = normNotify(a, b)
                 if state.destroyed or not Reborn.NotificationsEnabled then return end
                 if not toastLayer then
-                    toastLayer = buildToastLayer(root, theme, function() return 1 end)
+                    toastLayer = buildToastLayer(root, theme, function() return displayScale end)
                 end
                 toastLayer.Notify(cfg)
             end
@@ -4163,7 +3893,6 @@ local createWindow = (function()
             function Window:SetTitle(text)
                 Window.Title = tostring(text or "")
                 titleLbl.Text = Window.Title
-                queueAutoScale()
             end
 
             attachConfig(Reborn, Core, Window, state, config)
@@ -4228,12 +3957,10 @@ local createWindow = (function()
             end
 
             connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
-                if state.destroyed then return end
-                recenter()
-                if autoScale then queueAutoScale() end
+                refreshDisplay()
                 pillLayout.Refresh()
             end)
-            if autoScale then queueAutoScale() end
+            refreshDisplay()
 
             gui.Destroying:Connect(cleanup)
             table.insert(Reborn._windows, Window)
