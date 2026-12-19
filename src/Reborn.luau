@@ -1387,6 +1387,42 @@ local createNavigation = (function()
                     end
                 end
                 tab._nextCol = nextColumn
+
+                local minColumnWidth = GEO.FieldW + GEO.RowPad * 2 + GEO.ControlGap + GEO.Swatch
+                local minimumTwoColumnWidth = minColumnWidth * 2 + GEO.GridGap
+
+                local function updateColumnLayout()
+                    if not page.Parent then return end
+                    local col1, col2 = tab.Columns[1], tab.Columns[2]
+                    local scale = math.max(0.01, state.scale or 1)
+                    local available = math.max(0, page.AbsoluteSize.X / scale - GEO.ContentPadS * 2)
+                    if available < minimumTwoColumnWidth then
+                        local nextPosition = UDim2.new(0, 0, 0,
+                            math.ceil(col1.AbsoluteSize.Y / scale) + GEO.SectionGap)
+                        if col1.Position ~= UDim2.fromOffset(0, 0) then
+                            col1.Position = UDim2.fromOffset(0, 0)
+                        end
+                        if col1.Size ~= UDim2.new(1, 0, 0, 0) then
+                            col1.Size = UDim2.new(1, 0, 0, 0)
+                        end
+                        if col2.Position ~= nextPosition then col2.Position = nextPosition end
+                        if col2.Size ~= UDim2.new(1, 0, 0, 0) then
+                            col2.Size = UDim2.new(1, 0, 0, 0)
+                        end
+                    else
+                        local firstPosition = UDim2.fromOffset(0, 0)
+                        local secondPosition = UDim2.new(0.5, GEO.GridGap / 2, 0, 0)
+                        local nextSize = UDim2.new(0.5, -(GEO.GridGap / 2), 0, 0)
+                        if col1.Position ~= firstPosition then col1.Position = firstPosition end
+                        if col1.Size ~= nextSize then col1.Size = nextSize end
+                        if col2.Position ~= secondPosition then col2.Position = secondPosition end
+                        if col2.Size ~= nextSize then col2.Size = nextSize end
+                    end
+                end
+
+                page:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateColumnLayout)
+                tab.Columns[1]:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateColumnLayout)
+                updateColumnLayout()
             end
 
             function tab:Section(name2, badge2)
@@ -2906,9 +2942,13 @@ local createWindow = (function()
             end
 
             local function fitScale(viewport, width, height)
-                local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
-                return math.min(preferred, viewport.X * 0.96 / math.max(1, width),
-                    viewport.Y * 0.88 / math.max(1, height))
+                local preferred = math.min(viewport.X / 1280, viewport.Y / 720)
+                if viewport.X < viewport.Y then
+                    preferred = math.max(preferred, viewport.X * 0.9 / math.max(1, width))
+                end
+                return math.max(0.01, math.min(preferred,
+                    viewport.X * 0.96 / math.max(1, width),
+                    viewport.Y * 0.88 / math.max(1, height)))
             end
 
             local lastViewport = physicalViewportSize()

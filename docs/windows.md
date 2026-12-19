@@ -7,7 +7,7 @@
 ```lua
 local Window = Reborn:CreateWindow({
     Title = "Preferences",
-    Size = Vector2.new(700, 530),
+    Size = Vector2.new(620, 420),
     AutoScale = true,
     Theme = {
         Accent = Color3.fromRGB(44, 103, 197),
@@ -24,9 +24,9 @@ local Window = Reborn:CreateWindow({
 | `Parent` | Instance | Resolved by library | Optional GUI parent. |
 | `ToggleKey` | string | nil | Text used in the minimized pill's opening hint. Does not register a keybind. |
 
-A window supports dragging by the header and resizing at the lower-right corner. When `AutoScale = true`, its `Size` is a logical design size: the entire interface (including text, controls, spacing, icons and the minimized pill) scales to the display. The scale uses a 1280 × 720 reference viewport, ranges up to 1.5×, and reduces further when necessary so the window fits within 96% of viewport width and 88% of viewport height. Display changes update the scale without measuring the contents of tabs.
+A window supports dragging by the header and resizing at the lower-right corner. When `AutoScale = true`, its `Size` is a logical design size: the entire interface (including text, controls, spacing, icons and the minimized pill) scales to the display. The scale uses a 1280 × 720 reference viewport: a 1920 × 1080 screen gives 1.5× scale, 2560 × 1440 gives 2×, and 3840 × 2160 gives 3×. Smaller or portrait displays scale within 96% of the viewport width and 88% of the height. There is no artificial 1.5× cap. Display changes update the scale without measuring the contents of tabs.
 
-The window cannot shrink below the geometry needed by the sidebar and controls (approximately 565 × 326 logical pixels with the default theme). The initial size and the resize grip use the same minimum, adjusted for unusually small viewports. Large or long tab contents scroll. User resizing changes the logical window dimensions while preserving the active display scale, and the window retains the new dimensions when the display changes. The existing sidebar shades, divider and rounded corners remain unchanged. The `AutoScale` option can be switched using `Window:SetAutoScale(boolean)`. Leaving it disabled uses fixed-size behavior at scale 1.
+The window cannot shrink below the geometry needed by the sidebar and controls (approximately 565 × 326 logical pixels with the default theme). On narrower design widths, two-column tabs stack their columns vertically so controls don't get squeezed. The initial size and the resize grip use the same minimum, adjusted for unusually small viewports. Large or long tab contents scroll. User resizing changes the logical window dimensions while preserving the active display scale, and the window retains the new dimensions when the display changes. The existing sidebar shades, divider and rounded corners remain unchanged. The `AutoScale` option can be switched using `Window:SetAutoScale(boolean)`. Leaving it disabled uses fixed-size behavior at scale 1.
 
 
 ## Tabs and sections

@@ -85,9 +85,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function fitScale(viewport, width, height)
-            local preferred = math.clamp(math.min(viewport.X / 1280, viewport.Y / 720), 0.8, 1.5)
-            return math.min(preferred, viewport.X * 0.96 / math.max(1, width),
-                viewport.Y * 0.88 / math.max(1, height))
+            local preferred = math.min(viewport.X / 1280, viewport.Y / 720)
+            if viewport.X < viewport.Y then
+                preferred = math.max(preferred, viewport.X * 0.9 / math.max(1, width))
+            end
+            return math.max(0.01, math.min(preferred,
+                viewport.X * 0.96 / math.max(1, width),
+                viewport.Y * 0.88 / math.max(1, height)))
         end
 
         local lastViewport = physicalViewportSize()
