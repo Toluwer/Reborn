@@ -88,7 +88,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local maxWidth = viewport.X * 0.96
             local maxHeight = viewport.Y * 0.88
             local minimumWidth = GEO.Sidebar + 1 + GEO.ContentPadS * 2 + 4 + GEO.RowH * 3
-            local minimumHeight = GEO.Header + 20 + GEO.ContentPadT + GEO.ContentPadB
+            local minimumHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
                 + GEO.SectionHeadH + GEO.SectionHeadGap + GEO.RowH
             return math.min(maxWidth, fitMaxWidth, minimumWidth),
                 math.min(maxHeight, fitMaxHeight, minimumHeight),
@@ -269,7 +269,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local bodyGroup = New("Frame", {
             Position = UDim2.new(0, 0, 0, GEO.Header),
-            Size = UDim2.new(1, 0, 1, -GEO.Header - 20),
+            Size = UDim2.new(1, 0, 1, -GEO.Header),
             BackgroundTransparency = 1,
             Parent = windowFace,
         })
@@ -488,15 +488,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local closeAllPops = popovers.CloseAll
         local lifecycle = createLifecycle(state, popovers, inputRouter)
 
-        New("Frame", {
-            AnchorPoint = Vector2.new(0, 1),
-            Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 20),
-            BackgroundColor3 = theme.Background,
-            BorderSizePixel = 0,
-            Parent = windowFace,
-        })
-
         local grip = New("TextButton", {
             AnchorPoint = Vector2.new(1, 1),
             Position = UDim2.new(1, -4, 1, -4),
@@ -509,6 +500,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local gripIcon = icon(grip, "move-diagonal-2", 13, theme.TextFaint)
         gripIcon.Position = UDim2.new(0.5, -6.5, 0.5, -6.5)
+        gripIcon.ZIndex = 26
         grip.MouseEnter:Connect(function()
             tween(gripIcon, 0.12, { ImageColor3 = theme.Text })
         end)
@@ -1218,7 +1210,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 GEO.HeaderPad * 2 + clusterW + textWidth(titleLbl)
             )
             local tabHeight = #state.tabs * GEO.TabH + math.max(0, #state.tabs - 1) * 3 + 20
-            local desiredHeight = GEO.Header + 20 + math.max(tabHeight, GEO.ContentPadT + tallest + GEO.ContentPadB)
+            local desiredHeight = GEO.Header + math.max(tabHeight, GEO.ContentPadT + tallest + GEO.ContentPadB)
             local viewport = viewportSize()
             local widthLimit = math.floor(math.min(fitMaxWidth, maxWidth, viewport.X * 0.92) / 2) * 2
             local heightLimit = math.floor(math.min(fitMaxHeight, maxHeight, viewport.Y * 0.72) / 2) * 2
