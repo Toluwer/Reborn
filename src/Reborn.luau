@@ -2886,8 +2886,10 @@ local createWindow = (function()
 
             local camera = workspace.CurrentCamera or workspace:FindFirstChildOfClass("Camera")
             local autoScale = config.AutoScale == true
-            local fitMaxWidth = config.Size and config.Size.X or math.huge
-            local fitMaxHeight = config.Size and config.Size.Y or math.huge
+            local autoWidthLimit = GEO.WindowMaxW + GEO.ContentPadS * 4
+            local autoHeightLimit = GEO.WindowMaxH + GEO.SliderH * 2
+            local fitMaxWidth = math.min(config.Size and config.Size.X or math.huge, autoWidthLimit)
+            local fitMaxHeight = math.min(config.Size and config.Size.Y or math.huge, autoHeightLimit)
             local queueAutoScale = function() end
             local root = gui
 
@@ -2916,8 +2918,9 @@ local createWindow = (function()
 
             local function comfortableWidth()
                 local minimumWidth, _, maxWidth = sizeBounds()
-                local available = math.min(fitMaxWidth, maxWidth)
-                return math.min(available, math.max(minimumWidth, GEO.WindowMaxW * 0.95))
+                local available = math.min(fitMaxWidth, maxWidth, viewportSize().X * 0.92)
+                return math.min(available,
+                    math.max(minimumWidth, GEO.WindowMaxW + GEO.ContentPadS * 2))
             end
 
             local function computeSize()
@@ -3305,6 +3308,15 @@ local createWindow = (function()
             local popovers = createPopovers(Core, Theme, state, root, windowFrame, connect)
             local closeAllPops = popovers.CloseAll
             local lifecycle = createLifecycle(state, popovers, inputRouter)
+
+            New("Frame", {
+                AnchorPoint = Vector2.new(0, 1),
+                Position = UDim2.fromScale(0, 1),
+                Size = UDim2.new(1, 0, 0, 20),
+                BackgroundColor3 = theme.Background,
+                BorderSizePixel = 0,
+                Parent = windowFace,
+            })
 
             local grip = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 1),
@@ -4028,8 +4040,9 @@ local createWindow = (function()
                 )
                 local tabHeight = #state.tabs * GEO.TabH + math.max(0, #state.tabs - 1) * 3 + 20
                 local desiredHeight = GEO.Header + 20 + math.max(tabHeight, GEO.ContentPadT + tallest + GEO.ContentPadB)
-                local widthLimit = math.floor(math.min(fitMaxWidth, maxWidth) / 2) * 2
-                local heightLimit = math.floor(math.min(fitMaxHeight, maxHeight) / 2) * 2
+                local viewport = viewportSize()
+                local widthLimit = math.floor(math.min(fitMaxWidth, maxWidth, viewport.X * 0.92) / 2) * 2
+                local heightLimit = math.floor(math.min(fitMaxHeight, maxHeight, viewport.Y * 0.72) / 2) * 2
                 local width = math.max(2, math.min(widthLimit, math.ceil(math.max(minWidth, desiredWidth) / 2) * 2))
                 local height = math.max(2, math.min(heightLimit, math.ceil(math.max(minHeight, desiredHeight) / 2) * 2))
                 return width, height
