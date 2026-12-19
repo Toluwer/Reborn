@@ -43,16 +43,19 @@ return function(context, tabsHolder, content, popovers)
 
         list(sec, GEO.SectionHeadGap)
 
-        local head = New("Frame", {
+        local head = New("TextButton", {
             LayoutOrder = 1,
             Size = UDim2.new(1, 0, 0, GEO.SectionHeadH),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Text = "",
             Parent = sec,
         })
         local titleText = tostring(name or "")
         local title = New("TextLabel", {
             Position = UDim2.fromOffset(2, 0),
-            Size = UDim2.new(1, -4, 1, 0),
+            Size = UDim2.new(1, -28, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 12,
@@ -81,7 +84,7 @@ return function(context, tabsHolder, content, popovers)
             corner(bd, 4)
             padding(bd, 0, 5, 0, 5)
             local function layoutHeading()
-                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 4)
+                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
                 local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                 local gap = badgeWidth >= 16 and 8 or 0
                 bd.Visible = gap > 0
@@ -95,17 +98,122 @@ return function(context, tabsHolder, content, popovers)
             layoutHeading()
         end
 
-        local rows = New("Frame", {
+        local body = New("Frame", {
             LayoutOrder = 2,
+            Size = UDim2.new(1, 0, 0, 0),
+            BackgroundTransparency = 1,
+            ClipsDescendants = true,
+            Parent = sec,
+        })
+        local rows = New("Frame", {
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            Parent = sec,
+            Parent = body,
         })
-        list(rows, GEO.RowGap)
+        local rowLayout = list(rows, GEO.RowGap)
 
-        local section = { Frame = sec, Rows = rows, _tab = tab }
+        local chevron = icon(head, "chevron-up", 14, theme.TextMuted)
+        local chevronFallback
+        if chevron then
+            chevron.Position = UDim2.new(1, -18, 0.5, -7)
+        else
+            chevronFallback = New("TextLabel", {
+                Position = UDim2.new(1, -22, 0, 0),
+                Size = UDim2.new(0, 20, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = F.Semibold,
+                TextSize = 15,
+                TextColor3 = theme.TextMuted,
+                Text = "⌃",
+                Parent = head,
+            })
+        end
+
+        local section = { Frame = sec, Rows = rows, Body = body, Header = head, _tab = tab, Collapsed = false }
         table.insert(state.sections, section)
+
+        local function contentHeight()
+            local scale = math.max(0.01, state.scale or 1)
+            return math.max(0, math.ceil(rowLayout.AbsoluteContentSize.Y / scale))
+        end
+
+        local function resizeBody(animate)
+            if not body.Parent then return end
+            local height = section.Collapsed and 0 or contentHeight()
+            local target = UDim2.new(1, 0, 0, height)
+            if body.Size == target then
+                killTween(body, "Size")
+                return
+            end
+            if animate then
+                tween(body, 0.22, { Size = target }, Enum.EasingStyle.Quart)
+            else
+                killTween(body, "Size")
+                body.Size = target
+            end
+        end
+
+        function section:SetCollapsed(value, immediate)
+            local collapsed = value == true
+            if self.Collapsed == collapsed then return end
+            self.Collapsed = collapsed
+            closeAllPops()
+            context.input.Cancel()
+            rows.Interactable = not collapsed
+            if chevron then
+                if immediate then
+                    killTween(chevron, "Rotation")
+                    chevron.Rotation = collapsed and 180 or 0
+                else
+                    tween(chevron, 0.22,
+                        { Rotation = collapsed and 180 or 0 }, Enum.EasingStyle.Quart)
+                end
+            elseif chevronFallback then
+                chevronFallback.Text = collapsed and "⌄" or "⌃"
+            end
+            resizeBody(not immediate)
+        end
+
+        function section:ToggleCollapsed()
+            self:SetCollapsed(not self.Collapsed)
+        end
+
+        function section:Collapse()
+            self:SetCollapsed(true)
+        end
+
+        function section:Expand()
+            self:SetCollapsed(false)
+        end
+
+        function section:IsCollapsed()
+            return self.Collapsed
+        end
+
+        head.Activated:Connect(function()
+            section:ToggleCollapsed()
+        end)
+        head.MouseEnter:Connect(function()
+            if chevron then
+                tween(chevron, 0.12, { ImageColor3 = theme.Text })
+            elseif chevronFallback then
+                chevronFallback.TextColor3 = theme.Text
+            end
+        end)
+        head.MouseLeave:Connect(function()
+            if chevron then
+                tween(chevron, 0.12, { ImageColor3 = theme.TextMuted })
+            elseif chevronFallback then
+                chevronFallback.TextColor3 = theme.TextMuted
+            end
+        end)
+        rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            if not section.Collapsed then resizeBody(false) end
+        end)
+        task.defer(function()
+            if body.Parent and not section.Collapsed then resizeBody(false) end
+        end)
 
         function section:Toggle(a, b) return addToggle(section, normCfg(a, b)) end
         function section:Slider(a, b) return addSlider(section, normCfg(a, b)) end

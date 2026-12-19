@@ -43,10 +43,24 @@ Display:Slider({ Text = "Scale", Min = 1, Max = 10, Value = 5 })
 ```
 
 - `Window:Tab(name, icon?)` returns a tab. The first tab becomes active automatically. Use a supported icon name or omit the icon.
-- `Tab:Section(name, badge?)` returns a section. The optional badge is a short text label.
+- `Tab:Section(name, badge?)` returns a section. The optional badge is a short text label. Click the section heading or chevron to collapse or expand the controls.
 - `Tab:SetColumns(2)` enables a two-column layout. Sections alternate between columns in creation order, including sections created before this call. Other column counts are ignored; there is no public method to revert to a single column.
 
-Sections accept all constructors in the [component reference](components.md). Each tab has its own scrolling area.
+Sections accept all constructors in the [component reference](components.md). Each tab has its own scrolling area. A section is expanded by default. Clicking its heading toggles a smooth height animation, and other sections automatically move to use the newly available space. The section's controls remain intact while hidden.
+
+```lua
+local Movement = Main:Section("Movement")
+Movement:Toggle({ Text = "Speed", Value = false })
+Movement:Input({ Text = "Jump Power", Value = "60" })
+
+Movement:Collapse()
+Movement:Expand()
+Movement:SetCollapsed(true)
+Movement:SetCollapsed(false, true)
+local collapsed = Movement:IsCollapsed()
+```
+
+`Collapse()` and `Expand()` animate the section. `ToggleCollapsed()` switches between the two states. `SetCollapsed(value, immediate?)` controls the state directly; pass `true` for the second argument to skip the animation. Only the section's controls collapse; the section title and chevron remain visible.
 
 ## Window methods
 
