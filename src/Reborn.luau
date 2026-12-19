@@ -2534,8 +2534,17 @@ local createWidget = (function()
                 ZIndex = 10,
                 Parent = panel,
             })
-            local gripIcon = Icons.Create(grip, "grip", 12, theme.TextFaint)
-            if gripIcon then gripIcon.Position = UDim2.fromOffset(1, 1) end
+            local gripIcon = Icons.Create(grip, "move-diagonal-2", 13, theme.TextFaint)
+            if gripIcon then
+                gripIcon.Position = UDim2.new(0.5, -6.5, 0.5, -6.5)
+                gripIcon.ZIndex = 11
+                grip.MouseEnter:Connect(function()
+                    tween(gripIcon, 0.12, { ImageColor3 = theme.Text })
+                end)
+                grip.MouseLeave:Connect(function()
+                    tween(gripIcon, 0.12, { ImageColor3 = theme.TextFaint })
+                end)
+            end
 
             local popovers = createPopovers(Core, Theme, state, gui, panel, connect, viewportSize)
             local lifecycle = createLifecycle(state, popovers, router)
