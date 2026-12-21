@@ -68,6 +68,21 @@ Preferences:Input({
 })
 
 local Actions = Main:Section("Actions")
+local Turn = Actions:Keybind({
+    Text = "Turn",
+    Value = "C",
+    MobileButton = true,
+    MobileLabel = "Turn",
+    Callback = function()
+        Window:Notify("Turn", "Action triggered")
+    end,
+})
+Actions:Button({
+    Text = "Show or remove Turn button",
+    Callback = function()
+        Turn:SetMobileButton(not Turn:GetMobileButton())
+    end,
+})
 local Buttons = Actions:Row()
 Buttons:Button("Reset", function()
     Enabled:Set(true)
