@@ -116,6 +116,7 @@ return function(context, tabsHolder, content, popovers)
             Parent = body,
         })
         local rowLayout = list(rows, GEO.RowGap)
+        context.configureFlow(rows, rowLayout)
 
         local chevron = icon(head, "chevron-up", 14, theme.TextMuted)
         local chevronFallback

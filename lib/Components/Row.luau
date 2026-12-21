@@ -69,6 +69,14 @@ return function(ctx)
             local cell = { frame = el._row, fixed = config and config.Width ~= nil or false }
             table.insert(r._children, el)
             table.insert(r._cells, cell)
+            if cfg.Width == nil then
+                local natural = gap * math.max(0, #r._children - 1)
+                for _, child in ipairs(r._children) do
+                    natural = natural + (child._row:GetAttribute("RebornNaturalWidth")
+                        or GEO.RowH * 2)
+                end
+                ctx.updateFlowWidth(container, natural)
+            end
             cell.frame.Destroying:Connect(function()
                 local index = table.find(r._cells, cell)
                 if index then table.remove(r._cells, index) end

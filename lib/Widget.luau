@@ -193,6 +193,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local popovers = createPopovers(Core, Theme, state, gui, panel, connect, viewportSize)
         local lifecycle = createLifecycle(state, popovers, router)
         local context = createComponentContext(Core, Theme, Icons, Components, state, theme, router, lifecycle, popovers)
+        context.configureFlow(rows, layout)
         local section = { Frame = rows, Rows = rows }
         table.insert(state.sections, section)
         bindKeybinds(Core, state, router, popovers)
