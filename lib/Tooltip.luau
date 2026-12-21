@@ -17,6 +17,7 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
         Parent = root or gui,
     })
     corner(tipWrap, 6)
+    local tipScaler = New("UIScale", { Scale = 1, Parent = tipWrap })
     local tipFace = New("Frame", {
         Position = UDim2.new(0, 0, 0, 0),
         Size = UDim2.new(1, 0, 1, 0),
@@ -52,14 +53,16 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
     local function showTip(text, row)
         local clean = tostring(text or "")
         if clean == "" then return end
-        local scale = state.scale or 1
+        local scale = state.rootScale or state.scale or 1
         local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
         local vy = viewportSize()
         local generation = tipState.gen
         local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
+        local sizeScale = math.max(0.01, state.contentScale or 1)
+        tipScaler.Scale = sizeScale
         if generation ~= tipState.gen or state.destroyed or state.closed or state.min or not gui.Enabled or not row.Parent then return end
-        local x = rp.X + rs.X + 12
-        if x + tw > vy.X - 10 then x = rp.X - 12 - tw end
+        local x = rp.X + rs.X + 12 * sizeScale
+        if x + tw * sizeScale > vy.X - 10 then x = rp.X - 12 * sizeScale - tw * sizeScale end
         if x < 10 then x = 10 end
         local cy = clamp(rp.Y + rs.Y / 2, 22, vy.Y - 22)
         killTween(tipFace, "BackgroundTransparency")

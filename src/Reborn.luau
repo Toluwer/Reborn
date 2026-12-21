@@ -1588,36 +1588,46 @@ local createPopovers = (function()
         end
 
         local function mountPop(row, pop, popH, popW, alignRight)
-            local scale = state.scale or 1
+            local scale = state.rootScale or state.scale or 1
+            local innerScale = math.max(0.01, state.contentScale or 1)
             local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
             local wp = windowFrame.AbsolutePosition / scale
             local wb = wp.Y + windowFrame.AbsoluteSize.Y / scale
-            local topMin = wp.Y + GEO.Header + 8
+            local topMin = wp.Y + GEO.Header * innerScale + 8
             local viewport = viewportBounds and viewportBounds()
             if viewport then
                 topMin = 8
                 wb = viewport.Y
-                popW = math.min(popW, math.max(1, viewport.X - 16))
+                popW = math.min(popW, math.max(1, (viewport.X - 16) / innerScale))
             end
-            local capH = (wb - 8) - topMin
-            if capH > 0 and popH > capH then popH = capH end
-            local x = alignRight and (rp.X + rs.X - GEO.RowPad - popW) or rp.X
-            local y = rp.Y + rs.Y + 6
-            if y + popH > wb - 8 then
-                y = rp.Y - popH - 6
-                if y < topMin then
-                    y = topMin
-                end
+            local drawnWidth = popW * innerScale
+            local drawnHeight = popH * innerScale
+            local capH = wb - 8 - topMin
+            if capH > 0 and drawnHeight > capH then
+                drawnHeight = capH
+                popH = drawnHeight / innerScale
+            end
+            local x = alignRight and (rp.X + rs.X - GEO.RowPad * innerScale - drawnWidth) or rp.X
+            local y = rp.Y + rs.Y + 6 * innerScale
+            if y + drawnHeight > wb - 8 then
+                y = math.max(topMin, rp.Y - drawnHeight - 6 * innerScale)
             end
             if viewport then
-                x = math.clamp(x, 8, math.max(8, viewport.X - popW - 8))
-                y = math.clamp(y, topMin, math.max(topMin, wb - popH - 8))
+                x = math.clamp(x, 8, math.max(8, viewport.X - drawnWidth - 8))
+                y = math.clamp(y, topMin, math.max(topMin, wb - drawnHeight - 8))
             end
             pop.Parent = gui
             pop.ZIndex = 45
             pop.AnchorPoint = Vector2.new(0, 0)
-            pop.Size = UDim2.new(0, popW, 0, popH)
-            return x, y, popH
+            pop.Size = UDim2.fromOffset(popW, popH)
+            local popupScale = pop:FindFirstChild("RebornPopupScale")
+            if not popupScale then
+                popupScale = Instance.new("UIScale")
+                popupScale.Name = "RebornPopupScale"
+                popupScale.Parent = pop
+            end
+            popupScale.Scale = innerScale
+            return x, y, drawnHeight
         end
 
         local function trackTabScroll(tab)
@@ -1628,7 +1638,8 @@ local createPopovers = (function()
                 local d = cy - lastCanvasY
                 lastCanvasY = cy
                 if d == 0 or state.activeTab ~= tab then return end
-                if state.scale and state.scale ~= 1 then
+                if (state.scale and state.scale ~= 1)
+                    or (state.contentScale and state.contentScale ~= 1) then
                     closeAll()
                     return
                 end
@@ -2260,6 +2271,7 @@ local createTooltip = (function()
             Parent = root or gui,
         })
         corner(tipWrap, 6)
+        local tipScaler = New("UIScale", { Scale = 1, Parent = tipWrap })
         local tipFace = New("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
@@ -2295,14 +2307,16 @@ local createTooltip = (function()
         local function showTip(text, row)
             local clean = tostring(text or "")
             if clean == "" then return end
-            local scale = state.scale or 1
+            local scale = state.rootScale or state.scale or 1
             local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
             local vy = viewportSize()
             local generation = tipState.gen
             local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
+            local sizeScale = math.max(0.01, state.contentScale or 1)
+            tipScaler.Scale = sizeScale
             if generation ~= tipState.gen or state.destroyed or state.closed or state.min or not gui.Enabled or not row.Parent then return end
-            local x = rp.X + rs.X + 12
-            if x + tw > vy.X - 10 then x = rp.X - 12 - tw end
+            local x = rp.X + rs.X + 12 * sizeScale
+            if x + tw * sizeScale > vy.X - 10 then x = rp.X - 12 * sizeScale - tw * sizeScale end
             if x < 10 then x = 10 end
             local cy = clamp(rp.Y + rs.Y / 2, 22, vy.Y - 22)
             killTween(tipFace, "BackgroundTransparency")
@@ -3072,6 +3086,8 @@ local createWindow = (function()
 
             local state = {
                 scale = displayScale,
+                rootScale = displayScale,
+                contentScale = 1,
                 dragged  = false,
                 min      = false,
                 closed   = false,
@@ -3106,6 +3122,25 @@ local createWindow = (function()
             })
             local faceCorner = corner(windowFace, GEO.WindowRadius)
 
+            local interfaceLayer = New("Frame", {
+                Name = "InterfaceLayer",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Parent = windowFace,
+            })
+            local interfaceScaler = New("UIScale", { Scale = 1, Parent = interfaceLayer })
+            local function resizeInterface()
+                local widthRatio = W / math.max(1, designWidth)
+                local heightRatio = H / math.max(1, designHeight)
+                local scale = math.max(0.01, math.min(widthRatio, heightRatio))
+                state.contentScale = scale
+                state.rootScale = displayScale
+                state.scale = displayScale * scale
+                interfaceLayer.Size = UDim2.fromOffset(W / scale, H / scale)
+                interfaceScaler.Scale = scale
+            end
+            resizeInterface()
+
             local function recenter()
                 if state.dragged or state.closed or state.min or state.restoring then return end
                 killTween(windowFrame, "Position")
@@ -3132,7 +3167,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ZIndex = 20,
-                Parent = windowFace,
+                Parent = interfaceLayer,
             })
             New("Frame", {
                 Position = UDim2.new(0, 0, 1, -1),
@@ -3223,7 +3258,7 @@ local createWindow = (function()
                 Position = UDim2.new(0, 0, 0, GEO.Header),
                 Size = UDim2.new(1, 0, 1, -GEO.Header),
                 BackgroundTransparency = 1,
-                Parent = windowFace,
+                Parent = interfaceLayer,
             })
 
             local sidebar = New("Frame", {
@@ -3273,7 +3308,7 @@ local createWindow = (function()
             })
             local tabLayout = list(tabsHolder, 3)
             local function updateTabCanvas()
-                local height = tabLayout.AbsoluteContentSize.Y / displayScale
+                local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
                 tabsHolder.Size = UDim2.new(1, -20, 0, height)
                 tabScroller.CanvasSize = UDim2.fromOffset(0, height)
             end
@@ -3471,6 +3506,7 @@ local createWindow = (function()
                     W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                     H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                     windowFrame.Size = UDim2.fromOffset(W, H)
+                    resizeInterface()
                 end) then return end
                 closeAllPops()
                 killTween(windowFrame, "Size")
@@ -3963,7 +3999,7 @@ local createWindow = (function()
                 closeAllPops()
                 hideTip()
                 displayScale = nextScale
-                state.scale = nextScale
+                state.rootScale = nextScale
                 root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
                 scaler.Scale = displayScale
                 local viewport = physical / displayScale
@@ -3973,6 +4009,7 @@ local createWindow = (function()
                     W, H = math.min(W, maxWidth), math.min(H, maxHeight)
                     if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
                 end
+                resizeInterface()
 
                 local function positionFor(x, y)
                     if state.dragged then
@@ -5425,7 +5462,7 @@ Components.ColorPicker = (function()
                 if o then
                     closeAllPops(pop)
                     local x, y, cappedH = mountPop(row, pop, popH, GEO.PopW, true)
-                    direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
+                    direction = y < row.AbsolutePosition.Y / (ctx.state.rootScale or ctx.state.scale or 1) and 1 or -1
                     if not pop.Visible then
                         pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                         popFade.Set(1)

@@ -127,6 +127,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local state = {
             scale = displayScale,
+            rootScale = displayScale,
+            contentScale = 1,
             dragged  = false,
             min      = false,
             closed   = false,
@@ -161,6 +163,25 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local faceCorner = corner(windowFace, GEO.WindowRadius)
 
+        local interfaceLayer = New("Frame", {
+            Name = "InterfaceLayer",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Parent = windowFace,
+        })
+        local interfaceScaler = New("UIScale", { Scale = 1, Parent = interfaceLayer })
+        local function resizeInterface()
+            local widthRatio = W / math.max(1, designWidth)
+            local heightRatio = H / math.max(1, designHeight)
+            local scale = math.max(0.01, math.min(widthRatio, heightRatio))
+            state.contentScale = scale
+            state.rootScale = displayScale
+            state.scale = displayScale * scale
+            interfaceLayer.Size = UDim2.fromOffset(W / scale, H / scale)
+            interfaceScaler.Scale = scale
+        end
+        resizeInterface()
+
         local function recenter()
             if state.dragged or state.closed or state.min or state.restoring then return end
             killTween(windowFrame, "Position")
@@ -187,7 +208,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 20,
-            Parent = windowFace,
+            Parent = interfaceLayer,
         })
         New("Frame", {
             Position = UDim2.new(0, 0, 1, -1),
@@ -278,7 +299,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Position = UDim2.new(0, 0, 0, GEO.Header),
             Size = UDim2.new(1, 0, 1, -GEO.Header),
             BackgroundTransparency = 1,
-            Parent = windowFace,
+            Parent = interfaceLayer,
         })
 
         local sidebar = New("Frame", {
@@ -328,7 +349,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local tabLayout = list(tabsHolder, 3)
         local function updateTabCanvas()
-            local height = tabLayout.AbsoluteContentSize.Y / displayScale
+            local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
             tabsHolder.Size = UDim2.new(1, -20, 0, height)
             tabScroller.CanvasSize = UDim2.fromOffset(0, height)
         end
@@ -526,6 +547,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                 H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                 windowFrame.Size = UDim2.fromOffset(W, H)
+                resizeInterface()
             end) then return end
             closeAllPops()
             killTween(windowFrame, "Size")
@@ -1018,7 +1040,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             closeAllPops()
             hideTip()
             displayScale = nextScale
-            state.scale = nextScale
+            state.rootScale = nextScale
             root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
             scaler.Scale = displayScale
             local viewport = physical / displayScale
@@ -1028,6 +1050,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 W, H = math.min(W, maxWidth), math.min(H, maxHeight)
                 if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
             end
+            resizeInterface()
 
             local function positionFor(x, y)
                 if state.dragged then

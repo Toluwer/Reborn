@@ -298,7 +298,7 @@ return function(ctx)
             if o then
                 closeAllPops(pop)
                 local x, y, cappedH = mountPop(row, pop, popH, GEO.PopW, true)
-                direction = y < row.AbsolutePosition.Y / (ctx.state.scale or 1) and 1 or -1
+                direction = y < row.AbsolutePosition.Y / (ctx.state.rootScale or ctx.state.scale or 1) and 1 or -1
                 if not pop.Visible then
                     pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                     popFade.Set(1)
