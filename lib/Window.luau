@@ -47,17 +47,25 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundColor3 = theme.Surface,
             BorderSizePixel = 0,
             Active = true,
+            ClipsDescendants = true,
             ZIndex = 101,
             Parent = backdrop,
         })
-        corner(card, 12)
-        New("UIStroke", {
+        local cardCorner = corner(card, 12)
+        local cardOutline = New("UIStroke", {
             Color = theme.LineStrong,
             Thickness = 1,
             Transparency = 0.28,
             Parent = card,
         })
         local cardScale = New("UIScale", { Scale = 1, Parent = card })
+        local selectorContent = New("Frame", {
+            Name = "DeviceOptions",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            ZIndex = 102,
+            Parent = card,
+        })
 
         New("TextLabel", {
             Position = UDim2.fromOffset(28, 25),
@@ -69,7 +77,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "Choose your device",
             ZIndex = 102,
-            Parent = card,
+            Parent = selectorContent,
         })
         New("TextLabel", {
             Position = UDim2.fromOffset(28, 55),
@@ -81,7 +89,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "Select the device you're using.",
             ZIndex = 102,
-            Parent = card,
+            Parent = selectorContent,
         })
 
         local function option(label, glyph, offset, available)
@@ -94,7 +102,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 AutoButtonColor = false,
                 Active = true,
                 ZIndex = 102,
-                Parent = card,
+                Parent = selectorContent,
             })
             corner(button, 9)
             local border = New("UIStroke", {
@@ -136,8 +144,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local desktop = option("Desktop", "monitor", 28, true)
         option("Mobile", "smartphone", 222, false)
 
+        local allowFit = true
+        local function lockFit()
+            allowFit = false
+        end
         local function fit()
-            if not backdrop.Parent then return end
+            if not backdrop.Parent or not allowFit then return end
             local size = gui.AbsoluteSize
             if size.X <= 0 or size.Y <= 0 then size = viewport() end
             local preferred = math.max(0.85, math.min(size.X / 1280, size.Y / 720))
@@ -147,7 +159,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
-        return backdrop, desktop, card, cardScale
+        return backdrop, desktop, card, cardScale,
+            selectorContent, cardOutline, cardCorner, lockFit
     end
 
     function Reborn:CreateWindow(config)
@@ -1300,65 +1313,61 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         windowFrame.Visible = false
         windowFrame.Interactable = false
 
-        local deviceSelector, desktopOption, selectorCard, selectorScale =
+        local deviceSelector, desktopOption, selectorCard, selectorScale,
+            selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
             createDeviceSelector(gui, theme, physicalViewportSize, connect)
+
         desktopOption.Activated:Connect(function()
             if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
             state.deviceSelectionPending = false
             state.deviceTransitioning = true
             desktopOption.Interactable = false
+            lockSelectorFit()
 
-            local targetPosition = windowFrame.Position
-            local visualSize = selectorCard.AbsoluteSize
-            local visualPosition = selectorCard.AbsolutePosition
-            if visualSize.X <= 0 or visualSize.Y <= 0 then
-                visualSize = Vector2.new(432, 292) * selectorScale.Scale
-                local screen = physicalViewportSize()
-                visualPosition = (screen - visualSize) / 2
-            end
+            local selectorFade = Core.fade(selectorContent)
+            selectorFade.Play(1, 0.23, Enum.EasingStyle.Quad,
+                Enum.EasingDirection.InOut, function()
+                    if state.destroyed or not deviceSelector.Parent then return end
+                    selectorContent.Visible = false
 
-            killTween(windowFrame, "Position")
-            killTween(windowFrame, "Size")
-            windowFrame.Position = UDim2.fromOffset(
-                visualPosition.X / displayScale, visualPosition.Y / displayScale)
-            windowFrame.Size = UDim2.fromOffset(
-                visualSize.X / displayScale, visualSize.Y / displayScale)
+                    local physicalSize = Vector2.new(W, H) * displayScale
+                    local position = windowFrame.Position
+                    local targetCenter = Vector2.new(
+                        (position.X.Offset + W / 2) * displayScale,
+                        (position.Y.Offset + H / 2) * displayScale
+                    )
+                    local scale = math.max(0.01, selectorScale.Scale)
+                    local targetSize = UDim2.fromOffset(
+                        physicalSize.X / scale, physicalSize.Y / scale
+                    )
 
-            local initialRadius = 12 * selectorScale.Scale / displayScale
-            winCorner.CornerRadius = UDim.new(0, initialRadius)
-            faceCorner.CornerRadius = UDim.new(0, initialRadius)
-            local interfaceFade = Core.fade(interfaceLayer)
-            interfaceFade.Set(1)
-            windowFrame.Visible = true
+                    tween(selectorOutline, 0.55, { Transparency = 1 },
+                        Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+                    tween(selectorCorner, 0.78, {
+                        CornerRadius = UDim.new(0, GEO.WindowRadius * displayScale / scale),
+                    }, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
 
-            local selectorFade = Core.fade(selectorCard)
-            selectorFade.Play(1, 0.24, Enum.EasingStyle.Quad,
-                Enum.EasingDirection.Out, function()
-                    if deviceSelector.Parent then deviceSelector:Destroy() end
+                    local morph = tween(selectorCard, 0.78, {
+                        Position = UDim2.fromOffset(targetCenter.X, targetCenter.Y),
+                        Size = targetSize,
+                    }, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+
+                    completed(morph, function()
+                        if state.destroyed or not deviceSelector.Parent then return end
+                        local interfaceFade = Core.fade(interfaceLayer)
+                        interfaceFade.Set(1)
+                        windowFrame.Visible = true
+                        windowFrame.Interactable = false
+                        deviceSelector:Destroy()
+                        interfaceFade.Play(0, 0.3, Enum.EasingStyle.Sine,
+                            Enum.EasingDirection.Out, function()
+                                if state.destroyed or not windowFrame.Parent then return end
+                                state.deviceTransitioning = false
+                                windowFrame.Interactable = true
+                                refreshDisplay(true)
+                            end)
+                    end)
                 end)
-            task.delay(0.16, function()
-                if state.destroyed or not state.deviceTransitioning then return end
-                interfaceFade.Play(0, 0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-            end)
-
-            local reveal = tween(windowFrame, 0.48, {
-                Position = targetPosition,
-                Size = UDim2.fromOffset(W, H),
-            }, Enum.EasingStyle.Quint)
-            tween(winCorner, 0.48, {
-                CornerRadius = UDim.new(0, GEO.WindowRadius),
-            }, Enum.EasingStyle.Quint)
-            tween(faceCorner, 0.48, {
-                CornerRadius = UDim.new(0, GEO.WindowRadius),
-            }, Enum.EasingStyle.Quint)
-
-            completed(reveal, function()
-                if state.destroyed or not windowFrame.Parent then return end
-                state.deviceTransitioning = false
-                interfaceFade.Reset()
-                windowFrame.Interactable = true
-                refreshDisplay(true)
-            end)
         end)
 
         gui.Destroying:Connect(cleanup)

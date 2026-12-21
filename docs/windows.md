@@ -4,7 +4,7 @@
 
 ## CreateWindow
 
-Every new window opens with a device selection screen titled **Choose your device**. It shows icon options for **Desktop** and **Mobile** inside a rounded panel. Selecting Desktop fades the options out and smoothly expands the window from the chooser panel into the desktop interface. The chooser has no solid full-screen backdrop, so the game remains visible behind it. In Stage 1, Mobile has no action. The screen adjusts to the available display size automatically, requires no configuration, and is never shown for `CreateWidget` interfaces. The selection appears again when a new window is created.
+Every new window opens with a device selection screen titled **Choose your device**. It shows icon options for **Desktop** and **Mobile** inside a rounded panel. Selecting Desktop first fades the choice labels and buttons while the rounded panel stays visible; the panel then expands into the desktop window with slow–fast–slow easing, and the window contents fade in after the expansion finishes. The chooser has no solid full-screen backdrop, so the game remains visible behind it. In Stage 1, Mobile has no action. The screen adjusts to the available display size automatically, requires no configuration, and is never shown for `CreateWidget` interfaces. The selection appears again when a new window is created.
 
 ```lua
 local Window = Reborn:CreateWindow({
