@@ -3445,7 +3445,7 @@ local createWindow = (function()
 
             local mobileHeader = New("Frame", {
                 Name = "MobileHeader",
-                Size = UDim2.new(1, 0, 0, 52),
+                Size = UDim2.new(1, 0, 0, 60),
                 BackgroundTransparency = 1,
                 Visible = false,
                 ZIndex = 22,
@@ -3466,8 +3466,8 @@ local createWindow = (function()
                 Parent = mobileHeader,
             })
             local mobileTitle = New("TextLabel", {
-                Position = UDim2.fromOffset(12, 0),
-                Size = UDim2.new(1, -64, 1, 0),
+                Position = UDim2.fromOffset(14, 0),
+                Size = UDim2.new(1, -28, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 16,
@@ -3477,17 +3477,6 @@ local createWindow = (function()
                 Text = tostring(config.Title or "Reborn"),
                 Parent = mobileDragZone,
             })
-            local mobileGestureHandle = New("Frame", {
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -18, 0.5, 0),
-                Size = UDim2.fromOffset(26, 4),
-                BackgroundColor3 = theme.TextMuted,
-                BackgroundTransparency = 0.35,
-                BorderSizePixel = 0,
-                Parent = mobileDragZone,
-            })
-            corner(mobileGestureHandle, 2)
-
             local bodyGroup = New("Frame", {
                 Position = UDim2.new(0, 0, 0, GEO.Header),
                 Size = UDim2.new(1, 0, 1, -GEO.Header),
@@ -3637,14 +3626,20 @@ local createWindow = (function()
                     width = width + math.max(0, count - 1) * tabLayout.Padding.Offset
                     tabsHolder.Size = UDim2.fromOffset(width, 40)
 
-                    local pillWidth = count > 0 and math.min(width + 8, math.max(0, W - 20)) or 0
-                    local dockHeight = count > 0 and 48 or 0
-                    tabScroller.Position = UDim2.fromOffset(rnd((W - pillWidth) / 2), 0)
-                    tabScroller.Size = UDim2.fromOffset(rnd(pillWidth), dockHeight)
+                    local margin = 14
+                    local titleWidth = math.min(
+                        math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, F.Semibold)),
+                        math.max(0, math.floor(W * 0.24)))
+                    mobileTitle.Size = UDim2.fromOffset(titleWidth, 60)
+                    local left = margin + titleWidth + 12
+                    local available = math.max(0, W - margin - left)
+                    local pillWidth = count > 0 and math.min(width + 8, available) or 0
+                    local centeredX = (W - pillWidth) / 2
+                    local pillX = math.max(left, math.min(centeredX, W - margin - pillWidth))
+                    tabScroller.Position = UDim2.fromOffset(rnd(pillX), 6)
+                    tabScroller.Size = UDim2.fromOffset(rnd(pillWidth), 48)
                     tabScroller.CanvasSize = UDim2.fromOffset(width + 8, 0)
                     tabScroller.Visible = count > 0
-                    content.Position = UDim2.fromOffset(0, dockHeight)
-                    content.Size = UDim2.new(1, 0, 1, -dockHeight)
 
                     local scrollable = width + 8 > pillWidth + 0.5
                     if not state.mobileSegmentDragging then
@@ -3662,7 +3657,7 @@ local createWindow = (function()
                 end
             end
             connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
-            connect(bodyGroup:GetPropertyChangedSignal("AbsoluteSize"), function()
+            connect(mobileHeader:GetPropertyChangedSignal("AbsoluteSize"), function()
                 if state.deviceMode == "mobile" then updateTabCanvas() end
             end)
             updateTabCanvas()
@@ -3697,11 +3692,11 @@ local createWindow = (function()
             local function applyMobileLayout()
                 header.Visible = false
                 mobileHeader.Visible = true
-                bodyGroup.Position = UDim2.fromOffset(0, 52)
-                bodyGroup.Size = UDim2.new(1, 0, 1, -52)
+                bodyGroup.Position = UDim2.fromOffset(0, 60)
+                bodyGroup.Size = UDim2.new(1, 0, 1, -60)
                 sidebar.Visible = false
                 sidebarDivider.Visible = false
-                tabScroller.Parent = bodyGroup
+                tabScroller.Parent = mobileHeader
                 tabScroller.ZIndex = 25
                 tabScroller.BackgroundColor3 = theme.Overlay
                 tabScroller.BackgroundTransparency = 0
@@ -3710,6 +3705,8 @@ local createWindow = (function()
                 tabsHolder.Position = UDim2.fromOffset(4, 4)
                 tabLayout.FillDirection = Enum.FillDirection.Horizontal
                 tabLayout.Padding = UDim.new(0, 0)
+                content.Position = UDim2.fromOffset(0, 0)
+                content.Size = UDim2.fromScale(1, 1)
                 for _, tab in ipairs(state.tabs) do
                     styleMobileTab(tab)
                     tab._setActive(tab == state.activeTab)
@@ -4484,6 +4481,13 @@ local createWindow = (function()
                 if state.deviceMode ~= "mobile" or state.destroyed or state.closed
                     or state.min or state.restoring or state.deviceTransitioning
                     or confirmActive or not inputRouter.IsPointer(input) then return end
+                if tabScroller.Parent == mobileHeader and tabScroller.Visible then
+                    local position = tabScroller.AbsolutePosition
+                    local size = tabScroller.AbsoluteSize
+                    if input.Position.X >= position.X and input.Position.X <= position.X + size.X
+                        and input.Position.Y >= position.Y
+                        and input.Position.Y <= position.Y + size.Y then return end
+                end
                 local startingPoint = input.Position
                 local startingPosition = windowFrame.Position
                 local moved = false
