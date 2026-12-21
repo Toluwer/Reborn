@@ -1479,7 +1479,7 @@ local createNavigation = (function()
                 render()
             end)
             btn.Activated:Connect(function()
-                if not state.mobileSuppressTabActivation then
+                if not state.mobileSuppressTabActivation and not state.mobileSegmentDragging then
                     switchTab(tab)
                 end
             end)
@@ -3569,29 +3569,44 @@ local createWindow = (function()
             })
             local function tabGeometry(tab)
                 if not tab or not tab.Button or not tab.Button.Parent then return nil end
-                return tabsHolder.Position.X.Offset + tab.Button.Position.X.Offset,
-                    tab.Button.Size.X.Offset
+                local button = tab.Button
+                local scale = math.max(0.01, state.scale or 1)
+                local width = button.AbsoluteSize.X / scale
+                if width <= 0 then width = button.Size.X.Offset end
+                if width <= 0 then return nil end
+                local offset = (button.AbsolutePosition.X - tabsHolder.AbsolutePosition.X) / scale
+                if tabsHolder.AbsoluteSize.X <= 0 then
+                    offset = button.Position.X.Offset
+                end
+                return tabsHolder.Position.X.Offset + offset, width
             end
+
+            local segmentTargetX
+            local segmentTargetWidth
             local function syncSegmentIndicator(animated)
                 if state.deviceMode ~= "mobile" then
                     segmentIndicator.Visible = false
+                    segmentTargetX, segmentTargetWidth = nil, nil
                     return
                 end
                 if state.mobileSegmentDragging then return end
                 local x, width = tabGeometry(state.activeTab)
-                if not x or width <= 0 then
-                    segmentIndicator.Visible = false
+                if not x or width <= 0 then return end
+                if segmentIndicator.Visible and segmentTargetX
+                    and math.abs(segmentTargetX - x) < 0.5
+                    and math.abs(segmentTargetWidth - width) < 0.5 then
                     return
                 end
-                local targetPosition = UDim2.fromOffset(x, 4)
-                local targetSize = UDim2.fromOffset(width, 40)
+                local targetPosition = UDim2.fromOffset(rnd(x), 4)
+                local targetSize = UDim2.fromOffset(rnd(width), 40)
                 local wasVisible = segmentIndicator.Visible
+                segmentTargetX, segmentTargetWidth = x, width
                 segmentIndicator.Visible = true
                 if animated and wasVisible then
-                    tween(segmentIndicator, 0.32, {
+                    tween(segmentIndicator, 0.30, {
                         Position = targetPosition,
                         Size = targetSize,
-                    }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                    }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
                 else
                     killTween(segmentIndicator, "Position")
                     killTween(segmentIndicator, "Size")
@@ -3606,7 +3621,7 @@ local createWindow = (function()
                 segmentUpdateQueued = true
                 task.defer(function()
                     segmentUpdateQueued = false
-                    if not state.destroyed then syncSegmentIndicator(false) end
+                    if not state.destroyed then syncSegmentIndicator(true) end
                 end)
             end
 
@@ -4364,8 +4379,26 @@ local createWindow = (function()
 
             local addTab = createNavigation(context, tabsHolder, content, popovers)
 
-            state.onTabSelected = function()
+            state.onTabSelected = function(tab)
                 syncSegmentIndicator(true)
+                if state.deviceMode ~= "mobile" then return end
+                local x, width = tabGeometry(tab)
+                if not x then return end
+                local visibleWidth = tabScroller.AbsoluteSize.X / math.max(0.01, state.scale)
+                local current = tabScroller.CanvasPosition.X
+                local target = current
+                if x < current + 4 then
+                    target = x - 4
+                elseif x + width > current + visibleWidth - 4 then
+                    target = x + width - visibleWidth + 4
+                end
+                target = clamp(target, 0,
+                    math.max(0, tabScroller.CanvasSize.X.Offset - visibleWidth))
+                if math.abs(target - current) > 1 then
+                    tween(tabScroller, 0.30, {
+                        CanvasPosition = Vector2.new(target, 0),
+                    }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+                end
             end
 
             local segmentDragInput
@@ -4373,6 +4406,7 @@ local createWindow = (function()
             local segmentDragOffset
             local segmentDragCenter
             local segmentDragMoved = false
+            local segmentPreviewTab
 
             local function nearestSegment(center)
                 local closest, nearestDistance
@@ -4424,6 +4458,7 @@ local createWindow = (function()
                 segmentDragOffset = segmentPosition(input) - (x + width / 2)
                 segmentDragCenter = x + width / 2
                 segmentDragMoved = false
+                segmentPreviewTab = tab
                 tabScroller.ScrollingEnabled = false
             end
 
@@ -4438,6 +4473,7 @@ local createWindow = (function()
                     and math.abs(input.Position.X - segmentDragOrigin) <= 6 then return end
                 segmentDragMoved = true
                 state.mobileSegmentDragging = true
+                segmentTargetX, segmentTargetWidth = nil, nil
                 killTween(segmentIndicator, "Position")
                 killTween(segmentIndicator, "Size")
 
@@ -4454,8 +4490,11 @@ local createWindow = (function()
                 local width = segmentWidthAt(segmentDragCenter)
                 segmentIndicator.Position = UDim2.fromOffset(rnd(segmentDragCenter - width / 2), 4)
                 segmentIndicator.Size = UDim2.fromOffset(rnd(width), 40)
-                for _, item in ipairs(state.tabs) do
-                    item._setActive(item == nearest)
+                if nearest ~= segmentPreviewTab then
+                    segmentPreviewTab = nearest
+                    for _, item in ipairs(state.tabs) do
+                        item._setActive(item == nearest)
+                    end
                 end
             end
 
@@ -4473,11 +4512,13 @@ local createWindow = (function()
                 segmentDragOrigin = nil
                 segmentDragOffset = nil
                 segmentDragMoved = false
+                segmentPreviewTab = nil
                 state.mobileSegmentDragging = false
+                segmentTargetX, segmentTargetWidth = nil, nil
                 tabScroller.ScrollingEnabled = true
                 if moved then
                     state.mobileSuppressTabActivation = true
-                    task.defer(function()
+                    task.delay(0.1, function()
                         state.mobileSuppressTabActivation = false
                     end)
                 end
@@ -4493,6 +4534,19 @@ local createWindow = (function()
 
             connect(UserInputService.InputChanged, segmentMove)
             connect(UserInputService.InputEnded, endSegmentDrag)
+            connect(UserInputService.WindowFocusReleased, function()
+                if not segmentDragInput then return end
+                segmentDragInput = nil
+                segmentDragMoved = false
+                segmentPreviewTab = nil
+                state.mobileSegmentDragging = false
+                segmentTargetX, segmentTargetWidth = nil, nil
+                tabScroller.ScrollingEnabled = true
+                for _, tab in ipairs(state.tabs) do
+                    tab._setActive(tab == state.activeTab)
+                end
+                syncSegmentIndicator(true)
+            end)
 
             bindKeybinds(Core, state, inputRouter, popovers, function()
                 if confirmActive then

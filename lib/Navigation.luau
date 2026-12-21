@@ -393,7 +393,7 @@ return function(context, tabsHolder, content, popovers)
             render()
         end)
         btn.Activated:Connect(function()
-            if not state.mobileSuppressTabActivation then
+            if not state.mobileSuppressTabActivation and not state.mobileSegmentDragging then
                 switchTab(tab)
             end
         end)
