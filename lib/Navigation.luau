@@ -58,7 +58,7 @@ return function(context, tabsHolder, content, popovers)
             Size = UDim2.new(1, -28, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -67,7 +67,7 @@ return function(context, tabsHolder, content, popovers)
         })
         if badge then
             local btext = tostring(badge)
-            local titleW = math.ceil(measureText(titleText, 12, F.Semibold))
+            local titleW = math.ceil(measureText(titleText, 13, F.Semibold))
             local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
             local bd = New("TextLabel", {
                 AnchorPoint = Vector2.new(0, 0.5),
@@ -116,7 +116,6 @@ return function(context, tabsHolder, content, popovers)
             Parent = body,
         })
         local rowLayout = list(rows, GEO.RowGap)
-        context.configureFlow(rows, rowLayout)
 
         local chevron = icon(head, "chevron-up", 14, theme.TextMuted)
         local chevronFallback
@@ -306,7 +305,7 @@ return function(context, tabsHolder, content, popovers)
             BackgroundColor3 = theme.RowHover,
             Text = tostring(name or "Tab"),
             FontFace = F.Medium,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,

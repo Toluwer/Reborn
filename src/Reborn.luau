@@ -31,34 +31,38 @@ local Theme = (function()
     }
 
     local GEO = {
-        WindowMaxW   = 700,
-        WindowMaxH   = 530,
+        WindowMaxW   = 740,
+        WindowMaxH   = 550,
+        MobileWindowMaxW = 760,
+        MobileWindowMaxH = 480,
+        WidgetMaxW   = 420,
+        WidgetMaxH   = 420,
         WindowRadius = 8,
         Header       = 36,
         HeaderPad    = 14,
         WinBtn       = 44,
-        WidgetHeader = 32,
+        WidgetHeader = 36,
         WidgetBtnW   = 32,
         WidgetInset  = 8,
         WidgetGrip   = 16,
         Sidebar      = 160,
-        TabH         = 34,
+        TabH         = 38,
         ContentPadT  = 16,
         ContentPadS  = 18,
         ContentPadB  = 22,
         SectionGap   = 20,
-        SectionHeadH = 18,
+        SectionHeadH = 20,
         SectionHeadGap = 6,
-        RowH         = 38,
+        RowH         = 44,
         RowPad       = 12,
         RowRadius    = 6,
-        RowGap       = 8,
-        SwitchW      = 38,
-        SwitchH      = 22,
-        Knob         = 16,
-        SliderH      = 56,
+        RowGap       = 9,
+        SwitchW      = 42,
+        SwitchH      = 24,
+        Knob         = 18,
+        SliderH      = 62,
         SliderTrackH = 22,
-        ProgressH    = 46,
+        ProgressH    = 52,
         MeterLabelH  = 16,
         MeterPadTop  = 8,
         MeterValueGap = 8,
@@ -69,7 +73,7 @@ local Theme = (function()
         PopupInset   = 6,
         PopupGap     = 2,
         PopupMaxRows = 7,
-        ChipH        = 24,
+        ChipH        = 28,
         ChipMinW     = 40,
         ChipMaxW     = 128,
         ControlGap   = 10,
@@ -80,10 +84,10 @@ local Theme = (function()
         HueW         = 14,
         FieldW       = 180,
         FieldMinW    = 64,
-        FieldH       = 26,
+        FieldH       = 30,
         ToastW       = 294,
         PillH        = 34,
-        GridGap      = 8,
+        GridGap      = 10,
         ImageH       = 156,
         ImageMinH    = 64,
         ImageMaxH    = 400,
@@ -91,7 +95,6 @@ local Theme = (function()
 
     return { Default = DEFAULT_THEME, Fonts = F, Geometry = GEO }
 end)()
-
 local createAnimation = (function()
     return function(TweenService)
         local liveTweens = setmetatable({}, { __mode = "k" })
@@ -1144,7 +1147,7 @@ local createNavigation = (function()
                 Size = UDim2.new(1, -28, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1153,7 +1156,7 @@ local createNavigation = (function()
             })
             if badge then
                 local btext = tostring(badge)
-                local titleW = math.ceil(measureText(titleText, 12, F.Semibold))
+                local titleW = math.ceil(measureText(titleText, 13, F.Semibold))
                 local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
                 local bd = New("TextLabel", {
                     AnchorPoint = Vector2.new(0, 0.5),
@@ -1202,7 +1205,6 @@ local createNavigation = (function()
                 Parent = body,
             })
             local rowLayout = list(rows, GEO.RowGap)
-            context.configureFlow(rows, rowLayout)
 
             local chevron = icon(head, "chevron-up", 14, theme.TextMuted)
             local chevronFallback
@@ -1392,7 +1394,7 @@ local createNavigation = (function()
                 BackgroundColor3 = theme.RowHover,
                 Text = tostring(name or "Tab"),
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1543,7 +1545,6 @@ local createNavigation = (function()
         return addTab
     end
 end)()
-
 local createPopovers = (function()
     return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
         local GEO = Theme.Geometry
@@ -2065,95 +2066,6 @@ local createComponentContext = (function()
         local closeAllPops = popovers.CloseAll
 
         local rowStates = setmetatable({}, { __mode = "k" })
-        local widthUpdaters = setmetatable({}, { __mode = "k" })
-
-        local function naturalWidth(kind, cfg, element)
-            local text = tostring(cfg.Text or "")
-            if kind == "Button" and element.Button then text = element.Button.Text end
-            if kind == "Paragraph" and element.Label then text = element.Label.Text end
-            local labelWidth = math.ceil(Core.measureText(text, 13, F.Medium))
-            local spacing = GEO.RowPad * 2 + GEO.ControlGap
-
-            if kind == "Toggle" then return labelWidth + spacing + GEO.SwitchW end
-            if kind == "Dropdown" then
-                local value = tostring(cfg.Value or "")
-                local valueWidth = math.ceil(Core.measureText(value, 13, F.Medium))
-                return labelWidth + spacing + math.max(64, valueWidth + 28)
-            end
-            if kind == "Keybind" then
-                local key = tostring(cfg.Value or "None")
-                local keyWidth = math.ceil(Core.measureText(key, 12, F.Medium)) + 20
-                return labelWidth + spacing + math.max(90, keyWidth)
-            end
-            if kind == "ColorPicker" then return labelWidth + spacing + GEO.Swatch + 76 end
-            if kind == "Input" then
-                local preview = tostring(cfg.Value or cfg.Placeholder or "")
-                local inputWidth = math.ceil(Core.measureText(preview, 13, F.Regular)) + 28
-                return labelWidth + spacing + math.max(GEO.FieldMinW, inputWidth)
-            end
-            if kind == "Slider" then return math.max(192, labelWidth + spacing + 64) end
-            if kind == "ProgressBar" then return math.max(176, labelWidth + spacing + 48) end
-            if kind == "Image" then
-                local height = tonumber(cfg.Height) or GEO.ImageH
-                return math.max(180, math.ceil(height * 1.45))
-            end
-            if kind == "Button" then return labelWidth + GEO.RowPad * 3 end
-            if kind == "Paragraph" then return labelWidth + GEO.RowPad * 2 end
-            if kind == "Row" then return 180 end
-            return labelWidth + spacing + GEO.RowH
-        end
-
-        local function configureFlow(rows, layout)
-            rows:SetAttribute("RebornFlow", true)
-            layout.FillDirection = Enum.FillDirection.Horizontal
-            layout.Wraps = true
-            layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-            layout.VerticalAlignment = Enum.VerticalAlignment.Top
-        end
-
-        local function updateFlowWidth(row, width)
-            if not row or not row.Parent then return end
-            row:SetAttribute("RebornNaturalWidth", math.max(1, math.ceil(width)))
-            local updater = widthUpdaters[row]
-            if updater then updater() end
-        end
-
-        local function finishElement(kind, element, cfg, row, hosts, popup, setEnabled)
-            element = lifecycle.Finish(kind, element, cfg, row, hosts, popup, setEnabled)
-            if cfg.Width == nil then
-                updateFlowWidth(row, naturalWidth(kind, cfg, element))
-            end
-            local parent = row.Parent
-            if parent and parent:GetAttribute("RebornFlow") then
-                state.flowOrder = (state.flowOrder or 0) + 1
-                row.LayoutOrder = state.flowOrder
-                if cfg.Width == nil then
-                    local function resize()
-                        if state.destroyed or not row.Parent then return end
-                        local available = parent.AbsoluteSize.X / math.max(0.01, state.scale or 1)
-                        if available <= 0 then return end
-                        local natural = row:GetAttribute("RebornNaturalWidth") or 1
-                        local width = math.max(1, math.floor(math.min(natural, available)))
-                        if row.Size.X.Scale ~= 0 or row.Size.X.Offset ~= width then
-                            row.Size = UDim2.new(0, width, row.Size.Y.Scale, row.Size.Y.Offset)
-                        end
-                    end
-                    widthUpdaters[row] = resize
-                    lifecycle.Connect(row, parent:GetPropertyChangedSignal("AbsoluteSize"), resize)
-                    if kind == "Button" and element.Button then
-                        lifecycle.Connect(row, element.Button:GetPropertyChangedSignal("Text"), function()
-                            updateFlowWidth(row, naturalWidth(kind, cfg, element))
-                        end)
-                    elseif kind == "Paragraph" and element.Label then
-                        lifecycle.Connect(row, element.Label:GetPropertyChangedSignal("Text"), function()
-                            updateFlowWidth(row, naturalWidth(kind, cfg, element))
-                        end)
-                    end
-                    resize()
-                end
-            end
-            return element
-        end
 
         local function renderRow(face, state, immediate)
             local color = state.hovered and not state.disabled and theme.RowHover or theme.Overlay
@@ -2215,7 +2127,7 @@ local createComponentContext = (function()
                 Size = UDim2.new(1, -(GEO.RowPad + (clear or 60)), 0, 16),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2250,14 +2162,12 @@ local createComponentContext = (function()
             colorToHex = Core.colorToHex,
             connect = lifecycle.Connect,
             corner = corner,
-            finishElement = finishElement,
+            finishElement = lifecycle.Finish,
             fmtNum = Core.fmtNum,
             hexToColor = Core.hexToColor,
             icon = Icons.Create,
             killTween = killTween,
             completed = Core.completed,
-            configureFlow = configureFlow,
-            updateFlowWidth = updateFlowWidth,
             fade = Core.fade,
             list = Core.list,
             makeRow = makeRow,
@@ -2294,7 +2204,6 @@ local createComponentContext = (function()
         return context
     end
 end)()
-
 local bindKeybinds = (function()
     return function(Core, state, inputRouter, popovers, onEscape)
         local keyDisplayName = Core.keyDisplayName
@@ -2538,10 +2447,12 @@ local createWidget = (function()
                 tabs = {},
             }
             local router = createInput(Core.UserInputService, connect)
-            local maxWidth = math.max(180, number(config.MaxWidth, 420))
+            local maxWidth = math.clamp(number(config.MaxWidth, GEO.WidgetMaxW),
+                180, GEO.WidgetMaxW)
             local minWidth = math.clamp(number(config.MinWidth, 180), 120, maxWidth)
-            local width = math.clamp(number(config.Width, 260), minWidth, maxWidth)
-            local maxHeight = math.max(HEADER + 24, number(config.MaxHeight, 380))
+            local width = math.clamp(number(config.Width, 290), minWidth, maxWidth)
+            local maxHeight = math.clamp(number(config.MaxHeight, GEO.WidgetMaxH),
+                HEADER + 24, GEO.WidgetMaxH)
             local offset = #Reborn._widgets * 24
             local position = typeof(config.Position) == "Vector2" and config.Position or Vector2.new(24 + offset, 70 + offset)
 
@@ -2574,7 +2485,7 @@ local createWidget = (function()
                 BackgroundTransparency = 1,
                 Text = tostring(config.Title or "Widget"),
                 FontFace = F.Semibold,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -2675,7 +2586,6 @@ local createWidget = (function()
             local popovers = createPopovers(Core, Theme, state, gui, panel, connect, viewportSize)
             local lifecycle = createLifecycle(state, popovers, router)
             local context = createComponentContext(Core, Theme, Icons, Components, state, theme, router, lifecycle, popovers)
-            context.configureFlow(rows, layout)
             local section = { Frame = rows, Rows = rows }
             table.insert(state.sections, section)
             bindKeybinds(Core, state, router, popovers)
@@ -2948,7 +2858,6 @@ local createWidget = (function()
         end
     end
 end)()
-
 local createPillLayout = (function()
     local WIDTH = "RebornPillWidth"
     local ORDER = "RebornPillOrder"
@@ -3156,7 +3065,7 @@ local createWindow = (function()
                 Size = UDim2.fromOffset(376, 18),
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = "Select the device you're using.",
@@ -3278,8 +3187,10 @@ local createWindow = (function()
             local minimumLogicalHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
                 + 2 * (GEO.SectionHeadH + GEO.SectionHeadGap
                     + GEO.SliderH + GEO.RowH + GEO.RowGap)
-            local designWidth = math.max(minimumLogicalWidth, config.Size and config.Size.X or GEO.WindowMaxW)
-            local designHeight = math.max(minimumLogicalHeight, config.Size and config.Size.Y or GEO.WindowMaxH)
+            local designWidth = clamp(config.Size and config.Size.X or GEO.WindowMaxW,
+                minimumLogicalWidth, GEO.WindowMaxW)
+            local designHeight = clamp(config.Size and config.Size.Y or GEO.WindowMaxH,
+                minimumLogicalHeight, GEO.WindowMaxH)
 
             local function physicalViewportSize()
                 if gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then return gui.AbsoluteSize end
@@ -3291,11 +3202,7 @@ local createWindow = (function()
             end
 
             local function fitScale(viewport, width, height)
-                local preferred = math.min(viewport.X / 1280, viewport.Y / 720)
-                if viewport.X < viewport.Y then
-                    preferred = math.max(preferred, viewport.X * 0.9 / math.max(1, width))
-                end
-                return math.max(0.01, math.min(preferred,
+                return math.max(0.01, math.min(1,
                     viewport.X * 0.96 / math.max(1, width),
                     viewport.Y * 0.88 / math.max(1, height)))
             end
@@ -3312,8 +3219,8 @@ local createWindow = (function()
                 local availableWidth = math.max(2, physical.X - topLeft.X - bottomRight.X - 24)
                 local availableHeight = math.max(2, physical.Y - topLeft.Y - bottomRight.Y - 24)
                 local landscape = physical.X >= physical.Y
-                local width = math.min(820, availableWidth, physical.X * (landscape and 0.78 or 0.94))
-                local height = math.min(500, availableHeight,
+                local width = math.min(GEO.MobileWindowMaxW, availableWidth, physical.X * (landscape and 0.78 or 0.94))
+                local height = math.min(GEO.MobileWindowMaxH, availableHeight,
                     physical.Y * (landscape and 0.78 or 0.70), width * 0.70)
                 return math.max(2, math.floor(width)), math.max(2, math.floor(height))
             end
@@ -3347,16 +3254,16 @@ local createWindow = (function()
 
             local function sizeBounds()
                 local viewport = viewportSize()
-                local maxWidth = viewport.X * 0.96
-                local maxHeight = viewport.Y * 0.88
+                local maxWidth = math.min(GEO.WindowMaxW, viewport.X * 0.96)
+                local maxHeight = math.min(GEO.WindowMaxH, viewport.Y * 0.88)
                 return math.min(maxWidth, minimumLogicalWidth), math.min(maxHeight, minimumLogicalHeight),
                     maxWidth, maxHeight
             end
 
             local function computeSize()
                 local viewport = viewportSize()
-                local width = math.floor(math.min(designWidth, viewport.X * 0.96) / 2) * 2
-                local height = math.floor(math.min(designHeight, viewport.Y * 0.88) / 2) * 2
+                local width = math.floor(math.min(designWidth, GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2
+                local height = math.floor(math.min(designHeight, GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2
                 return math.max(2, width), math.max(2, height)
             end
             local W, H = computeSize()
@@ -3415,17 +3322,11 @@ local createWindow = (function()
             })
             local interfaceScaler = New("UIScale", { Scale = 1, Parent = interfaceLayer })
             local function resizeInterface()
-                local scale = 1
-                if state.deviceMode ~= "mobile" then
-                    local widthRatio = W / math.max(1, designWidth)
-                    local heightRatio = H / math.max(1, designHeight)
-                    scale = math.max(0.01, math.min(widthRatio, heightRatio))
-                end
-                state.contentScale = scale
+                state.contentScale = 1
                 state.rootScale = displayScale
-                state.scale = displayScale * scale
-                interfaceLayer.Size = UDim2.fromOffset(W / scale, H / scale)
-                interfaceScaler.Scale = scale
+                state.scale = displayScale
+                interfaceLayer.Size = UDim2.fromOffset(W, H)
+                interfaceScaler.Scale = 1
             end
             resizeInterface()
 
@@ -3582,7 +3483,7 @@ local createWindow = (function()
                 Size = UDim2.new(0.62, -10, 0, 20),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3822,7 +3723,7 @@ local createWindow = (function()
                 Size = UDim2.new(0, pillTitleW, 0, 16),
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = pillTitleText,
@@ -3835,7 +3736,7 @@ local createWindow = (function()
                 AutomaticSize = Enum.AutomaticSize.X,
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -4454,7 +4355,7 @@ local createWindow = (function()
                         Size = UDim2.new(1, -40, 0, 40),
                         BackgroundTransparency = 1,
                         FontFace = F.Regular,
-                        TextSize = 13,
+                        TextSize = 14,
                         TextColor3 = theme.TextMuted,
                         TextXAlignment = Enum.TextXAlignment.Left,
                         TextYAlignment = Enum.TextYAlignment.Top,
@@ -4477,7 +4378,7 @@ local createWindow = (function()
                         BackgroundTransparency = 0,
                         Text = "Cancel",
                         FontFace = F.Semibold,
-                        TextSize = 13,
+                        TextSize = 14,
                         TextColor3 = theme.TextMuted,
                         AutoButtonColor = false,
                         BorderSizePixel = 0,
@@ -4498,7 +4399,7 @@ local createWindow = (function()
                         BackgroundColor3 = theme.Error,
                         Text = "Close",
                         FontFace = F.Semibold,
-                        TextSize = 13,
+                        TextSize = 14,
                         TextColor3 = Color3.new(1, 1, 1),
                         AutoButtonColor = false,
                         BorderSizePixel = 0,
@@ -4844,8 +4745,8 @@ local createWindow = (function()
                     end
                     return
                 end
-                local maxWidth = math.max(2, math.floor(viewport.X * 0.96 / 2) * 2)
-                local maxHeight = math.max(2, math.floor(viewport.Y * 0.88 / 2) * 2)
+                local maxWidth = math.max(2, math.floor(math.min(GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2)
+                local maxHeight = math.max(2, math.floor(math.min(GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2)
                 if W > maxWidth or H > maxHeight then
                     W, H = math.min(W, maxWidth), math.min(H, maxHeight)
                     if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
@@ -5078,7 +4979,6 @@ local createWindow = (function()
         end
     end
 end)()
-
 local Components = {}
 
 Components.Toggle = (function()
@@ -5206,7 +5106,7 @@ Components.ProgressBar = (function()
                 Size = UDim2.new(showValue and 0.72 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5219,7 +5119,7 @@ Components.ProgressBar = (function()
                 Size = UDim2.fromScale(0.28, 1),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5321,7 +5221,6 @@ Components.ProgressBar = (function()
         return addProgressBar
     end
 end)()
-
 Components.Slider = (function()
     return function(ctx)
         local inputRouter = ctx.input
@@ -5353,7 +5252,7 @@ Components.Slider = (function()
                 Size = UDim2.new(0.65, -GEO.MeterValueGap, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5366,7 +5265,7 @@ Components.Slider = (function()
                 Size = UDim2.new(0.35, 0, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5510,7 +5409,6 @@ Components.Slider = (function()
         return addSlider
     end
 end)()
-
 Components.Dropdown = (function()
     return function(ctx)
         local clamp = ctx.clamp
@@ -5538,7 +5436,7 @@ Components.Dropdown = (function()
         local function addDropdown(section, cfg)
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        face.Size = UDim2.new(1, 0, 0, GEO.RowH)
+            face.Size = UDim2.new(1, 0, 0, GEO.RowH)
             local iconSize = 16
             local iconGap = 6
             local lbl = rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
@@ -5553,7 +5451,7 @@ Components.Dropdown = (function()
                 Size = UDim2.new(0, 60, 0, 16),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5618,7 +5516,7 @@ Components.Dropdown = (function()
                 Size = UDim2.new(1, 0, 0, GEO.OptH),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.TextFaint,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = "No options",
@@ -5676,7 +5574,7 @@ Components.Dropdown = (function()
                 if displayedText == text then return end
                 displayedText = text
                 val.Text = text
-                local width = clamp(math.ceil(measureText(text, 13, F.Medium)), 24, 160)
+                local width = clamp(math.ceil(measureText(text, 14, F.Medium)), 24, 160)
                 if not row.Parent or displayedText ~= text then return end
                 desiredWidth = width
                 layoutValue()
@@ -5688,34 +5586,34 @@ Components.Dropdown = (function()
             end
 
             local transition = 0
-        local function setOpen(o)
-            if dd._open == o or (o and #options == 0) then return end
-            dd._open = o
-            transition = transition + 1
-            local generation = transition
-            if o then
-                closeAllPops()
-                listScroll.CanvasPosition = Vector2.new(0, 0)
-                pop.Visible = true
-                pop.Interactable = true
-                pop.Size = UDim2.new(1, 0, 0, 0)
-                tween(pop, 0.20, { Size = UDim2.new(1, 0, 0, popH) }, Enum.EasingStyle.Quart)
-                tween(row, 0.20, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH) }, Enum.EasingStyle.Quart)
-                tween(chev, 0.20, { Rotation = 180 }, Enum.EasingStyle.Quart)
-            else
-                pop.Interactable = false
-                tween(pop, 0.18, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quart)
-                tween(row, 0.18, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH) }, Enum.EasingStyle.Quart)
-                tween(chev, 0.18, { Rotation = 0 }, Enum.EasingStyle.Quart)
-                task.delay(0.18, function()
-                    if generation == transition and not dd._open and pop.Parent then
-                        pop.Visible = false
-                    end
-                end)
+            local function setOpen(o)
+                if dd._open == o or (o and #options == 0) then return end
+                dd._open = o
+                transition = transition + 1
+                local generation = transition
+                if o then
+                    closeAllPops()
+                    listScroll.CanvasPosition = Vector2.new(0, 0)
+                    pop.Visible = true
+                    pop.Interactable = true
+                    pop.Size = UDim2.new(1, 0, 0, 0)
+                    tween(pop, 0.20, { Size = UDim2.new(1, 0, 0, popH) }, Enum.EasingStyle.Quart)
+                    tween(row, 0.20, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH) }, Enum.EasingStyle.Quart)
+                    tween(chev, 0.20, { Rotation = 180 }, Enum.EasingStyle.Quart)
+                else
+                    pop.Interactable = false
+                    tween(pop, 0.18, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quart)
+                    tween(row, 0.18, { Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH) }, Enum.EasingStyle.Quart)
+                    tween(chev, 0.18, { Rotation = 0 }, Enum.EasingStyle.Quart)
+                    task.delay(0.18, function()
+                        if generation == transition and not dd._open and pop.Parent then
+                            pop.Visible = false
+                        end
+                    end)
+                end
             end
-        end
 
-        local function buildOption(i, opt)
+            local function buildOption(i, opt)
                 local otext = tostring(opt)
                 local ob = New("TextButton", {
                     Size = UDim2.new(1, 0, 0, GEO.OptH),
@@ -5733,7 +5631,7 @@ Components.Dropdown = (function()
                     Size = UDim2.new(1, -44, 1, 0),
                     BackgroundTransparency = 1,
                     FontFace = F.Medium,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = theme.TextMuted,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5783,7 +5681,7 @@ Components.Dropdown = (function()
 
             local disabled = false
             local btn = overlayBtn(row)
-        btn.Size = UDim2.new(1, 0, 0, GEO.RowH)
+            btn.Size = UDim2.new(1, 0, 0, GEO.RowH)
             btn.Activated:Connect(function()
                 if disabled then return end
                 setOpen(not dd._open)
@@ -5852,10 +5750,10 @@ Components.Dropdown = (function()
                 end
                 popH = popupHeight()
                 if dd._open then
-                pop.Size = UDim2.new(1, 0, 0, popH)
-                row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH)
-            end
-            emptyLbl.Visible = #options == 0
+                    pop.Size = UDim2.new(1, 0, 0, popH)
+                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH)
+                end
+                emptyLbl.Visible = #options == 0
                 syncAll()
                 local searchText = tostring(cfg.Text or "")
                 if #optTexts > 0 then searchText = searchText .. " " .. table.concat(optTexts, " ") end
@@ -5870,13 +5768,12 @@ Components.Dropdown = (function()
                 chev.ImageTransparency = disabled and 0.5 or 0
             end
             lbl.Position = UDim2.new(0, GEO.RowPad, 0, GEO.RowH / 2)
-        return finishElement("Dropdown", dd, cfg, row, { btn }, nil, setEnabled)
+            return finishElement("Dropdown", dd, cfg, row, { btn }, nil, setEnabled)
         end
 
         return addDropdown
     end
 end)()
-
 Components.Keybind = (function()
     return function(ctx)
         local rnd = ctx.rnd
@@ -5930,11 +5827,11 @@ Components.Keybind = (function()
             local mobileToggle = New("TextButton", {
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-                Size = UDim2.fromOffset(90, 32),
+                Size = UDim2.fromOffset(100, 36),
                 BackgroundColor3 = theme.Chip,
                 BorderSizePixel = 0,
                 FontFace = F.Semibold,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 Text = "On screen",
                 AutoButtonColor = false,
@@ -5948,7 +5845,7 @@ Components.Keybind = (function()
                 Size = UDim2.new(1, -16, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -5963,7 +5860,7 @@ Components.Keybind = (function()
                 if destroyed or not row.Parent then return end
                 if state.deviceMode == "mobile" and state.mobileGui then
                     chip.Visible = false
-                    lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 104), 0, 18)
+                    lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 114), 0, 18)
                     lbl.TextSize = 14
                     return
                 end
@@ -6195,7 +6092,7 @@ Components.Keybind = (function()
                     BorderSizePixel = 0,
                     AutoButtonColor = false,
                     FontFace = F.Semibold,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextScaled = true,
                     TextWrapped = false,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6357,7 +6254,6 @@ Components.Keybind = (function()
         return addKeybind
     end
 end)()
-
 Components.ColorPicker = (function()
     return function(ctx)
         local inputRouter = ctx.input
@@ -6404,7 +6300,7 @@ Components.ColorPicker = (function()
                 Size = UDim2.new(0, hexW, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Mono,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6585,7 +6481,7 @@ Components.ColorPicker = (function()
                 Size = UDim2.new(0, rnd(math.max(52, measureText(colorToHex(theme.Accent), 12, F.Mono))), 0, GEO.Swatch),
                 BackgroundTransparency = 1,
                 FontFace = F.Mono,
-                TextSize = 12,
+                TextSize = 13,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -6710,7 +6606,6 @@ Components.ColorPicker = (function()
         return addColorPicker
     end
 end)()
-
 Components.Input = (function()
     return function(ctx)
         local toWidth = ctx.toWidth
@@ -6755,7 +6650,7 @@ Components.Input = (function()
                 PlaceholderText = tostring(cfg.Placeholder or ""),
                 PlaceholderColor3 = theme.TextFaint,
                 FontFace = F.Regular,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = false,
@@ -6922,7 +6817,6 @@ Components.Input = (function()
         return addInput
     end
 end)()
-
 Components.Button = (function()
     return function(ctx)
         local rnd = ctx.rnd
@@ -6944,7 +6838,7 @@ Components.Button = (function()
             local btext = tostring(cfg.Text or "Button")
             local wUD = toWidth(cfg.Width, UDim.new(1, 0))
             if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
-                wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 13, F.Semibold)) + 28))
+                wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 14, F.Semibold)) + 28))
             end
             local shell = New("Frame", {
                 Size = UDim2.new(wUD.Scale, wUD.Offset, 0, GEO.RowH),
@@ -6960,7 +6854,7 @@ Components.Button = (function()
                 BackgroundTransparency = 0,
                 Text = btext,
                 FontFace = F.Semibold,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = primary and Color3.new(1, 1, 1) or theme.TextMuted,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 AutoButtonColor = false,
@@ -7043,7 +6937,6 @@ Components.Button = (function()
         return addButton
     end
 end)()
-
 Components.Paragraph = (function()
     return function(ctx)
         local New = ctx.New
@@ -7061,7 +6954,7 @@ Components.Paragraph = (function()
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
-                TextSize = 13,
+                TextSize = 14,
                 LineHeight = 1.2,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -7086,7 +6979,6 @@ Components.Paragraph = (function()
         return addParagraph
     end
 end)()
-
 Components.Image = (function()
     local cache = {}
 
@@ -7448,14 +7340,6 @@ Components.Row = (function()
                 local cell = { frame = el._row, fixed = config and config.Width ~= nil or false }
                 table.insert(r._children, el)
                 table.insert(r._cells, cell)
-                if cfg.Width == nil then
-                    local natural = gap * math.max(0, #r._children - 1)
-                    for _, child in ipairs(r._children) do
-                        natural = natural + (child._row:GetAttribute("RebornNaturalWidth")
-                            or GEO.RowH * 2)
-                    end
-                    ctx.updateFlowWidth(container, natural)
-                end
                 cell.frame.Destroying:Connect(function()
                     local index = table.find(r._cells, cell)
                     if index then table.remove(r._cells, index) end
@@ -7511,7 +7395,6 @@ Components.Row = (function()
         return addRowContainer
     end
 end)()
-
 local Reborn = {
     Version = "0.9.8",
     NotificationsEnabled = true,

@@ -84,7 +84,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Size = UDim2.fromOffset(376, 18),
             BackgroundTransparency = 1,
             FontFace = F.Regular,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "Select the device you're using.",
@@ -206,8 +206,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local minimumLogicalHeight = GEO.Header + GEO.ContentPadT + GEO.ContentPadB
             + 2 * (GEO.SectionHeadH + GEO.SectionHeadGap
                 + GEO.SliderH + GEO.RowH + GEO.RowGap)
-        local designWidth = math.max(minimumLogicalWidth, config.Size and config.Size.X or GEO.WindowMaxW)
-        local designHeight = math.max(minimumLogicalHeight, config.Size and config.Size.Y or GEO.WindowMaxH)
+        local designWidth = clamp(config.Size and config.Size.X or GEO.WindowMaxW,
+            minimumLogicalWidth, GEO.WindowMaxW)
+        local designHeight = clamp(config.Size and config.Size.Y or GEO.WindowMaxH,
+            minimumLogicalHeight, GEO.WindowMaxH)
 
         local function physicalViewportSize()
             if gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.Y > 0 then return gui.AbsoluteSize end
@@ -219,11 +221,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function fitScale(viewport, width, height)
-            local preferred = math.min(viewport.X / 1280, viewport.Y / 720)
-            if viewport.X < viewport.Y then
-                preferred = math.max(preferred, viewport.X * 0.9 / math.max(1, width))
-            end
-            return math.max(0.01, math.min(preferred,
+            return math.max(0.01, math.min(1,
                 viewport.X * 0.96 / math.max(1, width),
                 viewport.Y * 0.88 / math.max(1, height)))
         end
@@ -240,8 +238,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local availableWidth = math.max(2, physical.X - topLeft.X - bottomRight.X - 24)
             local availableHeight = math.max(2, physical.Y - topLeft.Y - bottomRight.Y - 24)
             local landscape = physical.X >= physical.Y
-            local width = math.min(820, availableWidth, physical.X * (landscape and 0.78 or 0.94))
-            local height = math.min(500, availableHeight,
+            local width = math.min(GEO.MobileWindowMaxW, availableWidth, physical.X * (landscape and 0.78 or 0.94))
+            local height = math.min(GEO.MobileWindowMaxH, availableHeight,
                 physical.Y * (landscape and 0.78 or 0.70), width * 0.70)
             return math.max(2, math.floor(width)), math.max(2, math.floor(height))
         end
@@ -275,16 +273,16 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function sizeBounds()
             local viewport = viewportSize()
-            local maxWidth = viewport.X * 0.96
-            local maxHeight = viewport.Y * 0.88
+            local maxWidth = math.min(GEO.WindowMaxW, viewport.X * 0.96)
+            local maxHeight = math.min(GEO.WindowMaxH, viewport.Y * 0.88)
             return math.min(maxWidth, minimumLogicalWidth), math.min(maxHeight, minimumLogicalHeight),
                 maxWidth, maxHeight
         end
 
         local function computeSize()
             local viewport = viewportSize()
-            local width = math.floor(math.min(designWidth, viewport.X * 0.96) / 2) * 2
-            local height = math.floor(math.min(designHeight, viewport.Y * 0.88) / 2) * 2
+            local width = math.floor(math.min(designWidth, GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2
+            local height = math.floor(math.min(designHeight, GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2
             return math.max(2, width), math.max(2, height)
         end
         local W, H = computeSize()
@@ -343,17 +341,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local interfaceScaler = New("UIScale", { Scale = 1, Parent = interfaceLayer })
         local function resizeInterface()
-            local scale = 1
-            if state.deviceMode ~= "mobile" then
-                local widthRatio = W / math.max(1, designWidth)
-                local heightRatio = H / math.max(1, designHeight)
-                scale = math.max(0.01, math.min(widthRatio, heightRatio))
-            end
-            state.contentScale = scale
+            state.contentScale = 1
             state.rootScale = displayScale
-            state.scale = displayScale * scale
-            interfaceLayer.Size = UDim2.fromOffset(W / scale, H / scale)
-            interfaceScaler.Scale = scale
+            state.scale = displayScale
+            interfaceLayer.Size = UDim2.fromOffset(W, H)
+            interfaceScaler.Scale = 1
         end
         resizeInterface()
 
@@ -510,7 +502,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Size = UDim2.new(0.62, -10, 0, 20),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -750,7 +742,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Size = UDim2.new(0, pillTitleW, 0, 16),
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.Text,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = pillTitleText,
@@ -763,7 +755,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundTransparency = 1,
             FontFace = F.Regular,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextTransparency = 1,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -1382,7 +1374,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     Size = UDim2.new(1, -40, 0, 40),
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = theme.TextMuted,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextYAlignment = Enum.TextYAlignment.Top,
@@ -1405,7 +1397,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     BackgroundTransparency = 0,
                     Text = "Cancel",
                     FontFace = F.Semibold,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = theme.TextMuted,
                     AutoButtonColor = false,
                     BorderSizePixel = 0,
@@ -1426,7 +1418,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     BackgroundColor3 = theme.Error,
                     Text = "Close",
                     FontFace = F.Semibold,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = Color3.new(1, 1, 1),
                     AutoButtonColor = false,
                     BorderSizePixel = 0,
@@ -1772,8 +1764,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 end
                 return
             end
-            local maxWidth = math.max(2, math.floor(viewport.X * 0.96 / 2) * 2)
-            local maxHeight = math.max(2, math.floor(viewport.Y * 0.88 / 2) * 2)
+            local maxWidth = math.max(2, math.floor(math.min(GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2)
+            local maxHeight = math.max(2, math.floor(math.min(GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2)
             if W > maxWidth or H > maxHeight then
                 W, H = math.min(W, maxWidth), math.min(H, maxHeight)
                 if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end

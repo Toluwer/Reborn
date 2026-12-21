@@ -14,7 +14,7 @@ return function(ctx)
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             FontFace = F.Regular,
-            TextSize = 13,
+            TextSize = 14,
             LineHeight = 1.2,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Left,

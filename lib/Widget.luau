@@ -56,10 +56,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             tabs = {},
         }
         local router = createInput(Core.UserInputService, connect)
-        local maxWidth = math.max(180, number(config.MaxWidth, 420))
+        local maxWidth = math.clamp(number(config.MaxWidth, GEO.WidgetMaxW),
+            180, GEO.WidgetMaxW)
         local minWidth = math.clamp(number(config.MinWidth, 180), 120, maxWidth)
-        local width = math.clamp(number(config.Width, 260), minWidth, maxWidth)
-        local maxHeight = math.max(HEADER + 24, number(config.MaxHeight, 380))
+        local width = math.clamp(number(config.Width, 290), minWidth, maxWidth)
+        local maxHeight = math.clamp(number(config.MaxHeight, GEO.WidgetMaxH),
+            HEADER + 24, GEO.WidgetMaxH)
         local offset = #Reborn._widgets * 24
         local position = typeof(config.Position) == "Vector2" and config.Position or Vector2.new(24 + offset, 70 + offset)
 
@@ -92,7 +94,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             Text = tostring(config.Title or "Widget"),
             FontFace = F.Semibold,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.Text,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -193,7 +195,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local popovers = createPopovers(Core, Theme, state, gui, panel, connect, viewportSize)
         local lifecycle = createLifecycle(state, popovers, router)
         local context = createComponentContext(Core, Theme, Icons, Components, state, theme, router, lifecycle, popovers)
-        context.configureFlow(rows, layout)
         local section = { Frame = rows, Rows = rows }
         table.insert(state.sections, section)
         bindKeybinds(Core, state, router, popovers)

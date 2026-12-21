@@ -39,7 +39,7 @@ return function(ctx)
             Size = UDim2.new(0, 60, 0, 16),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -104,7 +104,7 @@ return function(ctx)
             Size = UDim2.new(1, 0, 0, GEO.OptH),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.TextFaint,
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "No options",
@@ -162,7 +162,7 @@ return function(ctx)
             if displayedText == text then return end
             displayedText = text
             val.Text = text
-            local width = clamp(math.ceil(measureText(text, 13, F.Medium)), 24, 160)
+            local width = clamp(math.ceil(measureText(text, 14, F.Medium)), 24, 160)
             if not row.Parent or displayedText ~= text then return end
             desiredWidth = width
             layoutValue()
@@ -219,7 +219,7 @@ return function(ctx)
                 Size = UDim2.new(1, -44, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
-                TextSize = 13,
+                TextSize = 14,
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,

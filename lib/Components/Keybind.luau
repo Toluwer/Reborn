@@ -50,11 +50,11 @@ return function(ctx)
         local mobileToggle = New("TextButton", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-            Size = UDim2.fromOffset(90, 32),
+            Size = UDim2.fromOffset(100, 36),
             BackgroundColor3 = theme.Chip,
             BorderSizePixel = 0,
             FontFace = F.Semibold,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             Text = "On screen",
             AutoButtonColor = false,
@@ -68,7 +68,7 @@ return function(ctx)
             Size = UDim2.new(1, -16, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
-            TextSize = 12,
+            TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextXAlignment = Enum.TextXAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -83,7 +83,7 @@ return function(ctx)
             if destroyed or not row.Parent then return end
             if state.deviceMode == "mobile" and state.mobileGui then
                 chip.Visible = false
-                lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 104), 0, 18)
+                lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 114), 0, 18)
                 lbl.TextSize = 14
                 return
             end
@@ -315,7 +315,7 @@ return function(ctx)
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
                 FontFace = F.Semibold,
-                TextSize = 13,
+                TextSize = 14,
                 TextScaled = true,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,

@@ -18,7 +18,7 @@ return function(ctx)
         local btext = tostring(cfg.Text or "Button")
         local wUD = toWidth(cfg.Width, UDim.new(1, 0))
         if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
-            wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 13, F.Semibold)) + 28))
+            wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 14, F.Semibold)) + 28))
         end
         local shell = New("Frame", {
             Size = UDim2.new(wUD.Scale, wUD.Offset, 0, GEO.RowH),
@@ -34,7 +34,7 @@ return function(ctx)
             BackgroundTransparency = 0,
             Text = btext,
             FontFace = F.Semibold,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = primary and Color3.new(1, 1, 1) or theme.TextMuted,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,

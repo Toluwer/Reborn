@@ -41,7 +41,7 @@ return function(ctx)
             PlaceholderText = tostring(cfg.Placeholder or ""),
             PlaceholderColor3 = theme.TextFaint,
             FontFace = F.Regular,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = theme.Text,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextWrapped = false,
