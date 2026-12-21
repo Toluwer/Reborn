@@ -68,13 +68,16 @@ Preferences:Input({
 })
 
 local Actions = Main:Section("Actions")
+local TurnCount = 0
+local TurnStatus = Actions:Paragraph("Turn presses: 0")
 local Turn = Actions:Keybind({
     Text = "Turn",
     Value = "C",
     MobileButton = true,
     MobileLabel = "Turn",
     Callback = function()
-        Window:Notify("Turn", "Action triggered")
+        TurnCount = TurnCount + 1
+        TurnStatus:Set("Turn presses: " .. TurnCount)
     end,
 })
 Actions:Button({

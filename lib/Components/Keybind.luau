@@ -214,6 +214,11 @@ return function(ctx)
         local mobileButton
         local mobilePosition
         local mobileDragMoved = false
+        local mobilePressed = false
+        local mobileFlashing = false
+        local mobileFeedbackVersion = 0
+        local mobileScale
+        local mobileOutline
 
         local function constrainMobilePosition(position)
             local viewport = state.mobileViewport()
@@ -231,11 +236,40 @@ return function(ctx)
 
         local function renderMobileButton()
             if not mobileButton then return end
-            local active = kb.Mode == "Toggle" and kb.Active
-            tween(mobileButton, 0.14, {
-                BackgroundColor3 = active and theme.Accent or theme.Surface,
-                TextColor3 = active and Color3.new(1, 1, 1) or theme.Text,
-            })
+            local active = (kb.Mode == "Toggle" or kb.Mode == "Hold") and kb.Active
+            local highlighted = active or mobileFlashing
+            local background = highlighted and theme.Accent
+                or mobilePressed and theme.Overlay or theme.Surface
+            tween(mobileButton, mobilePressed and 0.08 or 0.16, {
+                BackgroundColor3 = background,
+                TextColor3 = highlighted and Color3.new(1, 1, 1) or theme.Text,
+            }, Enum.EasingStyle.Quint)
+            if mobileScale then
+                tween(mobileScale, mobilePressed and 0.08 or 0.18, {
+                    Scale = mobilePressed and 0.93 or mobileFlashing and 1.08 or 1,
+                }, Enum.EasingStyle.Quint)
+            end
+            if mobileOutline then
+                tween(mobileOutline, 0.16, {
+                    Color = highlighted and theme.AccentHover or theme.LineStrong,
+                    Transparency = highlighted and 0.02 or 0.12,
+                    Thickness = highlighted and 1.6 or 1,
+                }, Enum.EasingStyle.Quint)
+            end
+        end
+
+        local function flashMobileButton()
+            if not mobileButton then return end
+            mobileFeedbackVersion = mobileFeedbackVersion + 1
+            local version = mobileFeedbackVersion
+            mobilePressed = false
+            mobileFlashing = true
+            renderMobileButton()
+            task.delay(0.23, function()
+                if destroyed or version ~= mobileFeedbackVersion or not mobileButton then return end
+                mobileFlashing = false
+                renderMobileButton()
+            end)
         end
 
         local function removeMobileButton()
@@ -245,11 +279,17 @@ return function(ctx)
             mobileButton = nil
             button:Destroy()
             mobileDragMoved = false
+            mobilePressed = false
+            mobileFlashing = false
+            mobileFeedbackVersion = mobileFeedbackVersion + 1
+            mobileScale = nil
+            mobileOutline = nil
         end
 
         local function releaseHold(input)
             if kb.Mode ~= "Hold" or not kb.Active then return end
             kb.Active = false
+            renderMobileButton()
             if kb.Callback then kb.Callback(false, kb.Name, input, false) end
         end
 
@@ -298,10 +338,14 @@ return function(ctx)
                 MaxTextSize = 13,
                 Parent = circle,
             })
-            New("UIStroke", {
+            mobileOutline = New("UIStroke", {
                 Color = theme.LineStrong,
                 Thickness = 1,
                 Transparency = 0.12,
+                Parent = circle,
+            })
+            mobileScale = New("UIScale", {
+                Scale = 1,
                 Parent = circle,
             })
             mobileButton = circle
@@ -318,16 +362,24 @@ return function(ctx)
                     if not moved then
                         moved = true
                         mobileDragMoved = true
+                        mobilePressed = false
                         releaseHold(movement)
+                        renderMobileButton()
                     end
                     mobilePosition = constrainMobilePosition(origin + Vector2.new(delta.X, delta.Y))
                     circle.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
                 end, function()
+                    mobilePressed = false
                     if kb.Mode == "Hold" then releaseHold(input) end
+                    renderMobileButton()
                 end) then return end
+                mobilePressed = true
                 if kb.Mode == "Hold" and not kb.Active and kb.Callback then
                     kb.Active = true
+                    renderMobileButton()
                     kb.Callback(true, kb.Name, input, false)
+                else
+                    renderMobileButton()
                 end
             end)
             circle.Activated:Connect(function(input)
@@ -335,9 +387,10 @@ return function(ctx)
                     or state.destroyed or state.deviceMode ~= "mobile" then return end
                 if kb.Mode == "Toggle" then
                     kb.Active = not kb.Active
+                    flashMobileButton()
                     kb.Callback(kb.Active, kb.Name, input, false)
-                    renderMobileButton()
                 elseif kb.Mode ~= "Hold" then
+                    flashMobileButton()
                     kb.Callback(kb.Name, input, false)
                 end
             end)
@@ -401,6 +454,7 @@ return function(ctx)
             kb.UserInputType = uit
             kb.Active = false
             txt.Text = tostring(name)
+            renderMobileButton()
         end
         local function setEnabled(v)
             disabled = not v

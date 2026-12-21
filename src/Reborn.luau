@@ -3779,12 +3779,11 @@ local createWindow = (function()
 
             local function clampMobilePill(centerX, topY)
                 local screen = physicalViewportSize()
-                local topLeft, bottomRight = safeArea()
                 local halfWidth = pillRestW / 2
-                local minX = topLeft.X + 12 + halfWidth
-                local maxX = math.max(minX, screen.X - bottomRight.X - 12 - halfWidth)
-                local minY = topLeft.Y + 12
-                local maxY = math.max(minY, screen.Y - bottomRight.Y - GEO.PillH - 12)
+                local minX = halfWidth
+                local maxX = math.max(minX, screen.X - halfWidth)
+                local minY = 0
+                local maxY = math.max(0, screen.Y - GEO.PillH)
                 return Vector2.new(
                     rnd(clamp(centerX, minX, maxX)),
                     rnd(clamp(topY, minY, maxY))
@@ -3808,6 +3807,10 @@ local createWindow = (function()
                         viewport.X * position.X.Scale + position.X.Offset,
                         viewport.Y * position.Y.Scale + position.Y.Offset
                     )
+                    if not mobilePillPinned then
+                        local topLeft = safeArea()
+                        center = Vector2.new(center.X, math.max(center.Y, topLeft.Y + 4))
+                    end
                     center = clampMobilePill(center.X, center.Y)
                     if mobilePillPinned then mobilePillPinned = center end
                     position = UDim2.fromOffset(center.X, center.Y)
@@ -5961,6 +5964,11 @@ Components.Keybind = (function()
             local mobileButton
             local mobilePosition
             local mobileDragMoved = false
+            local mobilePressed = false
+            local mobileFlashing = false
+            local mobileFeedbackVersion = 0
+            local mobileScale
+            local mobileOutline
 
             local function constrainMobilePosition(position)
                 local viewport = state.mobileViewport()
@@ -5978,11 +5986,40 @@ Components.Keybind = (function()
 
             local function renderMobileButton()
                 if not mobileButton then return end
-                local active = kb.Mode == "Toggle" and kb.Active
-                tween(mobileButton, 0.14, {
-                    BackgroundColor3 = active and theme.Accent or theme.Surface,
-                    TextColor3 = active and Color3.new(1, 1, 1) or theme.Text,
-                })
+                local active = (kb.Mode == "Toggle" or kb.Mode == "Hold") and kb.Active
+                local highlighted = active or mobileFlashing
+                local background = highlighted and theme.Accent
+                    or mobilePressed and theme.Overlay or theme.Surface
+                tween(mobileButton, mobilePressed and 0.08 or 0.16, {
+                    BackgroundColor3 = background,
+                    TextColor3 = highlighted and Color3.new(1, 1, 1) or theme.Text,
+                }, Enum.EasingStyle.Quint)
+                if mobileScale then
+                    tween(mobileScale, mobilePressed and 0.08 or 0.18, {
+                        Scale = mobilePressed and 0.93 or mobileFlashing and 1.08 or 1,
+                    }, Enum.EasingStyle.Quint)
+                end
+                if mobileOutline then
+                    tween(mobileOutline, 0.16, {
+                        Color = highlighted and theme.AccentHover or theme.LineStrong,
+                        Transparency = highlighted and 0.02 or 0.12,
+                        Thickness = highlighted and 1.6 or 1,
+                    }, Enum.EasingStyle.Quint)
+                end
+            end
+
+            local function flashMobileButton()
+                if not mobileButton then return end
+                mobileFeedbackVersion = mobileFeedbackVersion + 1
+                local version = mobileFeedbackVersion
+                mobilePressed = false
+                mobileFlashing = true
+                renderMobileButton()
+                task.delay(0.23, function()
+                    if destroyed or version ~= mobileFeedbackVersion or not mobileButton then return end
+                    mobileFlashing = false
+                    renderMobileButton()
+                end)
             end
 
             local function removeMobileButton()
@@ -5992,11 +6029,17 @@ Components.Keybind = (function()
                 mobileButton = nil
                 button:Destroy()
                 mobileDragMoved = false
+                mobilePressed = false
+                mobileFlashing = false
+                mobileFeedbackVersion = mobileFeedbackVersion + 1
+                mobileScale = nil
+                mobileOutline = nil
             end
 
             local function releaseHold(input)
                 if kb.Mode ~= "Hold" or not kb.Active then return end
                 kb.Active = false
+                renderMobileButton()
                 if kb.Callback then kb.Callback(false, kb.Name, input, false) end
             end
 
@@ -6045,10 +6088,14 @@ Components.Keybind = (function()
                     MaxTextSize = 13,
                     Parent = circle,
                 })
-                New("UIStroke", {
+                mobileOutline = New("UIStroke", {
                     Color = theme.LineStrong,
                     Thickness = 1,
                     Transparency = 0.12,
+                    Parent = circle,
+                })
+                mobileScale = New("UIScale", {
+                    Scale = 1,
                     Parent = circle,
                 })
                 mobileButton = circle
@@ -6065,16 +6112,24 @@ Components.Keybind = (function()
                         if not moved then
                             moved = true
                             mobileDragMoved = true
+                            mobilePressed = false
                             releaseHold(movement)
+                            renderMobileButton()
                         end
                         mobilePosition = constrainMobilePosition(origin + Vector2.new(delta.X, delta.Y))
                         circle.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
                     end, function()
+                        mobilePressed = false
                         if kb.Mode == "Hold" then releaseHold(input) end
+                        renderMobileButton()
                     end) then return end
+                    mobilePressed = true
                     if kb.Mode == "Hold" and not kb.Active and kb.Callback then
                         kb.Active = true
+                        renderMobileButton()
                         kb.Callback(true, kb.Name, input, false)
+                    else
+                        renderMobileButton()
                     end
                 end)
                 circle.Activated:Connect(function(input)
@@ -6082,9 +6137,10 @@ Components.Keybind = (function()
                         or state.destroyed or state.deviceMode ~= "mobile" then return end
                     if kb.Mode == "Toggle" then
                         kb.Active = not kb.Active
+                        flashMobileButton()
                         kb.Callback(kb.Active, kb.Name, input, false)
-                        renderMobileButton()
                     elseif kb.Mode ~= "Hold" then
+                        flashMobileButton()
                         kb.Callback(kb.Name, input, false)
                     end
                 end)
@@ -6148,6 +6204,7 @@ Components.Keybind = (function()
                 kb.UserInputType = uit
                 kb.Active = false
                 txt.Text = tostring(name)
+                renderMobileButton()
             end
             local function setEnabled(v)
                 disabled = not v

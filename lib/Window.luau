@@ -800,12 +800,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function clampMobilePill(centerX, topY)
             local screen = physicalViewportSize()
-            local topLeft, bottomRight = safeArea()
             local halfWidth = pillRestW / 2
-            local minX = topLeft.X + 12 + halfWidth
-            local maxX = math.max(minX, screen.X - bottomRight.X - 12 - halfWidth)
-            local minY = topLeft.Y + 12
-            local maxY = math.max(minY, screen.Y - bottomRight.Y - GEO.PillH - 12)
+            local minX = halfWidth
+            local maxX = math.max(minX, screen.X - halfWidth)
+            local minY = 0
+            local maxY = math.max(0, screen.Y - GEO.PillH)
             return Vector2.new(
                 rnd(clamp(centerX, minX, maxX)),
                 rnd(clamp(topY, minY, maxY))
@@ -829,6 +828,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     viewport.X * position.X.Scale + position.X.Offset,
                     viewport.Y * position.Y.Scale + position.Y.Offset
                 )
+                if not mobilePillPinned then
+                    local topLeft = safeArea()
+                    center = Vector2.new(center.X, math.max(center.Y, topLeft.Y + 4))
+                end
                 center = clampMobilePill(center.X, center.Y)
                 if mobilePillPinned then mobilePillPinned = center end
                 position = UDim2.fromOffset(center.X, center.Y)

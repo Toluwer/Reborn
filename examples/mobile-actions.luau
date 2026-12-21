@@ -8,6 +8,10 @@ local Window = Reborn:CreateWindow({
 
 local Main = Window:Tab("Actions", "home")
 local Actions = Main:Section("On-screen buttons")
+local TurnCount = 0
+local TurnStatus = Actions:Paragraph("Turn presses: 0")
+local MarkStatus = Actions:Paragraph("Mark: off")
+local SprintStatus = Actions:Paragraph("Sprint: idle")
 
 local Turn = Actions:Keybind({
     Text = "Turn",
@@ -15,7 +19,8 @@ local Turn = Actions:Keybind({
     MobileButton = true,
     MobileLabel = "Turn",
     Callback = function()
-        Window:Notify("Turn", "Action triggered")
+        TurnCount = TurnCount + 1
+        TurnStatus:Set("Turn presses: " .. TurnCount)
     end,
 })
 
@@ -28,7 +33,7 @@ local Mark = Actions:Keybind({
     MobileLabel = "Mark",
     Callback = function(active)
         Enabled = active
-        Window:Notify("Mark", active and "Enabled" or "Disabled")
+        MarkStatus:Set(active and "Mark: on" or "Mark: off")
     end,
 })
 
@@ -39,11 +44,7 @@ local Sprint = Actions:Keybind({
     MobileButton = true,
     MobileLabel = "Run",
     Callback = function(held)
-        if held then
-            print("Sprint started")
-        else
-            print("Sprint ended")
-        end
+        SprintStatus:Set(held and "Sprint: running" or "Sprint: idle")
     end,
 })
 
