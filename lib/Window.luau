@@ -238,7 +238,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local availableWidth = math.max(2, physical.X - topLeft.X - bottomRight.X - 24)
             local availableHeight = math.max(2, physical.Y - topLeft.Y - bottomRight.Y - 24)
             local landscape = physical.X >= physical.Y
-            local width = math.min(GEO.MobileWindowMaxW, availableWidth, physical.X * (landscape and 0.78 or 0.94))
+            local width = math.min(GEO.MobileWindowMaxW, availableWidth, physical.X * (landscape and 0.70 or 0.90))
             local height = math.min(GEO.MobileWindowMaxH, availableHeight,
                 physical.Y * (landscape and 0.78 or 0.70), width * 0.70)
             return math.max(2, math.floor(width)), math.max(2, math.floor(height))
