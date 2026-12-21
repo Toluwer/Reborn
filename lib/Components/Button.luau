@@ -27,6 +27,7 @@ return function(ctx)
             ZIndex = 1,
             Parent = section.Rows,
         })
+        if cfg.Width == nil then ctx.constrainWidth(shell) end
         local btn = New("TextButton", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),

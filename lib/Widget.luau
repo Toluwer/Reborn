@@ -56,7 +56,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             tabs = {},
         }
         local router = createInput(Core.UserInputService, connect)
-        local maxWidth = math.max(180, number(config.MaxWidth, 420))
+        local maxWidth = math.max(180, number(config.MaxWidth,
+            GEO.ControlMaxW + INSET * 2))
         local minWidth = math.clamp(number(config.MinWidth, 180), 120, maxWidth)
         local width = math.clamp(number(config.Width, 260), minWidth, maxWidth)
         local maxHeight = math.max(HEADER + 24, number(config.MaxHeight, 380))

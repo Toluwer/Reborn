@@ -27,6 +27,13 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         renderRow(face, rowState, true)
     end
 
+    local function constrainWidth(instance)
+        return New("UISizeConstraint", {
+            MaxSize = Vector2.new(GEO.ControlMaxW, 100000),
+            Parent = instance,
+        })
+    end
+
     local function makeRow(section, h, w)
         local row = New("Frame", {
             Size = w and UDim2.new(w.Scale, w.Offset, 0, h) or UDim2.new(1, 0, 0, h),
@@ -35,6 +42,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             ZIndex = 1,
             Parent = section.Rows,
         })
+        if not w then constrainWidth(row) end
         local face = New("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
@@ -110,6 +118,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         icon = Icons.Create,
         killTween = killTween,
         completed = Core.completed,
+        constrainWidth = constrainWidth,
         fade = Core.fade,
         list = Core.list,
         makeRow = makeRow,

@@ -33,6 +33,7 @@ local Theme = (function()
     local GEO = {
         WindowMaxW   = 700,
         WindowMaxH   = 530,
+        ControlMaxW  = 360,
         WindowRadius = 8,
         Header       = 36,
         HeaderPad    = 14,
@@ -1126,6 +1127,7 @@ local createNavigation = (function()
                 BackgroundTransparency = 1,
                 Parent = parent,
             })
+            context.constrainWidth(sec)
 
             list(sec, GEO.SectionHeadGap)
 
@@ -2083,6 +2085,13 @@ local createComponentContext = (function()
             renderRow(face, rowState, true)
         end
 
+        local function constrainWidth(instance)
+            return New("UISizeConstraint", {
+                MaxSize = Vector2.new(GEO.ControlMaxW, 100000),
+                Parent = instance,
+            })
+        end
+
         local function makeRow(section, h, w)
             local row = New("Frame", {
                 Size = w and UDim2.new(w.Scale, w.Offset, 0, h) or UDim2.new(1, 0, 0, h),
@@ -2091,6 +2100,7 @@ local createComponentContext = (function()
                 ZIndex = 1,
                 Parent = section.Rows,
             })
+            if not w then constrainWidth(row) end
             local face = New("Frame", {
                 Position = UDim2.new(0, 0, 0, 0),
                 Size = UDim2.new(1, 0, 1, 0),
@@ -2166,6 +2176,7 @@ local createComponentContext = (function()
             icon = Icons.Create,
             killTween = killTween,
             completed = Core.completed,
+            constrainWidth = constrainWidth,
             fade = Core.fade,
             list = Core.list,
             makeRow = makeRow,
@@ -2446,7 +2457,8 @@ local createWidget = (function()
                 tabs = {},
             }
             local router = createInput(Core.UserInputService, connect)
-            local maxWidth = math.max(180, number(config.MaxWidth, 420))
+            local maxWidth = math.max(180, number(config.MaxWidth,
+                GEO.ControlMaxW + INSET * 2))
             local minWidth = math.clamp(number(config.MinWidth, 180), 120, maxWidth)
             local width = math.clamp(number(config.Width, 260), minWidth, maxWidth)
             local maxHeight = math.max(HEADER + 24, number(config.MaxHeight, 380))
@@ -6860,6 +6872,7 @@ Components.Button = (function()
                 ZIndex = 1,
                 Parent = section.Rows,
             })
+            if cfg.Width == nil then ctx.constrainWidth(shell) end
             local btn = New("TextButton", {
                 Position = UDim2.new(0, 0, 0, 0),
                 Size = UDim2.new(1, 0, 1, 0),
@@ -6963,8 +6976,10 @@ Components.Paragraph = (function()
 
         local function addParagraph(section, cfg)
             cfg = cfg or {}
+            local width = ctx.toWidth(cfg.Width, nil)
             local lbl = New("TextLabel", {
-                Size = UDim2.new(1, 0, 0, 0),
+                Size = width and UDim2.new(width.Scale, width.Offset, 0, 0)
+                    or UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
@@ -6977,6 +6992,7 @@ Components.Paragraph = (function()
                 Text = tostring(cfg.Text or ""),
                 Parent = section.Rows,
             })
+            if not width then ctx.constrainWidth(lbl) end
             padding(lbl, 5, GEO.RowPad, 5, GEO.RowPad)
             registerSearch(lbl, cfg.Text, section)
             local p = { Label = lbl }
@@ -7301,12 +7317,15 @@ Components.Row = (function()
             local gap = tonumber(cfg.Gap) or GEO.GridGap
             if gap ~= gap or math.abs(gap) == math.huge then gap = GEO.GridGap end
             gap = math.max(0, gap)
+            local width = ctx.toWidth(cfg.Width, nil)
             local container = New("Frame", {
-                Size = UDim2.new(1, 0, 0, GEO.RowH),
+                Size = width and UDim2.new(width.Scale, width.Offset, 0, GEO.RowH)
+                    or UDim2.new(1, 0, 0, GEO.RowH),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 Parent = section.Rows,
             })
+            if not width then ctx.constrainWidth(container) end
             New("UIListLayout", {
                 Padding = UDim.new(0, gap),
                 SortOrder = Enum.SortOrder.LayoutOrder,
