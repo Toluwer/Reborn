@@ -29,6 +29,127 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     local protectGui = Core.protectGui
     local normCfg = Core.normCfg
 
+    local function createDeviceSelector(gui, theme, viewport, connect)
+        local backdrop = New("Frame", {
+            Name = "DeviceSelection",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = theme.Background,
+            BorderSizePixel = 0,
+            Active = true,
+            ZIndex = 100,
+            Parent = gui,
+        })
+
+        local card = New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(432, 292),
+            BackgroundColor3 = theme.Surface,
+            BorderSizePixel = 0,
+            Active = true,
+            ZIndex = 101,
+            Parent = backdrop,
+        })
+        corner(card, 12)
+        New("UIStroke", {
+            Color = theme.LineStrong,
+            Thickness = 1,
+            Transparency = 0.28,
+            Parent = card,
+        })
+        local cardScale = New("UIScale", { Scale = 1, Parent = card })
+
+        New("TextLabel", {
+            Position = UDim2.fromOffset(28, 25),
+            Size = UDim2.fromOffset(376, 25),
+            BackgroundTransparency = 1,
+            FontFace = F.Semibold,
+            TextSize = 19,
+            TextColor3 = theme.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Text = "Choose your device",
+            ZIndex = 102,
+            Parent = card,
+        })
+        New("TextLabel", {
+            Position = UDim2.fromOffset(28, 55),
+            Size = UDim2.fromOffset(376, 18),
+            BackgroundTransparency = 1,
+            FontFace = F.Regular,
+            TextSize = 12,
+            TextColor3 = theme.TextMuted,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Text = "Select the device you're using.",
+            ZIndex = 102,
+            Parent = card,
+        })
+
+        local function option(label, glyph, offset, available)
+            local button = New("TextButton", {
+                Position = UDim2.fromOffset(offset, 104),
+                Size = UDim2.fromOffset(182, 152),
+                BackgroundColor3 = theme.Overlay,
+                BorderSizePixel = 0,
+                Text = "",
+                AutoButtonColor = false,
+                Active = true,
+                ZIndex = 102,
+                Parent = card,
+            })
+            corner(button, 9)
+            local border = New("UIStroke", {
+                Color = theme.LineStrong,
+                Thickness = 1,
+                Transparency = 0.35,
+                Parent = button,
+            })
+            local art = icon(button, glyph, 30, available and theme.Text or theme.TextMuted)
+            if art then
+                art.AnchorPoint = Vector2.new(0.5, 0.5)
+                art.Position = UDim2.fromOffset(91, 55)
+                art.ZIndex = 103
+            end
+            New("TextLabel", {
+                Position = UDim2.fromOffset(12, 100),
+                Size = UDim2.fromOffset(158, 24),
+                BackgroundTransparency = 1,
+                FontFace = F.Semibold,
+                TextSize = 15,
+                TextColor3 = available and theme.Text or theme.TextMuted,
+                Text = label,
+                ZIndex = 103,
+                Parent = button,
+            })
+            if available then
+                button.MouseEnter:Connect(function()
+                    tween(button, 0.12, { BackgroundColor3 = theme.RowHover })
+                    tween(border, 0.12, { Transparency = 0 })
+                end)
+                button.MouseLeave:Connect(function()
+                    tween(button, 0.12, { BackgroundColor3 = theme.Overlay })
+                    tween(border, 0.12, { Transparency = 0.35 })
+                end)
+            end
+            return button
+        end
+
+        local desktop = option("Desktop", "monitor", 28, true)
+        option("Mobile", "smartphone", 222, false)
+
+        local function fit()
+            if not backdrop.Parent then return end
+            local size = gui.AbsoluteSize
+            if size.X <= 0 or size.Y <= 0 then size = viewport() end
+            local preferred = math.max(0.85, math.min(size.X / 1280, size.Y / 720))
+            cardScale.Scale = math.max(0.1, math.min(preferred,
+                (size.X - 28) / 432, (size.Y - 28) / 292))
+        end
+
+        connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
+        fit()
+        return backdrop, desktop
+    end
+
     function Reborn:CreateWindow(config)
         config = table.clone(config or {})
 
@@ -1172,6 +1293,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             pillLayout.Refresh()
         end)
         refreshDisplay()
+
+        local deviceSelector, desktopOption = createDeviceSelector(gui, theme, physicalViewportSize, connect)
+        desktopOption.Activated:Connect(function()
+            if state.destroyed or not deviceSelector.Parent then return end
+            deviceSelector:Destroy()
+        end)
 
         gui.Destroying:Connect(cleanup)
         table.insert(Reborn._windows, Window)

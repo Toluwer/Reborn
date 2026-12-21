@@ -4,6 +4,8 @@
 
 ## CreateWindow
 
+Every new window opens with a device selection screen titled **Choose your device**. It shows icon options for **Desktop** and **Mobile** inside a rounded panel. Selecting Desktop dismisses the screen and continues into the existing desktop interface. In Stage 1, Mobile has no action. The screen adjusts to the available display size automatically, requires no configuration, and is never shown for `CreateWidget` interfaces. The selection appears again when a new window is created.
+
 ```lua
 local Window = Reborn:CreateWindow({
     Title = "Preferences",
