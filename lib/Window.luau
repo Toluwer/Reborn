@@ -33,7 +33,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local backdrop = New("Frame", {
             Name = "DeviceSelection",
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = theme.Background,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Active = true,
             ZIndex = 100,
@@ -147,7 +147,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
         fit()
-        return backdrop, desktop
+        return backdrop, desktop, card, cardScale
     end
 
     function Reborn:CreateWindow(config)
@@ -250,6 +250,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             scale = displayScale,
             rootScale = displayScale,
             contentScale = 1,
+            deviceSelectionPending = true,
+            deviceTransitioning = false,
             dragged  = false,
             min      = false,
             closed   = false,
@@ -712,7 +714,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function setMinimized(m)
-            if state.destroyed or state.min == m then return end
+            if state.destroyed or state.min == m or state.deviceSelectionPending or state.deviceTransitioning then return end
             if m and state.closed then return end
             morphGeneration = morphGeneration + 1
             local generation = morphGeneration
@@ -825,7 +827,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function closeWindow()
-            if state.closed or state.destroyed then return end
+            if state.closed or state.destroyed or state.deviceSelectionPending or state.deviceTransitioning then return end
             state.closed = true
             morphGeneration = morphGeneration + 1
             morphingToPill = false
@@ -1141,7 +1143,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local refreshPending = false
         refreshDisplay = function(force)
-            if state.destroyed then return end
+            if state.destroyed or state.deviceTransitioning then return end
             if state.restoring or (state.min and not pill.Visible) then
                 if not refreshPending then
                     refreshPending = true
@@ -1293,11 +1295,70 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             pillLayout.Refresh()
         end)
         refreshDisplay()
+        killTween(windowFrame, "Position")
+        recenter()
+        windowFrame.Visible = false
+        windowFrame.Interactable = false
 
-        local deviceSelector, desktopOption = createDeviceSelector(gui, theme, physicalViewportSize, connect)
+        local deviceSelector, desktopOption, selectorCard, selectorScale =
+            createDeviceSelector(gui, theme, physicalViewportSize, connect)
         desktopOption.Activated:Connect(function()
-            if state.destroyed or not deviceSelector.Parent then return end
-            deviceSelector:Destroy()
+            if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
+            state.deviceSelectionPending = false
+            state.deviceTransitioning = true
+            desktopOption.Interactable = false
+
+            local targetPosition = windowFrame.Position
+            local visualSize = selectorCard.AbsoluteSize
+            local visualPosition = selectorCard.AbsolutePosition
+            if visualSize.X <= 0 or visualSize.Y <= 0 then
+                visualSize = Vector2.new(432, 292) * selectorScale.Scale
+                local screen = physicalViewportSize()
+                visualPosition = (screen - visualSize) / 2
+            end
+
+            killTween(windowFrame, "Position")
+            killTween(windowFrame, "Size")
+            windowFrame.Position = UDim2.fromOffset(
+                visualPosition.X / displayScale, visualPosition.Y / displayScale)
+            windowFrame.Size = UDim2.fromOffset(
+                visualSize.X / displayScale, visualSize.Y / displayScale)
+
+            local initialRadius = 12 * selectorScale.Scale / displayScale
+            winCorner.CornerRadius = UDim.new(0, initialRadius)
+            faceCorner.CornerRadius = UDim.new(0, initialRadius)
+            local interfaceFade = Core.fade(interfaceLayer)
+            interfaceFade.Set(1)
+            windowFrame.Visible = true
+
+            local selectorFade = Core.fade(selectorCard)
+            selectorFade.Play(1, 0.24, Enum.EasingStyle.Quad,
+                Enum.EasingDirection.Out, function()
+                    if deviceSelector.Parent then deviceSelector:Destroy() end
+                end)
+            task.delay(0.16, function()
+                if state.destroyed or not state.deviceTransitioning then return end
+                interfaceFade.Play(0, 0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+            end)
+
+            local reveal = tween(windowFrame, 0.48, {
+                Position = targetPosition,
+                Size = UDim2.fromOffset(W, H),
+            }, Enum.EasingStyle.Quint)
+            tween(winCorner, 0.48, {
+                CornerRadius = UDim.new(0, GEO.WindowRadius),
+            }, Enum.EasingStyle.Quint)
+            tween(faceCorner, 0.48, {
+                CornerRadius = UDim.new(0, GEO.WindowRadius),
+            }, Enum.EasingStyle.Quint)
+
+            completed(reveal, function()
+                if state.destroyed or not windowFrame.Parent then return end
+                state.deviceTransitioning = false
+                interfaceFade.Reset()
+                windowFrame.Interactable = true
+                refreshDisplay(true)
+            end)
         end)
 
         gui.Destroying:Connect(cleanup)
