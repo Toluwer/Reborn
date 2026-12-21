@@ -712,6 +712,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             content.Size = UDim2.new(1, 0, 1, -56)
             for _, tab in ipairs(state.tabs) do
                 styleMobileTab(tab)
+                tab._setActive(tab == state.activeTab)
             end
             updateTabCanvas()
             queueSegmentUpdate()
@@ -1415,6 +1416,24 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 / math.max(0.01, state.scale) + tabScroller.CanvasPosition.X
         end
 
+        local function segmentWidthAt(center)
+            local previousCenter
+            local previousWidth
+            for _, tab in ipairs(state.tabs) do
+                local x, width = tabGeometry(tab)
+                if x and width > 0 then
+                    local midpoint = x + width / 2
+                    if previousCenter and center <= midpoint then
+                        local distance = math.max(1, midpoint - previousCenter)
+                        local progress = clamp((center - previousCenter) / distance, 0, 1)
+                        return previousWidth + (width - previousWidth) * progress
+                    end
+                    previousCenter, previousWidth = midpoint, width
+                end
+            end
+            return previousWidth or 0
+        end
+
         state.onMobileSegmentPress = function(tab, input)
             if state.deviceMode ~= "mobile" or state.deviceTransitioning
                 or state.closed or state.min or state.destroyed
@@ -1455,10 +1474,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 firstX + firstWidth / 2, lastX + lastWidth / 2)
             local nearest = nearestSegment(segmentDragCenter)
             if not nearest then return end
-            local selectedX, selectedWidth = tabGeometry(nearest)
-            local left = segmentDragCenter - selectedWidth / 2
-            segmentIndicator.Position = UDim2.fromOffset(left, 4)
-            segmentIndicator.Size = UDim2.fromOffset(selectedWidth, 40)
+            local width = segmentWidthAt(segmentDragCenter)
+            segmentIndicator.Position = UDim2.fromOffset(rnd(segmentDragCenter - width / 2), 4)
+            segmentIndicator.Size = UDim2.fromOffset(rnd(width), 40)
             for _, item in ipairs(state.tabs) do
                 item._setActive(item == nearest)
             end
