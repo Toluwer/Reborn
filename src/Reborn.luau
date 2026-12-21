@@ -2239,6 +2239,7 @@ local bindKeybinds = (function()
                         else
                             kb.Callback(kb.Name, input, gameProcessed)
                         end
+                        if kb._renderMobileButton then kb._renderMobileButton() end
                     end
                 end
             end
@@ -2263,6 +2264,7 @@ local bindKeybinds = (function()
                 if kb.Mode == "Hold" and kb.Active and kb.Callback and matchesKeybind(kb, input) then
                     kb.Active = false
                     kb.Callback(false, kb.Name, input, gameProcessed)
+                    if kb._renderMobileButton then kb._renderMobileButton() end
                 end
             end
         end)
@@ -3279,6 +3281,11 @@ local createWindow = (function()
                 listening = nil,
                 openPops = {},
                 keybinds = {},
+                mobileGui = gui,
+                mobileViewport = physicalViewportSize,
+                mobileSafeArea = safeArea,
+                mobileControlSerial = 0,
+                mobileControlsReady = false,
                 searchRows = {},
                 sections = {},
                 tabs = {},
@@ -4694,6 +4701,9 @@ local createWindow = (function()
                         windowFrame.Position = position
                     end
                     updateTabCanvas()
+                    for _, kb in ipairs(state.keybinds) do
+                        if kb._refreshMobileButton then kb._refreshMobileButton() end
+                    end
                     setPillWidth(logicalPillWidth)
                     if state.min then
                         pillLayout.Refresh()
@@ -4911,6 +4921,10 @@ local createWindow = (function()
                                 Enum.EasingDirection.Out, function()
                                     if state.destroyed or not windowFrame.Parent then return end
                                     state.deviceTransitioning = false
+                                    state.mobileControlsReady = state.deviceMode == "mobile"
+                                    for _, kb in ipairs(state.keybinds) do
+                                        if kb._setMobileMode then kb._setMobileMode() end
+                                    end
                                     windowFrame.Interactable = true
                                     refreshDisplay(true)
                                 end)
@@ -5780,6 +5794,22 @@ Components.Keybind = (function()
                 Parent = row,
             })
             corner(chip, GEO.ControlRadius)
+            local mobileToggle = New("TextButton", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
+                Size = UDim2.fromOffset(90, 32),
+                BackgroundColor3 = theme.Chip,
+                BorderSizePixel = 0,
+                FontFace = F.Semibold,
+                TextSize = 12,
+                TextColor3 = theme.TextMuted,
+                Text = "On screen",
+                AutoButtonColor = false,
+                Visible = false,
+                ZIndex = 5,
+                Parent = row,
+            })
+            corner(mobileToggle, GEO.ControlRadius)
             local txt = New("TextLabel", {
                 Position = UDim2.new(0, 8, 0, 0),
                 Size = UDim2.new(1, -16, 1, 0),
@@ -5798,6 +5828,12 @@ Components.Keybind = (function()
             local destroyed = false
             local function fitChip()
                 if destroyed or not row.Parent then return end
+                if state.deviceMode == "mobile" and state.mobileGui then
+                    chip.Visible = false
+                    lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 104), 0, 18)
+                    lbl.TextSize = 14
+                    return
+                end
                 local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
                 local width = math.min(desiredWidth, limit)
@@ -5920,7 +5956,187 @@ Components.Keybind = (function()
 
             table.insert(state.keybinds, kb)
             kb.Chip = chip
+
+            local mobileRequested = cfg.MobileButton == true
+            local mobileButton
+            local mobilePosition
+            local mobileDragMoved = false
+
+            local function constrainMobilePosition(position)
+                local viewport = state.mobileViewport()
+                local upper, lower = state.mobileSafeArea()
+                local radius = 28
+                local minX = upper.X + radius + 10
+                local minY = upper.Y + radius + 10
+                local maxX = math.max(minX, viewport.X - lower.X - radius - 10)
+                local maxY = math.max(minY, viewport.Y - lower.Y - radius - 10)
+                return Vector2.new(
+                    rnd(math.clamp(position.X, minX, maxX)),
+                    rnd(math.clamp(position.Y, minY, maxY))
+                )
+            end
+
+            local function renderMobileButton()
+                if not mobileButton then return end
+                local active = kb.Mode == "Toggle" and kb.Active
+                tween(mobileButton, 0.14, {
+                    BackgroundColor3 = active and theme.Accent or theme.Surface,
+                    TextColor3 = active and Color3.new(1, 1, 1) or theme.Text,
+                })
+            end
+
+            local function removeMobileButton()
+                if not mobileButton then return end
+                ctx.input.Cancel(mobileButton)
+                local button = mobileButton
+                mobileButton = nil
+                button:Destroy()
+                mobileDragMoved = false
+            end
+
+            local function releaseHold(input)
+                if kb.Mode ~= "Hold" or not kb.Active then return end
+                kb.Active = false
+                if kb.Callback then kb.Callback(false, kb.Name, input, false) end
+            end
+
+            local function createMobileButton()
+                if mobileButton then return end
+                local viewport = state.mobileViewport()
+                if not mobilePosition then
+                    state.mobileControlSerial = (state.mobileControlSerial or 0) + 1
+                    local index = state.mobileControlSerial - 1
+                    mobilePosition = Vector2.new(
+                        viewport.X * 0.82 - (index % 3) * 64,
+                        viewport.Y * 0.68 + math.floor(index / 3) * 64
+                    )
+                end
+                mobilePosition = constrainMobilePosition(mobilePosition)
+                local label = tostring(cfg.MobileLabel or cfg.Text or kb.Name or "Action")
+                local circle = New("TextButton", {
+                    Name = "MobileAction",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y),
+                    Size = UDim2.fromOffset(56, 56),
+                    BackgroundColor3 = theme.Surface,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    FontFace = F.Semibold,
+                    TextSize = 13,
+                    TextScaled = true,
+                    TextWrapped = false,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    TextColor3 = theme.Text,
+                    Text = label,
+                    ZIndex = 60,
+                    Parent = state.mobileGui,
+                })
+                New("UICorner", {
+                    CornerRadius = UDim.new(1, 0),
+                    Parent = circle,
+                })
+                New("UIPadding", {
+                    PaddingLeft = UDim.new(0, 6),
+                    PaddingRight = UDim.new(0, 6),
+                    Parent = circle,
+                })
+                New("UITextSizeConstraint", {
+                    MinTextSize = 10,
+                    MaxTextSize = 13,
+                    Parent = circle,
+                })
+                New("UIStroke", {
+                    Color = theme.LineStrong,
+                    Thickness = 1,
+                    Transparency = 0.12,
+                    Parent = circle,
+                })
+                mobileButton = circle
+                circle.InputBegan:Connect(function(input)
+                    if destroyed or disabled or not state.mobileControlsReady
+                        or not ctx.input.IsPointer(input) then return end
+                    local origin = mobilePosition
+                    local start = input.Position
+                    local moved = false
+                    mobileDragMoved = false
+                    if not ctx.input.Begin(circle, input, function(movement)
+                        local delta = movement.Position - start
+                        if not moved and delta.Magnitude < 9 then return end
+                        if not moved then
+                            moved = true
+                            mobileDragMoved = true
+                            releaseHold(movement)
+                        end
+                        mobilePosition = constrainMobilePosition(origin + Vector2.new(delta.X, delta.Y))
+                        circle.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
+                    end, function()
+                        if kb.Mode == "Hold" then releaseHold(input) end
+                    end) then return end
+                    if kb.Mode == "Hold" and not kb.Active and kb.Callback then
+                        kb.Active = true
+                        kb.Callback(true, kb.Name, input, false)
+                    end
+                end)
+                circle.Activated:Connect(function(input)
+                    if mobileDragMoved or destroyed or disabled or not kb.Callback
+                        or state.destroyed or state.deviceMode ~= "mobile" then return end
+                    if kb.Mode == "Toggle" then
+                        kb.Active = not kb.Active
+                        kb.Callback(kb.Active, kb.Name, input, false)
+                        renderMobileButton()
+                    elseif kb.Mode ~= "Hold" then
+                        kb.Callback(kb.Name, input, false)
+                    end
+                end)
+                renderMobileButton()
+            end
+
+            local function syncMobileMode()
+                local mobile = state.deviceMode == "mobile" and state.mobileGui ~= nil
+                mobileToggle.Visible = mobile
+                mobileToggle.Interactable = mobile and not disabled
+                mobileToggle.Text = mobileRequested and "Remove" or "On screen"
+                mobileToggle.TextColor3 = mobileRequested and not disabled
+                    and theme.Text or theme.TextMuted
+                mobileToggle.BackgroundColor3 = mobileRequested and not disabled
+                    and theme.RowHover or theme.Chip
+                if not mobile or not mobileRequested or disabled or not state.mobileControlsReady then
+                    removeMobileButton()
+                else
+                    createMobileButton()
+                end
+                fitChip()
+            end
+
+            mobileToggle.Activated:Connect(function()
+                if disabled or state.deviceMode ~= "mobile" then return end
+                mobileRequested = not mobileRequested
+                syncMobileMode()
+            end)
+
+            function kb:SetMobileButton(visible)
+                mobileRequested = visible == true
+                syncMobileMode()
+            end
+
+            function kb:GetMobileButton()
+                return mobileRequested
+            end
+
+            kb._setMobileMode = syncMobileMode
+            kb._refreshMobileButton = function()
+                if mobileButton and mobilePosition then
+                    mobilePosition = constrainMobilePosition(mobilePosition)
+                    mobileButton.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
+                end
+            end
+            kb._renderMobileButton = renderMobileButton
+
+            row.Destroying:Connect(function()
+                removeMobileButton()
+            end)
             registerSearch(row, cfg.Text, section)
+            syncMobileMode()
 
             function kb:Set(name)
                 if type(name) ~= "string" then return end
@@ -5946,8 +6162,9 @@ Components.Keybind = (function()
                 renderChip(true)
                 lbl.TextTransparency = disabled and 0.5 or 0
                 txt.TextTransparency = disabled and 0.5 or 0
+                syncMobileMode()
             end
-            return finishElement("Keybind", kb, cfg, row, { chip }, nil, setEnabled)
+            return finishElement("Keybind", kb, cfg, row, { chip, mobileToggle }, nil, setEnabled)
         end
 
         return addKeybind

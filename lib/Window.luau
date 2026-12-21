@@ -302,6 +302,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             listening = nil,
             openPops = {},
             keybinds = {},
+            mobileGui = gui,
+            mobileViewport = physicalViewportSize,
+            mobileSafeArea = safeArea,
+            mobileControlSerial = 0,
+            mobileControlsReady = false,
             searchRows = {},
             sections = {},
             tabs = {},
@@ -1717,6 +1722,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     windowFrame.Position = position
                 end
                 updateTabCanvas()
+                for _, kb in ipairs(state.keybinds) do
+                    if kb._refreshMobileButton then kb._refreshMobileButton() end
+                end
                 setPillWidth(logicalPillWidth)
                 if state.min then
                     pillLayout.Refresh()
@@ -1934,6 +1942,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                             Enum.EasingDirection.Out, function()
                                 if state.destroyed or not windowFrame.Parent then return end
                                 state.deviceTransitioning = false
+                                state.mobileControlsReady = state.deviceMode == "mobile"
+                                for _, kb in ipairs(state.keybinds) do
+                                    if kb._setMobileMode then kb._setMobileMode() end
+                                end
                                 windowFrame.Interactable = true
                                 refreshDisplay(true)
                             end)

@@ -33,6 +33,7 @@ return function(Core, state, inputRouter, popovers, onEscape)
                     else
                         kb.Callback(kb.Name, input, gameProcessed)
                     end
+                    if kb._renderMobileButton then kb._renderMobileButton() end
                 end
             end
         end
@@ -57,6 +58,7 @@ return function(Core, state, inputRouter, popovers, onEscape)
             if kb.Mode == "Hold" and kb.Active and kb.Callback and matchesKeybind(kb, input) then
                 kb.Active = false
                 kb.Callback(false, kb.Name, input, gameProcessed)
+                if kb._renderMobileButton then kb._renderMobileButton() end
             end
         end
     end)
