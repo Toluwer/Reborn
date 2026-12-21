@@ -3226,15 +3226,14 @@ local createWindow = (function()
             end
 
             local function mobilePosition(physical, width, height, desiredX, desiredY)
-                local topLeft, bottomRight = safeArea()
-                local left = topLeft.X + 12
-                local top = topLeft.Y + 12
-                local right = math.max(left, physical.X - bottomRight.X - width - 12)
-                local bottom = math.max(top, physical.Y - bottomRight.Y - height - 12)
-                local centeredX = (physical.X + topLeft.X - bottomRight.X - width) / 2
+                local topLeft = safeArea()
+                local right = math.max(0, physical.X - width)
+                local bottom = math.max(0, physical.Y - height)
+                local centeredX = (physical.X - width) / 2
+                local initialY = math.min(topLeft.Y + 12, bottom)
                 return UDim2.fromOffset(
-                    rnd(clamp(desiredX or centeredX, left, right)),
-                    rnd(clamp(desiredY or top, top, bottom))
+                    rnd(clamp(desiredX or centeredX, 0, right)),
+                    rnd(clamp(desiredY or initialY, 0, bottom))
                 )
             end
 
@@ -3494,7 +3493,7 @@ local createWindow = (function()
                 TextColor3 = theme.TextMuted,
                 TextXAlignment = Enum.TextXAlignment.Right,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = "Double tap to minimize   Hold to close",
+                Text = "Double tap to minimize | Hold to close",
                 Parent = mobileDragZone,
             })
 
