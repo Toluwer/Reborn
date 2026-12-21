@@ -485,8 +485,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = mobileHeader,
         })
         local mobileTitle = New("TextLabel", {
-            Position = UDim2.fromOffset(18, 0),
-            Size = UDim2.new(0.38, -12, 1, 0),
+            Position = UDim2.fromOffset(12, 0),
+            Size = UDim2.fromOffset(100, 52),
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 16,
@@ -499,7 +499,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local mobileGestureHint = New("TextLabel", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -16, 0.5, 0),
-            Size = UDim2.new(0.62, -10, 0, 20),
+            Size = UDim2.fromOffset(246, 20),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
@@ -642,9 +642,51 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function updateTabCanvas()
             if state.deviceMode == "mobile" then
-                local width = tabLayout.AbsoluteContentSize.X / math.max(0.01, state.scale)
+                local count = #state.tabs
+                local width = 0
+                for _, tab in ipairs(state.tabs) do
+                    width = width + math.max(0, tab.Button.Size.X.Offset)
+                end
+                width = width + math.max(0, count - 1) * tabLayout.Padding.Offset
                 tabsHolder.Size = UDim2.fromOffset(width, 40)
+
+                local headerWidth = mobileHeader.AbsoluteSize.X / math.max(0.01, state.scale)
+                if headerWidth <= 0 then headerWidth = W end
+                local margin = 12
+                local gap = 10
+                local titleWidth = math.min(
+                    math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, F.Semibold)),
+                    math.max(0, math.floor(headerWidth * 0.18)))
+                mobileTitle.Position = UDim2.fromOffset(margin, 0)
+                mobileTitle.Size = UDim2.fromOffset(titleWidth, 52)
+
+                local minTabWidth = count > 0 and math.min(width + 8, 92) or 0
+                local hintWidth = math.min(
+                    math.ceil(measureText(mobileGestureHint.Text,
+                        mobileGestureHint.TextSize, F.Medium)),
+                    math.max(0, headerWidth - margin * 2 - titleWidth
+                        - gap * 2 - minTabWidth))
+                mobileGestureHint.Position = UDim2.new(1, -margin, 0.5, 0)
+                mobileGestureHint.Size = UDim2.fromOffset(hintWidth, 20)
+
+                local left = margin + titleWidth + gap
+                local right = headerWidth - margin - hintWidth - gap
+                local available = math.max(0, right - left)
+                local pillWidth = count > 0 and math.min(width + 8, available) or 0
+                local x = left + (available - pillWidth) / 2
+                tabScroller.Position = UDim2.fromOffset(rnd(x), 2)
+                tabScroller.Size = UDim2.fromOffset(rnd(pillWidth), 48)
                 tabScroller.CanvasSize = UDim2.fromOffset(width + 8, 0)
+                tabScroller.Visible = count > 0
+
+                local scrollable = width + 8 > pillWidth + 0.5
+                if not state.mobileSegmentDragging then
+                    tabScroller.ScrollingEnabled = scrollable
+                end
+                if not scrollable then
+                    killTween(tabScroller, "CanvasPosition")
+                    tabScroller.CanvasPosition = Vector2.new(0, 0)
+                end
                 queueSegmentUpdate()
             else
                 local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
@@ -653,6 +695,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
         end
         connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
+        connect(mobileHeader:GetPropertyChangedSignal("AbsoluteSize"), function()
+            if state.deviceMode == "mobile" then updateTabCanvas() end
+        end)
         updateTabCanvas()
 
         local content = New("Frame", {
@@ -688,12 +733,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             mobileHeader.Visible = true
             bodyGroup.Position = UDim2.fromOffset(0, 52)
             bodyGroup.Size = UDim2.new(1, 0, 1, -52)
-            sidebar.Position = UDim2.fromOffset(0, 0)
-            sidebar.Size = UDim2.new(1, 0, 0, 56)
-            sidebarFill.Visible = false
+            sidebar.Visible = false
             sidebarDivider.Visible = false
-            tabScroller.Position = UDim2.fromOffset(12, 4)
-            tabScroller.Size = UDim2.new(1, -24, 0, 48)
+            tabScroller.Parent = mobileHeader
+            tabScroller.ZIndex = 25
             tabScroller.BackgroundColor3 = theme.Overlay
             tabScroller.BackgroundTransparency = 0
             tabScroller.ScrollingDirection = Enum.ScrollingDirection.X
@@ -701,8 +744,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             tabsHolder.Position = UDim2.fromOffset(4, 4)
             tabLayout.FillDirection = Enum.FillDirection.Horizontal
             tabLayout.Padding = UDim.new(0, 0)
-            content.Position = UDim2.fromOffset(0, 56)
-            content.Size = UDim2.new(1, 0, 1, -56)
+            content.Position = UDim2.fromOffset(0, 0)
+            content.Size = UDim2.fromScale(1, 1)
             for _, tab in ipairs(state.tabs) do
                 styleMobileTab(tab)
                 tab._setActive(tab == state.activeTab)
@@ -1477,6 +1520,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if state.deviceMode ~= "mobile" or state.destroyed or state.closed
                 or state.min or state.restoring or state.deviceTransitioning
                 or confirmActive or not inputRouter.IsPointer(input) then return end
+            if tabScroller.Parent == mobileHeader and tabScroller.Visible then
+                local position = tabScroller.AbsolutePosition
+                local size = tabScroller.AbsoluteSize
+                if input.Position.X >= position.X and input.Position.X <= position.X + size.X
+                    and input.Position.Y >= position.Y
+                    and input.Position.Y <= position.Y + size.Y then return end
+            end
 
             local startingPoint = input.Position
             local startingPosition = windowFrame.Position
@@ -1604,7 +1654,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         state.onMobileSegmentPress = function(tab, input)
             if state.deviceMode ~= "mobile" or state.deviceTransitioning
                 or state.closed or state.min or state.destroyed
-                or tab ~= state.activeTab or segmentDragInput then return end
+                or tab ~= state.activeTab or segmentDragInput
+                or tabScroller.ScrollingEnabled then return end
             if input.UserInputType ~= Enum.UserInputType.Touch
                 and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
             local x, width = tabGeometry(tab)
@@ -1671,7 +1722,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             segmentPreviewTab = nil
             state.mobileSegmentDragging = false
             segmentTargetX, segmentTargetWidth = nil, nil
-            tabScroller.ScrollingEnabled = true
+            tabScroller.ScrollingEnabled = tabScroller.CanvasSize.X.Offset >
+                tabScroller.Size.X.Offset + 0.5
             if moved then
                 state.mobileSuppressTabActivation = true
                 task.delay(0.1, function()
@@ -1697,7 +1749,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             segmentPreviewTab = nil
             state.mobileSegmentDragging = false
             segmentTargetX, segmentTargetWidth = nil, nil
-            tabScroller.ScrollingEnabled = true
+            tabScroller.ScrollingEnabled = tabScroller.CanvasSize.X.Offset >
+                tabScroller.Size.X.Offset + 0.5
             for _, tab in ipairs(state.tabs) do
                 tab._setActive(tab == state.activeTab)
             end
@@ -1840,6 +1893,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Window.Title = tostring(text or "")
             titleLbl.Text = Window.Title
             mobileTitle.Text = Window.Title
+            if state.deviceMode == "mobile" then updateTabCanvas() end
         end
 
         attachConfig(Reborn, Core, Window, state, config)
