@@ -3767,6 +3767,22 @@ local createWindow = (function()
             local logicalPillWidth = 0
             local morphingToPill = false
             local hoverGeneration = 0
+            local mobilePillPinned
+            local mobilePillDragging = false
+
+            local function clampMobilePill(centerX, topY)
+                local screen = physicalViewportSize()
+                local topLeft, bottomRight = safeArea()
+                local halfWidth = pillRestW / 2
+                local minX = topLeft.X + 12 + halfWidth
+                local maxX = math.max(minX, screen.X - bottomRight.X - 12 - halfWidth)
+                local minY = topLeft.Y + 12
+                local maxY = math.max(minY, screen.Y - bottomRight.Y - GEO.PillH - 12)
+                return Vector2.new(
+                    rnd(clamp(centerX, minX, maxX)),
+                    rnd(clamp(topY, minY, maxY))
+                )
+            end
 
             local function morphPosition(physicalWidth)
                 local viewport = physicalViewportSize()
@@ -3779,14 +3795,22 @@ local createWindow = (function()
 
             local function applyPillTarget(position)
                 if state.deviceMode == "mobile" then
-                    local topLeft = safeArea()
-                    position = UDim2.new(position.X.Scale, position.X.Offset,
-                        position.Y.Scale, math.max(position.Y.Offset, topLeft.Y + 12))
+                    if mobilePillDragging then return end
+                    local viewport = physicalViewportSize()
+                    local center = mobilePillPinned or Vector2.new(
+                        viewport.X * position.X.Scale + position.X.Offset,
+                        viewport.Y * position.Y.Scale + position.Y.Offset
+                    )
+                    center = clampMobilePill(center.X, center.Y)
+                    if mobilePillPinned then mobilePillPinned = center end
+                    position = UDim2.fromOffset(center.X, center.Y)
                 end
                 physicalPillTarget = position
                 pillTarget = position
                 if pill.Visible then
-                    tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
+                    if pill.Position ~= position then
+                        tween(pill, 0.20, { Position = position }, Enum.EasingStyle.Quint)
+                    end
                 else
                     pill.Position = position
                     if morphingToPill then
@@ -3798,7 +3822,14 @@ local createWindow = (function()
             local function setPillWidth(width)
                 logicalPillWidth = width
                 gui:SetAttribute("RebornPillHeight", GEO.PillH)
-                pillLayout.SetWidth(width)
+                if state.deviceMode == "mobile" and mobilePillPinned and width > 0 then
+                    pillLayout.SetWidth(0)
+                    if not mobilePillDragging then
+                        applyPillTarget(UDim2.fromOffset(mobilePillPinned.X, mobilePillPinned.Y))
+                    end
+                else
+                    pillLayout.SetWidth(width)
+                end
             end
             if camera then
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
@@ -3820,7 +3851,21 @@ local createWindow = (function()
                 pillHint.TextTransparency = 1
                 pill.BackgroundColor3 = theme.Surface
             end
+
+            local function configureMobilePill()
+                pillTitleText = "Tap to open"
+                pillTitleW = rnd(measureText(pillTitleText, 14, F.Semibold))
+                pillRestW = 24 + pillTitleW
+                pillTitle.Text = pillTitleText
+                pillTitle.TextSize = 14
+                pillTitle.Size = UDim2.fromOffset(pillTitleW, 18)
+                pillHint.Text = ""
+                pillHint.Visible = false
+                snapPillRest()
+            end
+
             pill.MouseEnter:Connect(function()
+                if state.deviceMode == "mobile" then return end
                 hoverGeneration = hoverGeneration + 1
                 local generation = hoverGeneration
                 if not state.min or not pill.Visible or state.destroyed then return end
@@ -3836,6 +3881,7 @@ local createWindow = (function()
                 tween(pill, 0.2, { BackgroundColor3 = theme.Overlay })
             end)
             pill.MouseLeave:Connect(function()
+                if state.deviceMode == "mobile" then return end
                 hoverGeneration = hoverGeneration + 1
                 if not state.min or not pill.Visible or state.destroyed then return end
                 setPillWidth(pillRestW)
@@ -4035,11 +4081,12 @@ local createWindow = (function()
                     morphingToPill = false
                     if not windowFrame.Visible then
                         local tw = (pill.Size.X.Offset + 2) / displayScale
-                        local center = (physicalViewportSize().X / 2 + pill.Position.X.Offset) / displayScale
-                        windowFrame.Position = UDim2.fromOffset(
-                            center - tw / 2,
-                            (pill.Position.Y.Offset - 1) / displayScale
-                        )
+                        local screen = physicalViewportSize()
+                        local center = (screen.X * pill.Position.X.Scale
+                            + pill.Position.X.Offset) / displayScale
+                        local top = (screen.Y * pill.Position.Y.Scale
+                            + pill.Position.Y.Offset - 1) / displayScale
+                        windowFrame.Position = UDim2.fromOffset(center - tw / 2, top)
                         windowFrame.Size = UDim2.fromOffset(tw, (GEO.PillH + 2) / displayScale)
                         windowFrame.Visible = true
                     end
@@ -4131,23 +4178,63 @@ local createWindow = (function()
             local pillHoldGen = 0
             local pillHoldFired = false
             pill.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                    pillHoldFired = false
-                    pillHoldGen = pillHoldGen + 1
-                    local gen = pillHoldGen
-                    task.delay(3, function()
-                        if gen ~= pillHoldGen or state.min ~= true or state.closed then return end
+                if input.UserInputType ~= Enum.UserInputType.MouseButton1
+                    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+                if not state.min or state.closed or state.destroyed then return end
+                pillHoldFired = false
+                pillHoldGen = pillHoldGen + 1
+
+                if state.deviceMode == "mobile" then
+                    local start = input.Position
+                    local viewport = physicalViewportSize()
+                    local origin = Vector2.new(
+                        viewport.X * pill.Position.X.Scale + pill.Position.X.Offset,
+                        viewport.Y * pill.Position.Y.Scale + pill.Position.Y.Offset
+                    )
+                    local moved = false
+                    inputRouter.Begin(pill, input, function(movement)
+                        if not state.min or state.destroyed then return end
+                        local delta = movement.Position - start
+                        if not moved and delta.Magnitude < 8 then return end
+                        if not moved then
+                            moved = true
+                            pillHoldFired = true
+                            mobilePillDragging = true
+                            mobilePillPinned = origin
+                            killTween(pill, "Position")
+                            pillLayout.SetWidth(0)
+                        end
+                        mobilePillPinned = clampMobilePill(origin.X + delta.X, origin.Y + delta.Y)
+                        pill.Position = UDim2.fromOffset(mobilePillPinned.X, mobilePillPinned.Y)
+                    end, function()
+                        if not moved then return end
                         pillHoldFired = true
-                        pillClear = not pillClear
-                        local bg = pillClear and 0.45 or 0
-                        local tx = pillClear and 0.4 or 0
-                        tween(pill, 0.5, { BackgroundTransparency = bg }, Enum.EasingStyle.Quint)
-                        tween(pillTitle, 0.5, { TextTransparency = tx }, Enum.EasingStyle.Quint)
-                        if pillHint.TextTransparency < 1 then
-                            tween(pillHint, 0.5, { TextTransparency = pillClear and 0.55 or 0 }, Enum.EasingStyle.Quint)
+                        mobilePillDragging = false
+                        if not state.destroyed and state.min and mobilePillPinned then
+                            mobilePillPinned = clampMobilePill(
+                                mobilePillPinned.X, mobilePillPinned.Y)
+                            physicalPillTarget = UDim2.fromOffset(
+                                mobilePillPinned.X, mobilePillPinned.Y)
+                            pillTarget = physicalPillTarget
+                            pill.Position = physicalPillTarget
                         end
                     end)
+                    return
                 end
+
+                local gen = pillHoldGen
+                task.delay(3, function()
+                    if gen ~= pillHoldGen or state.min ~= true or state.closed then return end
+                    pillHoldFired = true
+                    pillClear = not pillClear
+                    local bg = pillClear and 0.45 or 0
+                    local tx = pillClear and 0.4 or 0
+                    tween(pill, 0.5, { BackgroundTransparency = bg }, Enum.EasingStyle.Quint)
+                    tween(pillTitle, 0.5, { TextTransparency = tx }, Enum.EasingStyle.Quint)
+                    if pillHint.TextTransparency < 1 then
+                        tween(pillHint, 0.5, { TextTransparency = pillClear and 0.55 or 0 }, Enum.EasingStyle.Quint)
+                    end
+                end)
             end)
             inputRouter.OnEnded(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -4155,7 +4242,7 @@ local createWindow = (function()
                 end
             end)
             pill.Activated:Connect(function()
-                if not pillHoldFired then
+                if not pillHoldFired and not mobilePillDragging then
                     setMinimized(false)
                 end
             end)
@@ -4779,6 +4866,7 @@ local createWindow = (function()
                     windowFrame.Size = UDim2.fromOffset(W, H)
                     resizeInterface()
                     applyMobileLayout()
+                    configureMobilePill()
                     grip.Visible = false
                     windowFrame.Position = mobilePosition(lastViewport, W, H)
                     resetMorphContent()
