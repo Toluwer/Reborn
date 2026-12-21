@@ -389,7 +389,7 @@ return function(context, tabsHolder, content, popovers)
         tab._setActive = setActive
 
         function tab:SetColumns(n)
-            if n ~= 2 then return end
+            if state.deviceMode == "mobile" or n ~= 2 then return end
             if tab.Columns then return end
             pageList:Destroy()
             tab.Columns = {}

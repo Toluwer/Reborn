@@ -1475,7 +1475,7 @@ local createNavigation = (function()
             tab._setActive = setActive
 
             function tab:SetColumns(n)
-                if n ~= 2 then return end
+                if state.deviceMode == "mobile" or n ~= 2 then return end
                 if tab.Columns then return end
                 pageList:Destroy()
                 tab.Columns = {}
@@ -3101,7 +3101,7 @@ local createWindow = (function()
             end
 
             local desktop = option("Desktop", "monitor", 28, true)
-            option("Mobile", "smartphone", 222, false)
+            local mobile = option("Mobile", "smartphone", 222, true)
 
             local allowFit = true
             local function lockFit()
@@ -3118,7 +3118,7 @@ local createWindow = (function()
 
             connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
             fit()
-            return backdrop, desktop, card, cardScale,
+            return backdrop, desktop, mobile, card, cardScale,
                 selectorContent, cardOutline, cardCorner, lockFit
         end
 
@@ -3187,6 +3187,36 @@ local createWindow = (function()
                     viewport.Y * 0.88 / math.max(1, height)))
             end
 
+            local GuiService = game:GetService("GuiService")
+
+            local function safeArea()
+                local topLeft, bottomRight = GuiService:GetGuiInset()
+                return topLeft, bottomRight
+            end
+
+            local function mobileDimensions(physical)
+                local topLeft, bottomRight = safeArea()
+                local availableWidth = math.max(2, physical.X - topLeft.X - bottomRight.X - 24)
+                local availableHeight = math.max(2, physical.Y - topLeft.Y - bottomRight.Y - 24)
+                local portrait = physical.Y >= physical.X
+                local width = math.min(420, availableWidth, physical.X * (portrait and 0.94 or 0.56))
+                local height = math.min(620, availableHeight, physical.Y * (portrait and 0.72 or 0.77))
+                return math.max(2, math.floor(width)), math.max(2, math.floor(height))
+            end
+
+            local function mobilePosition(physical, width, height, desiredX, desiredY)
+                local topLeft, bottomRight = safeArea()
+                local left = topLeft.X + 12
+                local top = topLeft.Y + 12
+                local right = math.max(left, physical.X - bottomRight.X - width - 12)
+                local bottom = math.max(top, physical.Y - bottomRight.Y - height - 12)
+                local centeredX = (physical.X + topLeft.X - bottomRight.X - width) / 2
+                return UDim2.fromOffset(
+                    rnd(clamp(desiredX or centeredX, left, right)),
+                    rnd(clamp(desiredY or top, top, bottom))
+                )
+            end
+
             local lastViewport = physicalViewportSize()
             local displayScale = autoScale and fitScale(lastViewport, designWidth, designHeight) or 1
             local root = New("Frame", {
@@ -3224,6 +3254,7 @@ local createWindow = (function()
                 contentScale = 1,
                 deviceSelectionPending = true,
                 deviceTransitioning = false,
+                deviceMode = nil,
                 dragged  = false,
                 min      = false,
                 closed   = false,
@@ -3266,9 +3297,12 @@ local createWindow = (function()
             })
             local interfaceScaler = New("UIScale", { Scale = 1, Parent = interfaceLayer })
             local function resizeInterface()
-                local widthRatio = W / math.max(1, designWidth)
-                local heightRatio = H / math.max(1, designHeight)
-                local scale = math.max(0.01, math.min(widthRatio, heightRatio))
+                local scale = 1
+                if state.deviceMode ~= "mobile" then
+                    local widthRatio = W / math.max(1, designWidth)
+                    local heightRatio = H / math.max(1, designHeight)
+                    scale = math.max(0.01, math.min(widthRatio, heightRatio))
+                end
                 state.contentScale = scale
                 state.rootScale = displayScale
                 state.scale = displayScale * scale
@@ -3390,6 +3424,59 @@ local createWindow = (function()
             plusIcon.Visible = false
             local closeBtn = captionBtn(GEO.WinBtn, "x", true)
 
+            local mobileHeader = New("Frame", {
+                Name = "MobileHeader",
+                Size = UDim2.new(1, 0, 0, 52),
+                BackgroundTransparency = 1,
+                Visible = false,
+                ZIndex = 22,
+                Parent = interfaceLayer,
+            })
+            New("Frame", {
+                Position = UDim2.new(0, 0, 1, -1),
+                Size = UDim2.new(1, 0, 0, 1),
+                BackgroundColor3 = theme.Line,
+                BorderSizePixel = 0,
+                Parent = mobileHeader,
+            })
+            local mobileDragZone = New("Frame", {
+                Position = UDim2.fromOffset(0, 0),
+                Size = UDim2.new(1, -104, 1, 0),
+                BackgroundTransparency = 1,
+                Active = true,
+                Parent = mobileHeader,
+            })
+            local mobileTitle = New("TextLabel", {
+                Position = UDim2.fromOffset(18, 0),
+                Size = UDim2.new(1, -20, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = F.Semibold,
+                TextSize = 16,
+                TextColor3 = theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = tostring(config.Title or "Reborn"),
+                Parent = mobileDragZone,
+            })
+            local function mobileAction(offset, glyph)
+                local button = New("TextButton", {
+                    Position = UDim2.new(1, offset, 0, 0),
+                    Size = UDim2.fromOffset(52, 52),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Text = "",
+                    Parent = mobileHeader,
+                })
+                local graphic = icon(button, glyph, 20, theme.Text)
+                if graphic then
+                    graphic.Position = UDim2.new(0.5, -10, 0.5, -10)
+                end
+                return button
+            end
+            local mobileMinBtn = mobileAction(-104, "minus")
+            local mobileCloseBtn = mobileAction(-52, "x")
+
             local bodyGroup = New("Frame", {
                 Position = UDim2.new(0, 0, 0, GEO.Header),
                 Size = UDim2.new(1, 0, 1, -GEO.Header),
@@ -3416,7 +3503,7 @@ local createWindow = (function()
             connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
                 sidebarCorner.CornerRadius = faceCorner.CornerRadius
             end)
-            New("Frame", {
+            local sidebarDivider = New("Frame", {
                 Position = UDim2.new(0, GEO.Sidebar, 0, 0),
                 Size = UDim2.new(0, 1, 1, 0),
                 BackgroundColor3 = theme.Line,
@@ -3444,9 +3531,15 @@ local createWindow = (function()
             })
             local tabLayout = list(tabsHolder, 3)
             local function updateTabCanvas()
-                local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
-                tabsHolder.Size = UDim2.new(1, -20, 0, height)
-                tabScroller.CanvasSize = UDim2.fromOffset(0, height)
+                if state.deviceMode == "mobile" then
+                    local width = tabLayout.AbsoluteContentSize.X / math.max(0.01, state.scale)
+                    tabsHolder.Size = UDim2.fromOffset(width, 44)
+                    tabScroller.CanvasSize = UDim2.fromOffset(width, 0)
+                else
+                    local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
+                    tabsHolder.Size = UDim2.new(1, -20, 0, height)
+                    tabScroller.CanvasSize = UDim2.fromOffset(0, height)
+                end
             end
             connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
             updateTabCanvas()
@@ -3459,6 +3552,61 @@ local createWindow = (function()
                 ClipsDescendants = true,
                 Parent = bodyGroup,
             })
+
+            local function styleMobileTab(tab)
+                local button = tab.Button
+                local width = math.max(76, math.min(190,
+                    math.ceil(measureText(tostring(tab.Name or "Tab"), 13, F.Medium)) + 34))
+                button.Size = UDim2.fromOffset(width, 44)
+                button.TextXAlignment = Enum.TextXAlignment.Center
+                for _, child in ipairs(button:GetChildren()) do
+                    if child:IsA("ImageLabel") then
+                        child.Visible = false
+                    elseif child:IsA("UIPadding") then
+                        child.PaddingLeft = UDim.new(0, 10)
+                        child.PaddingRight = UDim.new(0, 10)
+                    end
+                end
+                if tab.Columns then
+                    local columns = tab.Columns
+                    tab.Columns = nil
+                    tab._nextCol = 1
+                    tab._pageList = list(tab.Page, GEO.SectionGap)
+                    for _, section in ipairs(state.sections) do
+                        if section._tab == tab then
+                            section.Frame.Parent = tab.Page
+                        end
+                    end
+                    for _, column in ipairs(columns) do
+                        column:Destroy()
+                    end
+                end
+            end
+
+            local function applyMobileLayout()
+                header.Visible = false
+                mobileHeader.Visible = true
+                grip.Visible = false
+                bodyGroup.Position = UDim2.fromOffset(0, 52)
+                bodyGroup.Size = UDim2.new(1, 0, 1, -52)
+                sidebar.Position = UDim2.fromOffset(0, 0)
+                sidebar.Size = UDim2.new(1, 0, 0, 52)
+                sidebarFill.Visible = false
+                sidebarDivider.Visible = false
+                tabScroller.Position = UDim2.fromOffset(12, 4)
+                tabScroller.Size = UDim2.new(1, -24, 0, 44)
+                tabScroller.ScrollingDirection = Enum.ScrollingDirection.X
+                tabScroller.ScrollBarThickness = 0
+                tabsHolder.Position = UDim2.fromOffset(0, 0)
+                tabLayout.FillDirection = Enum.FillDirection.Horizontal
+                tabLayout.Padding = UDim.new(0, 6)
+                content.Position = UDim2.fromOffset(0, 52)
+                content.Size = UDim2.new(1, 0, 1, -52)
+                for _, tab in ipairs(state.tabs) do
+                    styleMobileTab(tab)
+                end
+                updateTabCanvas()
+            end
 
             local pillTitleText = tostring(config.Title or "Reborn")
             local pillTitleW = rnd(measureText(pillTitleText, 13, F.Semibold))
@@ -3528,6 +3676,11 @@ local createWindow = (function()
             end
 
             local function applyPillTarget(position)
+                if state.deviceMode == "mobile" then
+                    local topLeft = safeArea()
+                    position = UDim2.new(position.X.Scale, position.X.Offset,
+                        position.Y.Scale, math.max(position.Y.Offset, topLeft.Y + 12))
+                end
                 physicalPillTarget = position
                 pillTarget = position
                 if pill.Visible then
@@ -3592,7 +3745,7 @@ local createWindow = (function()
 
             local toastLayer
 
-            dragZone.InputBegan:Connect(function(input)
+            local function beginDrag(input)
                 if state.closed or state.min or state.restoring or not inputRouter.IsPointer(input) then return end
                 local start = input.Position
                 local origin = windowFrame.Position
@@ -3600,13 +3753,20 @@ local createWindow = (function()
                     killTween(windowFrame, "Position")
                     local viewport = viewportSize()
                     local delta = (movement.Position - start) / displayScale
-                    local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
-                    local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
-                    windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
+                    if state.deviceMode == "mobile" then
+                        windowFrame.Position = mobilePosition(physicalViewportSize(), W, H,
+                            origin.X.Offset + delta.X, origin.Y.Offset + delta.Y)
+                    else
+                        local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
+                        local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
+                        windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
+                    end
                 end) then return end
                 state.dragged = true
                 killTween(windowFrame, "Position")
-            end)
+            end
+            dragZone.InputBegan:Connect(beginDrag)
+            mobileDragZone.InputBegan:Connect(beginDrag)
 
             local popovers = createPopovers(Core, Theme, state, root, windowFrame, connect)
             local closeAllPops = popovers.CloseAll
@@ -3632,7 +3792,8 @@ local createWindow = (function()
                 tween(gripIcon, 0.12, { ImageColor3 = theme.TextFaint })
             end)
             grip.InputBegan:Connect(function(input)
-                if state.closed or state.min or state.restoring or not inputRouter.IsPointer(input) then return end
+                if state.deviceMode == "mobile" or state.closed or state.min or state.restoring
+                    or not inputRouter.IsPointer(input) then return end
                 local start = input.Position
                 local width = windowFrame.Size.X.Offset
                 local height = windowFrame.Size.Y.Offset
@@ -3652,12 +3813,15 @@ local createWindow = (function()
 
             local morphGeneration = 0
             local headerFade = Core.fade(header)
+            local mobileHeaderFade = Core.fade(mobileHeader)
             local bodyFade = Core.fade(bodyGroup)
 
             local function resetMorphContent()
                 headerFade.Reset()
+                mobileHeaderFade.Reset()
                 bodyFade.Reset()
-                header.Visible = true
+                header.Visible = state.deviceMode ~= "mobile"
+                mobileHeader.Visible = state.deviceMode == "mobile"
                 bodyGroup.Visible = true
             end
 
@@ -3671,6 +3835,7 @@ local createWindow = (function()
                     end)
                 end
                 fadePart(header, headerFade)
+                fadePart(mobileHeader, mobileHeaderFade)
                 fadePart(bodyGroup, bodyFade)
             end
 
@@ -3681,7 +3846,11 @@ local createWindow = (function()
                     part.Visible = true
                     fade.Play(0, 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
                 end
-                revealPart(header, headerFade)
+                if state.deviceMode == "mobile" then
+                    revealPart(mobileHeader, mobileHeaderFade)
+                else
+                    revealPart(header, headerFade)
+                end
                 revealPart(bodyGroup, bodyFade)
             end
 
@@ -3724,8 +3893,10 @@ local createWindow = (function()
                             if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
                                 morphingToPill = false
                                 header.Visible = false
+                                mobileHeader.Visible = false
                                 bodyGroup.Visible = false
                                 headerFade.Reset()
+                                mobileHeaderFade.Reset()
                                 bodyFade.Reset()
                                 local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
                                 local y = windowFrame.Position.Y.Offset + 1 / displayScale
@@ -3744,11 +3915,14 @@ local createWindow = (function()
                     end)
                 else
                     windowFrame.Interactable = false
-                    local revealNow = windowFrame.Visible and header.Visible and bodyGroup.Visible and windowFrame.Size.Y.Offset >= H * 0.65
+                    local revealNow = windowFrame.Visible and (header.Visible or mobileHeader.Visible)
+                        and bodyGroup.Visible and windowFrame.Size.Y.Offset >= H * 0.65
                     if not revealNow then
                         header.Visible = false
+                        mobileHeader.Visible = false
                         bodyGroup.Visible = false
                         headerFade.Reset()
+                        mobileHeaderFade.Reset()
                         bodyFade.Reset()
                     end
                     minIcon.Visible = true
@@ -3790,7 +3964,7 @@ local createWindow = (function()
                         if generation == morphGeneration and not state.destroyed and not state.closed then
                             state.restoring = false
                             resetMorphContent()
-                            grip.Visible = true
+                            grip.Visible = state.deviceMode ~= "mobile"
                             windowFrame.Interactable = true
                             refreshDisplay()
                         end
@@ -3812,7 +3986,7 @@ local createWindow = (function()
                     state.min = false
                     state.restoring = false
                     pill.Visible = false
-                    grip.Visible = true
+                    grip.Visible = state.deviceMode ~= "mobile"
                     resetMorphContent()
                     minIcon.Visible = true
                     plusIcon.Visible = false
@@ -3847,6 +4021,9 @@ local createWindow = (function()
 
             minBtn.Activated:Connect(function()
                 setMinimized(not state.min)
+            end)
+            mobileMinBtn.Activated:Connect(function()
+                setMinimized(true)
             end)
 
             local pillHoldGen = 0
@@ -4094,6 +4271,7 @@ local createWindow = (function()
             end
 
             closeBtn.Activated:Connect(showConfirm)
+            mobileCloseBtn.Activated:Connect(showConfirm)
 
             local context = createComponentContext(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers)
 
@@ -4127,7 +4305,8 @@ local createWindow = (function()
                     return
                 end
                 local physical = physicalViewportSize()
-                local nextScale = autoScale and fitScale(physical, designWidth, designHeight) or 1
+                local nextScale = state.deviceMode == "mobile" and 1
+                    or (autoScale and fitScale(physical, designWidth, designHeight) or 1)
                 if not force and physical == lastViewport and nextScale == displayScale then return end
                 local previousViewport = lastViewport / displayScale
                 lastViewport = physical
@@ -4139,6 +4318,31 @@ local createWindow = (function()
                 root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
                 scaler.Scale = displayScale
                 local viewport = physical / displayScale
+                if state.deviceMode == "mobile" then
+                    W, H = mobileDimensions(physical)
+                    if not state.min then
+                        windowFrame.Size = UDim2.fromOffset(W, H)
+                    end
+                    resizeInterface()
+                    local saved = state.min and state.minPos or nil
+                    local previous = saved or windowFrame.Position
+                    local desiredX = state.dragged and (saved and saved.x or previous.X.Offset) or nil
+                    local desiredY = state.dragged and (saved and saved.y or previous.Y.Offset) or nil
+                    local position = mobilePosition(physical, W, H, desiredX, desiredY)
+                    if state.min and saved then
+                        saved.x, saved.y = position.X.Offset, position.Y.Offset
+                    else
+                        killTween(windowFrame, "Position")
+                        windowFrame.Position = position
+                    end
+                    updateTabCanvas()
+                    setPillWidth(logicalPillWidth)
+                    if state.min then
+                        pillLayout.Refresh()
+                        applyPillTarget(physicalPillTarget)
+                    end
+                    return
+                end
                 local maxWidth = math.max(2, math.floor(viewport.X * 0.96 / 2) * 2)
                 local maxHeight = math.max(2, math.floor(viewport.Y * 0.88 / 2) * 2)
                 if W > maxWidth or H > maxHeight then
@@ -4173,7 +4377,12 @@ local createWindow = (function()
             end
 
             function Window:Tab(name, iconName)
-                return addTab(name, iconName)
+                local tab = addTab(name, iconName)
+                if state.deviceMode == "mobile" then
+                    styleMobileTab(tab)
+                    updateTabCanvas()
+                end
+                return tab
             end
 
             function Window:SetAutoScale(enabled)
@@ -4199,6 +4408,7 @@ local createWindow = (function()
             function Window:SetTitle(text)
                 Window.Title = tostring(text or "")
                 titleLbl.Text = Window.Title
+                mobileTitle.Text = Window.Title
             end
 
             attachConfig(Reborn, Core, Window, state, config)
@@ -4272,16 +4482,31 @@ local createWindow = (function()
             windowFrame.Visible = false
             windowFrame.Interactable = false
 
-            local deviceSelector, desktopOption, selectorCard, selectorScale,
+            local deviceSelector, desktopOption, mobileOption, selectorCard, selectorScale,
                 selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
                 createDeviceSelector(gui, theme, physicalViewportSize, connect)
 
-            desktopOption.Activated:Connect(function()
+            local function selectDevice(mode)
                 if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
                 state.deviceSelectionPending = false
                 state.deviceTransitioning = true
+                state.deviceMode = mode
                 desktopOption.Interactable = false
+                mobileOption.Interactable = false
                 lockSelectorFit()
+
+                if mode == "mobile" then
+                    displayScale = 1
+                    root.Size = UDim2.fromScale(1, 1)
+                    scaler.Scale = 1
+                    lastViewport = physicalViewportSize()
+                    W, H = mobileDimensions(lastViewport)
+                    windowFrame.Size = UDim2.fromOffset(W, H)
+                    resizeInterface()
+                    applyMobileLayout()
+                    windowFrame.Position = mobilePosition(lastViewport, W, H)
+                    resetMorphContent()
+                end
 
                 local selectorFade = Core.fade(selectorContent)
                 selectorFade.Play(1, 0.23, Enum.EasingStyle.Quad,
@@ -4327,6 +4552,13 @@ local createWindow = (function()
                                 end)
                         end)
                     end)
+            end
+
+            desktopOption.Activated:Connect(function()
+                selectDevice("desktop")
+            end)
+            mobileOption.Activated:Connect(function()
+                selectDevice("mobile")
             end)
 
             gui.Destroying:Connect(cleanup)
