@@ -3218,9 +3218,10 @@ local createWindow = (function()
                 local topLeft, bottomRight = safeArea()
                 local availableWidth = math.max(2, physical.X - topLeft.X - bottomRight.X - 24)
                 local availableHeight = math.max(2, physical.Y - topLeft.Y - bottomRight.Y - 24)
-                local portrait = physical.Y >= physical.X
-                local width = math.min(420, availableWidth, physical.X * (portrait and 0.94 or 0.56))
-                local height = math.min(620, availableHeight, physical.Y * (portrait and 0.72 or 0.77))
+                local landscape = physical.X >= physical.Y
+                local width = math.min(820, availableWidth, physical.X * (landscape and 0.78 or 0.94))
+                local height = math.min(500, availableHeight,
+                    physical.Y * (landscape and 0.78 or 0.70), width * 0.70)
                 return math.max(2, math.floor(width)), math.max(2, math.floor(height))
             end
 
@@ -3466,14 +3467,14 @@ local createWindow = (function()
             })
             local mobileDragZone = New("Frame", {
                 Position = UDim2.fromOffset(0, 0),
-                Size = UDim2.new(1, -104, 1, 0),
+                Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
                 Active = true,
                 Parent = mobileHeader,
             })
             local mobileTitle = New("TextLabel", {
                 Position = UDim2.fromOffset(18, 0),
-                Size = UDim2.new(1, -20, 1, 0),
+                Size = UDim2.new(0.38, -12, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 16,
@@ -3483,24 +3484,19 @@ local createWindow = (function()
                 Text = tostring(config.Title or "Reborn"),
                 Parent = mobileDragZone,
             })
-            local function mobileAction(offset, glyph)
-                local button = New("TextButton", {
-                    Position = UDim2.new(1, offset, 0, 0),
-                    Size = UDim2.fromOffset(52, 52),
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    AutoButtonColor = false,
-                    Text = "",
-                    Parent = mobileHeader,
-                })
-                local graphic = icon(button, glyph, 20, theme.Text)
-                if graphic then
-                    graphic.Position = UDim2.new(0.5, -10, 0.5, -10)
-                end
-                return button
-            end
-            local mobileMinBtn = mobileAction(-104, "minus")
-            local mobileCloseBtn = mobileAction(-52, "x")
+            local mobileGestureHint = New("TextLabel", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -16, 0.5, 0),
+                Size = UDim2.new(0.62, -10, 0, 20),
+                BackgroundTransparency = 1,
+                FontFace = F.Medium,
+                TextSize = 12,
+                TextColor3 = theme.TextMuted,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = "Double tap to minimize   Hold to close",
+                Parent = mobileDragZone,
+            })
 
             local bodyGroup = New("Frame", {
                 Position = UDim2.new(0, 0, 0, GEO.Header),
@@ -3924,7 +3920,6 @@ local createWindow = (function()
                 killTween(windowFrame, "Position")
             end
             dragZone.InputBegan:Connect(beginDrag)
-            mobileDragZone.InputBegan:Connect(beginDrag)
 
             local popovers = createPopovers(Core, Theme, state, root, windowFrame, connect)
             local closeAllPops = popovers.CloseAll
@@ -4180,9 +4175,6 @@ local createWindow = (function()
 
             minBtn.Activated:Connect(function()
                 setMinimized(not state.min)
-            end)
-            mobileMinBtn.Activated:Connect(function()
-                setMinimized(true)
             end)
 
             local pillHoldGen = 0
@@ -4470,7 +4462,67 @@ local createWindow = (function()
             end
 
             closeBtn.Activated:Connect(showConfirm)
-            mobileCloseBtn.Activated:Connect(showConfirm)
+
+            local mobileLastTapTime = 0
+            local mobileLastTapPosition
+            local mobileGestureGeneration = 0
+            mobileDragZone.InputBegan:Connect(function(input)
+                if state.deviceMode ~= "mobile" or state.destroyed or state.closed
+                    or state.min or state.restoring or state.deviceTransitioning
+                    or confirmActive or not inputRouter.IsPointer(input) then return end
+
+                local startingPoint = input.Position
+                local startingPosition = windowFrame.Position
+                local moved = false
+                local held = false
+
+                if not inputRouter.Begin(mobileDragZone, input, function(movement)
+                    local delta = movement.Position - startingPoint
+                    if not moved and delta.Magnitude < 9 then return end
+                    if not moved then
+                        moved = true
+                        mobileGestureGeneration = mobileGestureGeneration + 1
+                        mobileLastTapTime = 0
+                        mobileLastTapPosition = nil
+                        state.dragged = true
+                        killTween(windowFrame, "Position")
+                    end
+                    windowFrame.Position = mobilePosition(physicalViewportSize(), W, H,
+                        startingPosition.X.Offset + delta.X / displayScale,
+                        startingPosition.Y.Offset + delta.Y / displayScale)
+                end, function()
+                    mobileGestureGeneration = mobileGestureGeneration + 1
+                    if moved or held or state.destroyed or state.closed or state.min
+                        or confirmActive then return end
+                    local now = os.clock()
+                    if mobileLastTapPosition and now - mobileLastTapTime <= 0.34
+                        and (startingPoint - mobileLastTapPosition).Magnitude <= 28 then
+                        mobileLastTapTime = 0
+                        mobileLastTapPosition = nil
+                        setMinimized(true)
+                    else
+                        mobileLastTapTime = now
+                        mobileLastTapPosition = startingPoint
+                    end
+                end) then return end
+
+                mobileGestureGeneration = mobileGestureGeneration + 1
+                local generation = mobileGestureGeneration
+                task.delay(0.7, function()
+                    if generation ~= mobileGestureGeneration or moved or held
+                        or state.destroyed or state.closed or state.min
+                        or state.deviceMode ~= "mobile" or confirmActive then return end
+                    held = true
+                    mobileLastTapTime = 0
+                    mobileLastTapPosition = nil
+                    showConfirm()
+                end)
+            end)
+            connect(UserInputService.WindowFocusReleased, function()
+                mobileGestureGeneration = mobileGestureGeneration + 1
+                mobileLastTapTime = 0
+                mobileLastTapPosition = nil
+            end)
 
             local context = createComponentContext(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers)
 
