@@ -32,7 +32,6 @@ local F = {
 local GEO = {
     WindowMaxW   = 700,
     WindowMaxH   = 530,
-    ControlMaxW  = 360,
     WindowRadius = 8,
     Header       = 36,
     HeaderPad    = 14,

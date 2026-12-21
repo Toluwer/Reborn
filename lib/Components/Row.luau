@@ -15,15 +15,12 @@ return function(ctx)
         local gap = tonumber(cfg.Gap) or GEO.GridGap
         if gap ~= gap or math.abs(gap) == math.huge then gap = GEO.GridGap end
         gap = math.max(0, gap)
-        local width = ctx.toWidth(cfg.Width, nil)
         local container = New("Frame", {
-            Size = width and UDim2.new(width.Scale, width.Offset, 0, GEO.RowH)
-                or UDim2.new(1, 0, 0, GEO.RowH),
+            Size = UDim2.new(1, 0, 0, GEO.RowH),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = section.Rows,
         })
-        if not width then ctx.constrainWidth(container) end
         New("UIListLayout", {
             Padding = UDim.new(0, gap),
             SortOrder = Enum.SortOrder.LayoutOrder,

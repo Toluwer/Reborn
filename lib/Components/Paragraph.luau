@@ -9,10 +9,8 @@ return function(ctx)
 
     local function addParagraph(section, cfg)
         cfg = cfg or {}
-        local width = ctx.toWidth(cfg.Width, nil)
         local lbl = New("TextLabel", {
-            Size = width and UDim2.new(width.Scale, width.Offset, 0, 0)
-                or UDim2.new(1, 0, 0, 0),
+            Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             FontFace = F.Regular,
@@ -25,7 +23,6 @@ return function(ctx)
             Text = tostring(cfg.Text or ""),
             Parent = section.Rows,
         })
-        if not width then ctx.constrainWidth(lbl) end
         padding(lbl, 5, GEO.RowPad, 5, GEO.RowPad)
         registerSearch(lbl, cfg.Text, section)
         local p = { Label = lbl }

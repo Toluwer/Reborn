@@ -40,7 +40,6 @@ return function(context, tabsHolder, content, popovers)
             BackgroundTransparency = 1,
             Parent = parent,
         })
-        context.constrainWidth(sec)
 
         list(sec, GEO.SectionHeadGap)
 
