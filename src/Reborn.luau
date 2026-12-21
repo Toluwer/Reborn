@@ -4937,27 +4937,57 @@ local createWindow = (function()
                 state.deviceMode = mode
                 desktopOption.Interactable = false
                 mobileOption.Interactable = false
+                deviceSelector.Interactable = false
+                deviceSelector.Active = false
                 lockSelectorFit()
 
+                local finished = false
+                local interfaceFade
+                local function finishSelection(recover)
+                    if finished or state.destroyed or not windowFrame.Parent then return end
+                    finished = true
+                    if recover and interfaceFade then interfaceFade.Reset() end
+                    if deviceSelector.Parent then deviceSelector:Destroy() end
+                    windowFrame.Visible = true
+                    windowFrame.Interactable = true
+                    state.deviceTransitioning = false
+                    state.mobileControlsReady = state.deviceMode == "mobile"
+                    for _, kb in ipairs(state.keybinds) do
+                        if kb._setMobileMode then kb._setMobileMode() end
+                    end
+                    refreshDisplay(true)
+                end
+
+                task.delay(1.65, function()
+                    finishSelection(true)
+                end)
+
                 if mode == "mobile" then
-                    displayScale = 1
-                    root.Size = UDim2.fromScale(1, 1)
-                    scaler.Scale = 1
-                    lastViewport = physicalViewportSize()
-                    W, H = mobileDimensions(lastViewport)
-                    windowFrame.Size = UDim2.fromOffset(W, H)
-                    resizeInterface()
-                    applyMobileLayout()
-                    configureMobilePill()
-                    grip.Visible = false
-                    windowFrame.Position = mobilePosition(lastViewport, W, H)
-                    resetMorphContent()
+                    local ready, failure = pcall(function()
+                        displayScale = 1
+                        root.Size = UDim2.fromScale(1, 1)
+                        scaler.Scale = 1
+                        lastViewport = physicalViewportSize()
+                        W, H = mobileDimensions(lastViewport)
+                        windowFrame.Size = UDim2.fromOffset(W, H)
+                        resizeInterface()
+                        applyMobileLayout()
+                        configureMobilePill()
+                        grip.Visible = false
+                        windowFrame.Position = mobilePosition(lastViewport, W, H)
+                        resetMorphContent()
+                    end)
+                    if not ready then
+                        warn("[Reborn] Mobile initialization failed: " .. tostring(failure))
+                        finishSelection(true)
+                        return
+                    end
                 end
 
                 local selectorFade = Core.fade(selectorContent)
                 selectorFade.Play(1, 0.23, Enum.EasingStyle.Quad,
                     Enum.EasingDirection.InOut, function()
-                        if state.destroyed or not deviceSelector.Parent then return end
+                        if finished or state.destroyed or not deviceSelector.Parent then return end
                         selectorContent.Visible = false
 
                         local physicalSize = Vector2.new(W, H) * displayScale
@@ -4983,22 +5013,15 @@ local createWindow = (function()
                         }, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
 
                         completed(morph, function()
-                            if state.destroyed or not deviceSelector.Parent then return end
-                            local interfaceFade = Core.fade(interfaceLayer)
+                            if finished or state.destroyed or not deviceSelector.Parent then return end
+                            interfaceFade = Core.fade(interfaceLayer)
                             interfaceFade.Set(1)
                             windowFrame.Visible = true
                             windowFrame.Interactable = false
                             deviceSelector:Destroy()
                             interfaceFade.Play(0, 0.3, Enum.EasingStyle.Sine,
                                 Enum.EasingDirection.Out, function()
-                                    if state.destroyed or not windowFrame.Parent then return end
-                                    state.deviceTransitioning = false
-                                    state.mobileControlsReady = state.deviceMode == "mobile"
-                                    for _, kb in ipairs(state.keybinds) do
-                                        if kb._setMobileMode then kb._setMobileMode() end
-                                    end
-                                    windowFrame.Interactable = true
-                                    refreshDisplay(true)
+                                    finishSelection(false)
                                 end)
                         end)
                     end)
