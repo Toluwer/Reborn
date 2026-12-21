@@ -627,7 +627,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local function applyMobileLayout()
             header.Visible = false
             mobileHeader.Visible = true
-            grip.Visible = false
             bodyGroup.Position = UDim2.fromOffset(0, 52)
             bodyGroup.Size = UDim2.new(1, 0, 1, -52)
             sidebar.Position = UDim2.fromOffset(0, 0)
@@ -1545,6 +1544,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 windowFrame.Size = UDim2.fromOffset(W, H)
                 resizeInterface()
                 applyMobileLayout()
+                grip.Visible = false
                 windowFrame.Position = mobilePosition(lastViewport, W, H)
                 resetMorphContent()
             end
