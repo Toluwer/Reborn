@@ -3618,6 +3618,15 @@ local createWindow = (function()
                 end)
             end
 
+            local content = New("Frame", {
+                Position = UDim2.new(0, GEO.Sidebar + 1, 0, 0),
+                Size = UDim2.new(1, -(GEO.Sidebar + 1), 1, 0),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ClipsDescendants = true,
+                Parent = bodyGroup,
+            })
+
             local function updateTabCanvas()
                 if state.deviceMode == "mobile" then
                     local count = #state.tabs
@@ -3658,14 +3667,6 @@ local createWindow = (function()
             end)
             updateTabCanvas()
 
-                    local content = New("Frame", {
-                Position = UDim2.new(0, GEO.Sidebar + 1, 0, 0),
-                Size = UDim2.new(1, -(GEO.Sidebar + 1), 1, 0),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ClipsDescendants = true,
-                Parent = bodyGroup,
-            })
 
             local function styleMobileTab(tab)
                 local button = tab.Button
