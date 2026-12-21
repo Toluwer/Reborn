@@ -1350,6 +1350,7 @@ local createNavigation = (function()
             state.activeTab = tab
             if previous then previous._setActive(false) end
             tab._setActive(true)
+            if state.onTabSelected then state.onTabSelected(tab) end
 
             if not outgoing then
                 tab.Page.Visible = true
@@ -1448,12 +1449,20 @@ local createNavigation = (function()
             local hovered = false
             local selected = false
             local function render()
-                local foreground = (selected or hovered) and theme.Text or theme.TextMuted
-                tween(btn, 0.12, {
-                    BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
-                    BackgroundTransparency = (selected or hovered) and 0 or 1,
-                    TextColor3 = foreground,
-                })
+                local foreground = (selected or (hovered and state.deviceMode ~= "mobile"))
+                    and theme.Text or theme.TextMuted
+                if state.deviceMode == "mobile" then
+                    killTween(btn, "BackgroundTransparency")
+                    killTween(btn, "BackgroundColor3")
+                    btn.BackgroundTransparency = 1
+                    tween(btn, 0.10, { TextColor3 = foreground })
+                else
+                    tween(btn, 0.12, {
+                        BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
+                        BackgroundTransparency = (selected or hovered) and 0 or 1,
+                        TextColor3 = foreground,
+                    })
+                end
                 if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
                 btn.FontFace = selected and F.Semibold or F.Medium
             end
@@ -1470,9 +1479,18 @@ local createNavigation = (function()
                 render()
             end)
             btn.Activated:Connect(function()
-                switchTab(tab)
+                if not state.mobileSuppressTabActivation then
+                    switchTab(tab)
+                end
+            end)
+            btn.InputBegan:Connect(function(input)
+                if state.onMobileSegmentPress then state.onMobileSegmentPress(tab, input) end
             end)
             tab._setActive = setActive
+
+            function tab:Select()
+                switchTab(tab)
+            end
 
             function tab:SetColumns(n)
                 if state.deviceMode == "mobile" or n ~= 2 then return end
@@ -3523,18 +3541,81 @@ local createWindow = (function()
                 CanvasSize = UDim2.fromOffset(0, 0),
                 Parent = sidebar,
             })
+            corner(tabScroller, 24)
             local tabsHolder = New("Frame", {
                 Position = UDim2.fromOffset(10, 0),
                 Size = UDim2.new(1, -20, 0, 0),
                 BackgroundTransparency = 1,
+                ZIndex = 3,
                 Parent = tabScroller,
             })
             local tabLayout = list(tabsHolder, 3)
+            local segmentIndicator = New("Frame", {
+                Name = "MobileSelection",
+                Position = UDim2.fromOffset(4, 4),
+                Size = UDim2.fromOffset(0, 40),
+                BackgroundColor3 = theme.LineStrong,
+                BorderSizePixel = 0,
+                Visible = false,
+                ZIndex = 2,
+                Parent = tabScroller,
+            })
+            corner(segmentIndicator, 20)
+            local indicatorBorder = New("UIStroke", {
+                Color = theme.Text,
+                Thickness = 1,
+                Transparency = 0.93,
+                Parent = segmentIndicator,
+            })
+            local function tabGeometry(tab)
+                if not tab or not tab.Button or not tab.Button.Parent then return nil end
+                return tabsHolder.Position.X.Offset + tab.Button.Position.X.Offset,
+                    tab.Button.Size.X.Offset
+            end
+            local function syncSegmentIndicator(animated)
+                if state.deviceMode ~= "mobile" then
+                    segmentIndicator.Visible = false
+                    return
+                end
+                if state.mobileSegmentDragging then return end
+                local x, width = tabGeometry(state.activeTab)
+                if not x or width <= 0 then
+                    segmentIndicator.Visible = false
+                    return
+                end
+                local targetPosition = UDim2.fromOffset(x, 4)
+                local targetSize = UDim2.fromOffset(width, 40)
+                local wasVisible = segmentIndicator.Visible
+                segmentIndicator.Visible = true
+                if animated and wasVisible then
+                    tween(segmentIndicator, 0.32, {
+                        Position = targetPosition,
+                        Size = targetSize,
+                    }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                else
+                    killTween(segmentIndicator, "Position")
+                    killTween(segmentIndicator, "Size")
+                    segmentIndicator.Position = targetPosition
+                    segmentIndicator.Size = targetSize
+                end
+            end
+
+            local segmentUpdateQueued = false
+            local function queueSegmentUpdate()
+                if segmentUpdateQueued then return end
+                segmentUpdateQueued = true
+                task.defer(function()
+                    segmentUpdateQueued = false
+                    if not state.destroyed then syncSegmentIndicator(false) end
+                end)
+            end
+
             local function updateTabCanvas()
                 if state.deviceMode == "mobile" then
                     local width = tabLayout.AbsoluteContentSize.X / math.max(0.01, state.scale)
-                    tabsHolder.Size = UDim2.fromOffset(width, 44)
-                    tabScroller.CanvasSize = UDim2.fromOffset(width, 0)
+                    tabsHolder.Size = UDim2.fromOffset(width, 40)
+                    tabScroller.CanvasSize = UDim2.fromOffset(width + 8, 0)
+                    queueSegmentUpdate()
                 else
                     local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
                     tabsHolder.Size = UDim2.new(1, -20, 0, height)
@@ -3555,9 +3636,12 @@ local createWindow = (function()
 
             local function styleMobileTab(tab)
                 local button = tab.Button
-                local width = math.max(76, math.min(190,
-                    math.ceil(measureText(tostring(tab.Name or "Tab"), 13, F.Medium)) + 34))
-                button.Size = UDim2.fromOffset(width, 44)
+                local width = math.max(84, math.min(220,
+                    math.ceil(measureText(tostring(tab.Name or "Tab"), 16, F.Semibold)) + 36))
+                button.Size = UDim2.fromOffset(width, 40)
+                button.TextSize = 16
+                button.ZIndex = 4
+                button.BackgroundTransparency = 1
                 button.TextXAlignment = Enum.TextXAlignment.Center
                 for _, child in ipairs(button:GetChildren()) do
                     if child:IsA("ImageLabel") then
@@ -3589,22 +3673,25 @@ local createWindow = (function()
                 bodyGroup.Position = UDim2.fromOffset(0, 52)
                 bodyGroup.Size = UDim2.new(1, 0, 1, -52)
                 sidebar.Position = UDim2.fromOffset(0, 0)
-                sidebar.Size = UDim2.new(1, 0, 0, 52)
+                sidebar.Size = UDim2.new(1, 0, 0, 56)
                 sidebarFill.Visible = false
                 sidebarDivider.Visible = false
                 tabScroller.Position = UDim2.fromOffset(12, 4)
-                tabScroller.Size = UDim2.new(1, -24, 0, 44)
+                tabScroller.Size = UDim2.new(1, -24, 0, 48)
+                tabScroller.BackgroundColor3 = theme.Overlay
+                tabScroller.BackgroundTransparency = 0
                 tabScroller.ScrollingDirection = Enum.ScrollingDirection.X
                 tabScroller.ScrollBarThickness = 0
-                tabsHolder.Position = UDim2.fromOffset(0, 0)
+                tabsHolder.Position = UDim2.fromOffset(4, 4)
                 tabLayout.FillDirection = Enum.FillDirection.Horizontal
-                tabLayout.Padding = UDim.new(0, 6)
-                content.Position = UDim2.fromOffset(0, 52)
-                content.Size = UDim2.new(1, 0, 1, -52)
+                tabLayout.Padding = UDim.new(0, 0)
+                content.Position = UDim2.fromOffset(0, 56)
+                content.Size = UDim2.new(1, 0, 1, -56)
                 for _, tab in ipairs(state.tabs) do
                     styleMobileTab(tab)
                 end
                 updateTabCanvas()
+                queueSegmentUpdate()
             end
 
             local pillTitleText = tostring(config.Title or "Reborn")
@@ -4276,6 +4363,119 @@ local createWindow = (function()
 
             local addTab = createNavigation(context, tabsHolder, content, popovers)
 
+            state.onTabSelected = function()
+                syncSegmentIndicator(true)
+            end
+
+            local segmentDragInput
+            local segmentDragOrigin
+            local segmentDragOffset
+            local segmentDragCenter
+            local segmentDragMoved = false
+
+            local function nearestSegment(center)
+                local closest, nearestDistance
+                for _, tab in ipairs(state.tabs) do
+                    local x, width = tabGeometry(tab)
+                    if x and width > 0 then
+                        local distance = math.abs(x + width / 2 - center)
+                        if not nearestDistance or distance < nearestDistance then
+                            closest, nearestDistance = tab, distance
+                        end
+                    end
+                end
+                return closest
+            end
+
+            local function segmentPosition(input)
+                return (input.Position.X - tabScroller.AbsolutePosition.X)
+                    / math.max(0.01, state.scale) + tabScroller.CanvasPosition.X
+            end
+
+            state.onMobileSegmentPress = function(tab, input)
+                if state.deviceMode ~= "mobile" or state.deviceTransitioning
+                    or state.closed or state.min or state.destroyed
+                    or tab ~= state.activeTab or segmentDragInput then return end
+                if input.UserInputType ~= Enum.UserInputType.Touch
+                    and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+                local x, width = tabGeometry(tab)
+                if not x or width <= 0 then return end
+                segmentDragInput = input
+                segmentDragOrigin = input.Position.X
+                segmentDragOffset = segmentPosition(input) - (x + width / 2)
+                segmentDragCenter = x + width / 2
+                segmentDragMoved = false
+                tabScroller.ScrollingEnabled = false
+            end
+
+            local function segmentMove(input)
+                if not segmentDragInput or state.deviceMode ~= "mobile" then return end
+                if segmentDragInput.UserInputType == Enum.UserInputType.Touch then
+                    if input ~= segmentDragInput then return end
+                elseif input.UserInputType ~= Enum.UserInputType.MouseMovement then
+                    return
+                end
+                if not segmentDragMoved
+                    and math.abs(input.Position.X - segmentDragOrigin) <= 6 then return end
+                segmentDragMoved = true
+                state.mobileSegmentDragging = true
+                killTween(segmentIndicator, "Position")
+                killTween(segmentIndicator, "Size")
+
+                local first = state.tabs[1]
+                local last = state.tabs[#state.tabs]
+                local firstX, firstWidth = tabGeometry(first)
+                local lastX, lastWidth = tabGeometry(last)
+                if not firstX or not lastX then return end
+                local desired = segmentPosition(input) - segmentDragOffset
+                segmentDragCenter = clamp(desired,
+                    firstX + firstWidth / 2, lastX + lastWidth / 2)
+                local nearest = nearestSegment(segmentDragCenter)
+                if not nearest then return end
+                local selectedX, selectedWidth = tabGeometry(nearest)
+                local left = segmentDragCenter - selectedWidth / 2
+                segmentIndicator.Position = UDim2.fromOffset(left, 4)
+                segmentIndicator.Size = UDim2.fromOffset(selectedWidth, 40)
+                for _, item in ipairs(state.tabs) do
+                    item._setActive(item == nearest)
+                end
+            end
+
+            local function endSegmentDrag(input)
+                if not segmentDragInput then return end
+                local original = segmentDragInput
+                if original.UserInputType == Enum.UserInputType.Touch then
+                    if input ~= original then return end
+                elseif input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+                    return
+                end
+                local moved = segmentDragMoved
+                local selected = moved and nearestSegment(segmentDragCenter) or state.activeTab
+                segmentDragInput = nil
+                segmentDragOrigin = nil
+                segmentDragOffset = nil
+                segmentDragMoved = false
+                state.mobileSegmentDragging = false
+                tabScroller.ScrollingEnabled = true
+                if moved then
+                    state.mobileSuppressTabActivation = true
+                    task.defer(function()
+                        state.mobileSuppressTabActivation = false
+                    end)
+                end
+                if moved and selected and selected ~= state.activeTab then
+                    selected:Select()
+                else
+                    for _, item in ipairs(state.tabs) do
+                        item._setActive(item == state.activeTab)
+                    end
+                    syncSegmentIndicator(moved)
+                end
+            end
+
+            connect(UserInputService.InputChanged, segmentMove)
+            connect(UserInputService.InputEnded, endSegmentDrag)
+
             bindKeybinds(Core, state, inputRouter, popovers, function()
                 if confirmActive then
                     hideConfirm()
@@ -4379,6 +4579,7 @@ local createWindow = (function()
                 local tab = addTab(name, iconName)
                 if state.deviceMode == "mobile" then
                     styleMobileTab(tab)
+                    tab._setActive(tab == state.activeTab)
                     updateTabCanvas()
                 end
                 return tab
@@ -4454,6 +4655,9 @@ local createWindow = (function()
                 table.clear(state.sections)
                 table.clear(state.tabs)
                 state.activeTab = nil
+                state.onMobileSegmentPress = nil
+                state.onTabSelected = nil
+                segmentDragInput = nil
                 state.listening = nil
 
                 local index = table.find(Reborn._windows, Window)

@@ -264,6 +264,7 @@ return function(context, tabsHolder, content, popovers)
         state.activeTab = tab
         if previous then previous._setActive(false) end
         tab._setActive(true)
+        if state.onTabSelected then state.onTabSelected(tab) end
 
         if not outgoing then
             tab.Page.Visible = true
@@ -362,12 +363,20 @@ return function(context, tabsHolder, content, popovers)
         local hovered = false
         local selected = false
         local function render()
-            local foreground = (selected or hovered) and theme.Text or theme.TextMuted
-            tween(btn, 0.12, {
-                BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
-                BackgroundTransparency = (selected or hovered) and 0 or 1,
-                TextColor3 = foreground,
-            })
+            local foreground = (selected or (hovered and state.deviceMode ~= "mobile"))
+                and theme.Text or theme.TextMuted
+            if state.deviceMode == "mobile" then
+                killTween(btn, "BackgroundTransparency")
+                killTween(btn, "BackgroundColor3")
+                btn.BackgroundTransparency = 1
+                tween(btn, 0.10, { TextColor3 = foreground })
+            else
+                tween(btn, 0.12, {
+                    BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
+                    BackgroundTransparency = (selected or hovered) and 0 or 1,
+                    TextColor3 = foreground,
+                })
+            end
             if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
             btn.FontFace = selected and F.Semibold or F.Medium
         end
@@ -384,9 +393,18 @@ return function(context, tabsHolder, content, popovers)
             render()
         end)
         btn.Activated:Connect(function()
-            switchTab(tab)
+            if not state.mobileSuppressTabActivation then
+                switchTab(tab)
+            end
+        end)
+        btn.InputBegan:Connect(function(input)
+            if state.onMobileSegmentPress then state.onMobileSegmentPress(tab, input) end
         end)
         tab._setActive = setActive
+
+        function tab:Select()
+            switchTab(tab)
+        end
 
         function tab:SetColumns(n)
             if state.deviceMode == "mobile" or n ~= 2 then return end
