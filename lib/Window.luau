@@ -712,7 +712,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local pillTitleText = tostring(config.Title or "Reborn")
-        local pillTitleW = rnd(measureText(pillTitleText, 13, F.Semibold))
+        local pillTitleW = rnd(measureText(pillTitleText, 14, F.Semibold))
         local pillRestW = 24 + pillTitleW
         local pill = New("TextButton", {
             AnchorPoint = Vector2.new(0.5, 0),
@@ -737,14 +737,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = pill,
         })
         local pillTitle = New("TextLabel", {
-            AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 12, 0.5, 0),
-            Size = UDim2.new(0, pillTitleW, 0, 16),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.new(0, pillTitleW, 0, 18),
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 14,
             TextColor3 = theme.Text,
-            TextXAlignment = Enum.TextXAlignment.Left,
+            TextXAlignment = Enum.TextXAlignment.Center,
             Text = pillTitleText,
             Parent = pillContent,
         })
@@ -758,7 +758,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             TextSize = 13,
             TextColor3 = theme.TextMuted,
             TextTransparency = 1,
-            TextXAlignment = Enum.TextXAlignment.Left,
+            TextXAlignment = Enum.TextXAlignment.Center,
             Text = "Click to open",
             Parent = pillContent,
         })
@@ -848,10 +848,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             hoverGeneration = hoverGeneration + 1
             killTween(pill, "Size")
             killTween(pillContent, "Size")
+            killTween(pillTitle, "Position")
             killTween(pillHint, "TextTransparency")
             killTween(pill, "BackgroundColor3")
             pill.Size = UDim2.new(0, pillRestW, 0, GEO.PillH)
             pillContent.Size = UDim2.new(0, pillRestW, 1, 0)
+            pillTitle.Position = UDim2.fromScale(0.5, 0.5)
             pillHint.TextTransparency = 1
             pill.BackgroundColor3 = theme.Surface
         end
@@ -876,11 +878,15 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local key = Window and Window.ToggleKey or config.ToggleKey
             local hint = key and ("Click or " .. tostring(key) .. " to open") or "Click to open"
             pillHint.Text = hint
-            local w = 22 + pillTitleW + rnd(measureText(hint, 12, F.Regular)) + 12
+            local hintWidth = rnd(measureText(hint, pillHint.TextSize, F.Regular))
+            local w = 34 + pillTitleW + hintWidth
             if generation ~= hoverGeneration or not state.min or not pill.Visible or state.destroyed then return end
             setPillWidth(w)
             tween(pill, 0.2, { Size = UDim2.new(0, w, 0, GEO.PillH) }, Enum.EasingStyle.Quint)
             tween(pillContent, 0.2, { Size = UDim2.new(0, w, 1, 0) }, Enum.EasingStyle.Quint)
+            tween(pillTitle, 0.2, {
+                Position = UDim2.new(0, 12 + pillTitleW / 2, 0.5, 0),
+            }, Enum.EasingStyle.Quint)
             tween(pillHint, 0.2, { TextTransparency = pillClear and 0.55 or 0 })
             tween(pill, 0.2, { BackgroundColor3 = theme.Overlay })
         end)
@@ -891,6 +897,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             setPillWidth(pillRestW)
             tween(pill, 0.2, { Size = UDim2.new(0, pillRestW, 0, GEO.PillH) }, Enum.EasingStyle.Quint)
             tween(pillContent, 0.2, { Size = UDim2.new(0, pillRestW, 1, 0) }, Enum.EasingStyle.Quint)
+            tween(pillTitle, 0.2, {
+                Position = UDim2.fromScale(0.5, 0.5),
+            }, Enum.EasingStyle.Quint)
             tween(pillHint, 0.2, { TextTransparency = 1 })
             tween(pill, 0.2, { BackgroundColor3 = theme.Surface })
         end)
