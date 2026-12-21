@@ -1493,7 +1493,7 @@ local createNavigation = (function()
             end
 
             function tab:SetColumns(n)
-                if state.deviceMode == "mobile" or n ~= 2 then return end
+                if n ~= 2 then return end
                 if tab.Columns then return end
                 pageList:Destroy()
                 tab.Columns = {}
@@ -3667,20 +3667,6 @@ local createWindow = (function()
                     elseif child:IsA("UIPadding") then
                         child.PaddingLeft = UDim.new(0, 10)
                         child.PaddingRight = UDim.new(0, 10)
-                    end
-                end
-                if tab.Columns then
-                    local columns = tab.Columns
-                    tab.Columns = nil
-                    tab._nextCol = 1
-                    tab._pageList = list(tab.Page, GEO.SectionGap)
-                    for _, section in ipairs(state.sections) do
-                        if section._tab == tab then
-                            section.Frame.Parent = tab.Page
-                        end
-                    end
-                    for _, column in ipairs(columns) do
-                        column:Destroy()
                     end
                 end
             end

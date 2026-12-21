@@ -407,7 +407,7 @@ return function(context, tabsHolder, content, popovers)
         end
 
         function tab:SetColumns(n)
-            if state.deviceMode == "mobile" or n ~= 2 then return end
+            if n ~= 2 then return end
             if tab.Columns then return end
             pageList:Destroy()
             tab.Columns = {}

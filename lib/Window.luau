@@ -690,20 +690,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     child.PaddingRight = UDim.new(0, 10)
                 end
             end
-            if tab.Columns then
-                local columns = tab.Columns
-                tab.Columns = nil
-                tab._nextCol = 1
-                tab._pageList = list(tab.Page, GEO.SectionGap)
-                for _, section in ipairs(state.sections) do
-                    if section._tab == tab then
-                        section.Frame.Parent = tab.Page
-                    end
-                end
-                for _, column in ipairs(columns) do
-                    column:Destroy()
-                end
-            end
         end
 
         local function applyMobileLayout()
