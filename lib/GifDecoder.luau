@@ -11,6 +11,7 @@ local function decodeLZW(bytes, minimum, expected)
     local position = 1
     local previous = -1
     local previousFirst = 0
+    local steps = 0
     local output = {}
     local count = 0
 
@@ -29,6 +30,8 @@ local function decodeLZW(bytes, minimum, expected)
     end
 
     while count < expected do
+        steps = steps + 1
+        if steps % 8192 == 0 then task.wait() end
         local current = code()
         if not current then error("GIF image data is truncated") end
         if current == clear then

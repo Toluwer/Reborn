@@ -144,9 +144,22 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     context.addParagraph = Components.Paragraph(context)
     context.addImage = Components.Image(context)
     context.addRowContainer = Components.Row(context)
-    local backgrounds = Components.Background(context)
-    context.addBackground = backgrounds.Add
-    context.background = backgrounds.Controller
+    local backgrounds
+    local function ensureBackground()
+        if not backgrounds then
+            backgrounds = Components.Background(context)
+            context.background = backgrounds.Controller
+        end
+        return backgrounds
+    end
+    context.background = {
+        Configure = function(_, options)
+            ensureBackground().Controller:Configure(options)
+        end,
+    }
+    context.addBackground = function(section, config)
+        return ensureBackground().Add(section, config)
+    end
 
     return context
 end

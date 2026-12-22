@@ -2204,9 +2204,22 @@ local createComponentContext = (function()
         context.addParagraph = Components.Paragraph(context)
         context.addImage = Components.Image(context)
         context.addRowContainer = Components.Row(context)
-        local backgrounds = Components.Background(context)
-        context.addBackground = backgrounds.Add
-        context.background = backgrounds.Controller
+        local backgrounds
+        local function ensureBackground()
+            if not backgrounds then
+                backgrounds = Components.Background(context)
+                context.background = backgrounds.Controller
+            end
+            return backgrounds
+        end
+        context.background = {
+            Configure = function(_, options)
+                ensureBackground().Controller:Configure(options)
+            end,
+        }
+        context.addBackground = function(section, config)
+            return ensureBackground().Add(section, config)
+        end
 
         return context
     end
@@ -5101,6 +5114,7 @@ Components.GifDecoder = (function()
         local position = 1
         local previous = -1
         local previousFirst = 0
+        local steps = 0
         local output = {}
         local count = 0
 
@@ -5119,6 +5133,8 @@ Components.GifDecoder = (function()
         end
 
         while count < expected do
+            steps = steps + 1
+            if steps % 8192 == 0 then task.wait() end
             local current = code()
             if not current then error("GIF image data is truncated") end
             if current == clear then
