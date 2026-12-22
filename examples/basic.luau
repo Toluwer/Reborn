@@ -128,3 +128,61 @@ Preview:Button({
         Image:SetImage(Address.Text)
     end,
 })
+
+local Backgrounds = Window:Tab("Backgrounds", "image")
+Backgrounds:SetColumns(2)
+
+local StaticBackground = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/background-demo.png"
+local AnimatedBackground = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/background-demo.gif"
+local BackgroundOptions = {
+    { Name = "Soft gradient", Source = StaticBackground },
+    { Name = "Animated waves", Source = AnimatedBackground },
+}
+
+local Gallery = Backgrounds:Section("Background library")
+local Background = Gallery:Background({
+    Text = "Choose a background",
+    Source = StaticBackground,
+    Images = BackgroundOptions,
+    AllowUserChange = true,
+    Fit = "Crop",
+    Blur = 0,
+    Dim = 0.2,
+    Resolution = 32,
+    OnError = function(message)
+        warn("Background: " .. message)
+    end,
+})
+
+local Effects = Backgrounds:Section("Background effects")
+Effects:Slider({
+    Text = "Dim",
+    Min = 0,
+    Max = 85,
+    Step = 5,
+    Value = 20,
+    Suffix = "%",
+    Callback = function(value)
+        Background:SetDim(value / 100)
+    end,
+})
+Effects:Slider({
+    Text = "Opacity",
+    Min = 0,
+    Max = 100,
+    Step = 5,
+    Value = 100,
+    Suffix = "%",
+    Callback = function(value)
+        Background:SetOpacity(value / 100)
+    end,
+})
+Effects:Button("Show animated GIF", function()
+    Background:Set(AnimatedBackground)
+end)
+Effects:Button("Show static image", function()
+    Background:Set(StaticBackground)
+end)
+Effects:Button("Clear background", function()
+    Background:Set(nil)
+end)
