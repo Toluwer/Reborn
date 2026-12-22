@@ -536,7 +536,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Name = "SidebarSurface",
             Position = UDim2.fromOffset(0, -sidebarExtension),
             Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
-            BackgroundColor3 = theme.Background,
+            BackgroundColor3 = theme.Surface,
             BorderSizePixel = 0,
             Parent = sidebar,
         })

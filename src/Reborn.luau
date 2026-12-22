@@ -1387,7 +1387,7 @@ local createNavigation = (function()
                 LayoutOrder = #state.tabs + 1,
                 Size = UDim2.new(1, 0, 0, GEO.TabH),
                 BackgroundTransparency = 1,
-                BackgroundColor3 = theme.RowHover,
+                BackgroundColor3 = theme.Text,
                 Text = tostring(name or "Tab"),
                 FontFace = F.Medium,
                 TextSize = 14,
@@ -1457,8 +1457,8 @@ local createNavigation = (function()
                     tween(btn, 0.10, { TextColor3 = foreground })
                 else
                     tween(btn, 0.12, {
-                        BackgroundColor3 = selected and theme.RowHover or theme.Overlay,
-                        BackgroundTransparency = (selected or hovered) and 0 or 1,
+                        BackgroundColor3 = theme.Text,
+                        BackgroundTransparency = selected and (hovered and 0.87 or 0.90) or (hovered and 0.95 or 1),
                         TextColor3 = foreground,
                     })
                 end
@@ -3543,7 +3543,7 @@ local createWindow = (function()
                 Name = "SidebarSurface",
                 Position = UDim2.fromOffset(0, -sidebarExtension),
                 Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
-                BackgroundColor3 = theme.Background,
+                BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
                 Parent = sidebar,
             })
@@ -9310,7 +9310,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.10.2",
+    Version = "0.10.3",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

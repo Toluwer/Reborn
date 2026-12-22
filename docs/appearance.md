@@ -41,7 +41,7 @@ Theme values are Color3 values. The default table is exposed as `Reborn.Theme`; 
 
 See [Theme.luau](../lib/Theme.luau) for the source defaults.
 
-Window header and sidebar separators use faint inset rules that fade toward their ends. They use the theme's `Line` color at reduced opacity, while the sidebar surface provides the main visual separation.
+Window header and sidebar separators use faint inset rules that fade toward their ends. They use the theme's `Line` color at reduced opacity. The sidebar shares the window's `Surface` shade and lets custom backgrounds show through. Desktop tab hover and selection use low-opacity tints derived from `Text`, preserving the background underneath instead of covering it with an opaque block.
 
 ## Backgrounds
 
