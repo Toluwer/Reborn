@@ -134,7 +134,7 @@ local function decode(data, options)
     end
 
     local packed = byte()
-    byte()
+    local backgroundIndex = byte()
     byte()
     local globalColors
     if bit32.band(packed, 128) ~= 0 then
@@ -155,6 +155,7 @@ local function decode(data, options)
     end
 
     local canvas = {}
+    local backgroundColor = globalColors and globalColors[backgroundIndex + 1] or nil
     local frames = {}
     local gce = { delay = 0.1, transparent = nil, disposal = 0 }
     local totalPixels = 0
@@ -199,6 +200,13 @@ local function decode(data, options)
             if not localColors then error("GIF frame has no color palette") end
             local minimum = byte()
             local indices = decodeLZW(subBlocks(), minimum, frameWidth * frameHeight)
+            local restoreColor = gce.transparent == backgroundIndex
+                and nil or backgroundColor
+            if #frames == 0 and restoreColor then
+                for index = 1, sampleWidth * sampleHeight do
+                    canvas[index] = restoreColor
+                end
+            end
             local rows = {}
             if bit32.band(flags, 64) ~= 0 then
                 for _, pass in ipairs({{0, 8}, {4, 8}, {2, 4}, {1, 2}}) do
@@ -239,7 +247,7 @@ local function decode(data, options)
                         for sx = 1, sampleWidth do
                             local sourceX = samplesX[sx]
                             if sourceX >= x and sourceX < x + frameWidth then
-                                canvas[(sy - 1) * sampleWidth + sx] = nil
+                                canvas[(sy - 1) * sampleWidth + sx] = restoreColor
                             end
                         end
                     end
