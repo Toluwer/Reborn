@@ -332,9 +332,18 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = windowFrame,
         })
         local faceCorner = corner(windowFace, GEO.WindowRadius)
+        local backgroundHost = New("Frame", {
+            Name = "BackgroundHost",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            Parent = windowFace,
+        })
 
         local interfaceLayer = New("Frame", {
             Name = "InterfaceLayer",
+            ZIndex = 2,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = windowFace,
@@ -1560,7 +1569,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             mobileLastTapPosition = nil
         end)
 
-        local context = createComponentContext(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers)
+        local context = createComponentContext(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers, backgroundHost)
+        if config.Background ~= nil then context.background:Configure(config.Background) end
 
         local addTab = createNavigation(context, tabsHolder, content, popovers)
 
@@ -1866,6 +1876,15 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         function Window:Search(q)
             applyFilter(q)
+        end
+
+        function Window:SetBackground(options)
+            context.background:Configure(options)
+            return context.background
+        end
+
+        function Window:Background(options)
+            return self:SetBackground(options)
         end
 
         function Window:SetTitle(text)

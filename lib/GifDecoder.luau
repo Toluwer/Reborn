@@ -106,7 +106,10 @@ local function decode(data, options)
     local function palette(size)
         local result = {}
         for i = 1, size do
-            result[i] = Color3.fromRGB(byte(), byte(), byte())
+            local red = byte()
+            local green = byte()
+            local blue = byte()
+            result[i] = Color3.fromRGB(red, green, blue)
         end
         return result
     end

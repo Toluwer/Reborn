@@ -1,7 +1,5 @@
 return function(ctx)
-    local Core = ctx.core
     local New = ctx.New
-    local theme = ctx.theme
     local decodeGIF = ctx.decodeGIF
     local backgroundHost = ctx.backgroundHost
     local folder = "reborn-backgrounds"
@@ -21,7 +19,6 @@ return function(ctx)
     local onError
     local errorMessage
     local fillTiles = {}
-    local downsampled = {}
 
     local layer = New("Frame", {
         Name = "RebornBackground",
@@ -432,9 +429,13 @@ return function(ctx)
             if ok and type(paths) == "table" then
                 table.sort(paths)
                 for _, path in ipairs(paths) do
-                    if type(path) == "string" and path:lower():match("%.(gif|png|jpe?g|webp|bmp)$") then
-                        local name = path:match("[^/\\]+$") or path
-                        add(name, path)
+                    if type(path) == "string" then
+                        local extension = (path:lower():match("%.([%a%d]+)$") or "")
+                        if extension == "gif" or extension == "png" or extension == "jpg"
+                            or extension == "jpeg" or extension == "webp" or extension == "bmp" then
+                            local name = path:match("[^/\\]+$") or path
+                            add(name, path)
+                        end
                     end
                 end
             end

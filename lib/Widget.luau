@@ -76,6 +76,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         corner(panel, GEO.WindowRadius)
         local panelFade = Core.fade(panel)
+        local backgroundHost = New("Frame", {
+            Name = "BackgroundHost",
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ClipsDescendants = true,
+            Parent = panel,
+        })
         local header = New("Frame", {
             Size = UDim2.new(1, 0, 0, HEADER),
             BackgroundTransparency = 1,
@@ -194,7 +202,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local popovers = createPopovers(Core, Theme, state, gui, panel, connect, viewportSize)
         local lifecycle = createLifecycle(state, popovers, router)
-        local context = createComponentContext(Core, Theme, Icons, Components, state, theme, router, lifecycle, popovers)
+        local context = createComponentContext(Core, Theme, Icons, Components, state, theme, router, lifecycle, popovers, backgroundHost)
+        if config.Background ~= nil then context.background:Configure(config.Background) end
         local section = { Frame = rows, Rows = rows }
         table.insert(state.sections, section)
         bindKeybinds(Core, state, router, popovers)
@@ -432,6 +441,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             constrainPosition()
         end
 
+        function Widget:SetBackground(options)
+            context.background:Configure(options)
+            return context.background
+        end
+
         local componentMethods = {
             Toggle = context.addToggle,
             Slider = context.addSlider,
@@ -443,6 +457,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Button = context.addButton,
             Paragraph = context.addParagraph,
             Image = context.addImage,
+            Background = context.addBackground,
             Row = context.addRowContainer,
         }
         for name, add in pairs(componentMethods) do

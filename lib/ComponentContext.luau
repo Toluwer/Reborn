@@ -1,4 +1,4 @@
-return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers)
+return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers, backgroundHost)
     local F = Theme.Fonts
     local GEO = Theme.Geometry
     local New = Core.New
@@ -94,6 +94,8 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     local context = {
         F = F,
         GEO = GEO,
+        backgroundHost = backgroundHost,
+        decodeGIF = Components.GifDecoder.Decode,
         MOUSE_NAMES = Core.MOUSE_NAMES,
         New = New,
         TweenService = Core.TweenService,
@@ -142,6 +144,9 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     context.addParagraph = Components.Paragraph(context)
     context.addImage = Components.Image(context)
     context.addRowContainer = Components.Row(context)
+    local backgrounds = Components.Background(context)
+    context.addBackground = backgrounds.Add
+    context.background = backgrounds.Controller
 
     return context
 end

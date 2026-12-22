@@ -23,6 +23,7 @@ return function(context, tabsHolder, content, popovers)
     local addButton = context.addButton
     local addParagraph = context.addParagraph
     local addImage = context.addImage
+    local addBackground = context.addBackground
     local addRowContainer = context.addRowContainer
     local closeAllPops = popovers.CloseAll
 
@@ -230,6 +231,7 @@ return function(context, tabsHolder, content, popovers)
         function section:Button(a, b) return addButton(section, normCfg(a, b)) end
         function section:Paragraph(a, b) return addParagraph(section, normCfg(a, b)) end
         function section:Image(a, b) return addImage(section, normCfg(a, b)) end
+        function section:Background(a, b) return addBackground(section, normCfg(a, b)) end
         function section:Row(a, b) return addRowContainer(section, normCfg(a, b)) end
         return section
     end
