@@ -200,8 +200,10 @@ local function decode(data, options)
             if not localColors then error("GIF frame has no color palette") end
             local minimum = byte()
             local indices = decodeLZW(subBlocks(), minimum, frameWidth * frameHeight)
-            local restoreColor = gce.transparent == backgroundIndex
-                and nil or backgroundColor
+            local restoreColor = backgroundColor
+            if gce.transparent ~= nil and gce.transparent == backgroundIndex then
+                restoreColor = nil
+            end
             if #frames == 0 and restoreColor then
                 for index = 1, sampleWidth * sampleHeight do
                     canvas[index] = restoreColor
