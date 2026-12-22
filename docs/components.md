@@ -388,10 +388,10 @@ Replace the example asset ID and URL with your own assets. You can also call `Wi
 | `Images` | {} | Built-in choices. Strings or objects with `Name` and `Source` / `Image` / `Asset`. |
 | `AllowUserChange` | false | When used on a section or widget, adds image selection, custom source input, blur slider, and refresh control. |
 | `Fit` | "Crop" | "Crop", "Contain", or "Stretch". |
-| `Blur` | 0 | Blur strength from 0 to 10. GIFs use pixel-sampled box blur; ordinary images use a soft multi-layer approximation. |
+| `Blur` | 0 | Blur strength from 0 to 10. Custom GIF, PNG, JPEG, and BMP backgrounds use pixel-sampled box blur; Roblox asset backgrounds retain the soft multi-layer approximation. |
 | `Opacity` | 1 | Background opacity from 0 to 1. |
 | `Dim` | 0 | Dark overlay strength from 0 to 0.85, to improve control readability. |
-| `Resolution` | 48 | Maximum GIF sampling dimension, clamped to 12–72. Higher settings consume more GUI elements. |
+| `Resolution` | 48 | Maximum sample dimension for custom images and GIFs, clamped to 12–72. Higher settings consume more GUI elements. |
 | `OnError` | nil | `function(message)` called on load or decode errors. |
 | `Callback` | nil | `function(source)` called when a user selects or enters a background. |
 
@@ -399,9 +399,9 @@ A user-enabled background component can add multiple control rows to the contain
 
 `Set(sourceOrName)` changes the image. `SetBlur(number)`, `SetOpacity(number)`, and `SetDim(number)` adjust appearance. `Refresh()` rescans available images. `GetError()` returns the most recent loading error, and `Folder` is the folder name.
 
-Reborn attempts to create `reborn-backgrounds` when the runtime offers `makefolder` and `isfolder`. Users can add GIF, PNG, JPG, JPEG, WebP, or BMP files there and click **Refresh backgrounds**, provided `listfiles` and `readfile` are available. Downloaded images are saved there when file writing is available. Normal Roblox clients cannot create or browse arbitrary local folders; a file-capable runtime is required. Direct Roblox assets remain usable without local-file access.
+Reborn attempts to create `reborn-backgrounds` when the runtime offers `makefolder` and `isfolder`. Users can add GIF, PNG, JPG, JPEG, or BMP files there and click **Refresh backgrounds**, provided `listfiles` and `readfile` are available. Downloaded images are saved there when file writing is available, but remote GIF, PNG, JPEG, and BMP backgrounds can be decoded directly from their downloaded bytes without writing files or using `getcustomasset`. Normal Roblox clients cannot create or browse arbitrary local folders; a file-capable runtime is required to import local files. Roblox asset IDs remain usable without local-file access.
 
-GIF87a and GIF89a are parsed by a pure Luau decoder. It implements color tables, LZW decompression, interlaced frames, transparency, graphic-control timing, and disposal modes. The resulting frames are drawn using non-interactive GUI frames rather than `ImageLabel`. This is intentionally resolution-limited for performance, not a full-resolution animated texture renderer. GIF files are limited to 6 MB, 120 frames, and a bounded amount of decoded pixel data; unsupported or oversized files fail gracefully instead of freezing the UI. HTTP(S) access is runtime-dependent, and the component cannot bypass Roblox's asset or network restrictions.
+GIF87a and GIF89a retain the existing pure Luau animation decoder with color tables, LZW decompression, interlaced frames, transparency, timing, and disposal. PNG (including indexed and interlaced PNG), baseline JPEG, and uncompressed 24-bit or 32-bit BMP use a separate pure Luau image decoder built on Luau `buffer`. Both decoders render through non-interactive GUI frames, not `ImageLabel` or custom image assets. WebP and progressive JPEG need conversion to PNG or baseline JPEG. This is intentionally resolution-limited for performance, not a full-resolution photographic texture renderer. GIF files are limited to 6 MB, 120 frames, and a bounded amount of decoded pixel data; unsupported or oversized files fail gracefully instead of freezing the UI. HTTP(S) access is runtime-dependent, and the component cannot bypass Roblox's asset or network restrictions.
 
 ## Row
 
