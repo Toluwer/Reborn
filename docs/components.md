@@ -317,23 +317,23 @@ The configuration table accepts `Text` and `Tooltip`. `Set(text)` changes the te
 
 ## Image
 
-An image card that loads a remote URL or a local image file and reports errors instead of showing an empty frame.
+An image card that loads a Roblox asset or a local image file and reports errors instead of showing an empty frame.
 
 ```lua
 local Picture = Section:Image({
-    Image = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/preview.png",
+    Image = "reborn-backgrounds/photo.png",
     Height = 180,
     Title = "Preview",
-    Subtitle = "Remote PNG",
+    Subtitle = "Local PNG",
     ScaleType = "Fit",
 })
 
-Picture:SetImage("https://example.com/another-photo.jpg")
+Picture:SetImage("reborn-backgrounds/another-photo.jpg")
 ```
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `Image` | `Text` if omitted | HTTP(S) image URL or local file path. |
+| `Image` | `Text` if omitted | Roblox asset ID, asset URI, or local file path. |
 | `Height` | 156 | Component height, clamped to accommodate its caption. |
 | `ScaleType` | "Fit" | "Fit", "Crop", or "Stretch". |
 | `Title` | nil | Optional caption title. |
@@ -344,9 +344,9 @@ Picture:SetImage("https://example.com/another-photo.jpg")
 | `OnLoaded` | nil | `function(source)` on successful image load. |
 | `OnError` | nil | `function(message)` when loading fails. |
 
-Remote images are downloaded, checked for PNG, JPEG, WebP, GIF, or BMP signatures, cached locally, and displayed through a file-backed content URI. This path requires runtime support for HTTP requests, local file writing, and local image loading (for example, `writefile` and `getcustomasset`). Unsupported formats and blocked requests show an error within the card. The component does not require uploading an image to Roblox; standard Roblox clients do not provide the local-file capability needed for this route.
+Image cards and backgrounds share one local media loader. PNG, JPEG (including progressive), WebP and BMP are tried as full-resolution native textures. GIF87a/GIF89a files are decoded into preloaded PNG frame textures and animate in image cards too. PNG, baseline JPEG, BMP, TGA and QOI have bounded decode fallbacks; PNG-encoded ICO entries can also be imported. A file-capable runtime with `readfile`, `writefile` and `getcustomasset` (or `getsynasset`) is needed for local files. Roblox asset IDs, `rbxassetid://`, `rbxasset://` and `rbxthumb://` are accepted without local file access. Media URLs are rejected without making an HTTP request.
 
-The download limit is 6 MB per image. Recognizing the format does not guarantee that every runtime can decode it, and GIF animation may not be supported.
+Images are limited to 6 MB. A recognized format still depends on the runtime's native texture support; AVIF, HEIC, TIFF and SVG are not decoded by Reborn. Convert those to PNG or WebP first. Generated PNG frames are reused from `reborn-media-cache`. Loading uses ContentProvider preloading, so an image hidden behind a tab does not incorrectly fail just because `IsLoaded` has not changed. New selections and destroyed cards cancel stale load results.
 
 `SetImage(source)` and `Set(source)` load a new image. `SetTitle`, `SetSubtitle` and `SetMeta` update existing caption labels. The returned `Image` is the underlying ImageLabel; `Source`, `Loaded`, and `Error` expose current status.
 
@@ -370,7 +370,7 @@ local Background = Appearance:Background({
     AllowUserChange = true,
     Images = {
         { Name = "Original", Source = "rbxassetid://123456789" },
-        { Name = "Alternate", Source = "https://example.com/background.gif" },
+        { Name = "Alternate", Source = "reborn-backgrounds/background.gif" },
     },
     Blur = 2,
     Dim = 0.2,
@@ -380,18 +380,21 @@ Background:SetBlur(3)
 Background:Refresh()
 ```
 
-Replace the example asset ID and URL with your own assets. You can also call `Window:SetBackground(config)`, `Window:Background(config)`, `Widget:SetBackground(config)`, or `Widget:Background(config)`.
+Replace the example asset ID and file path with your own assets. You can also call `Window:SetBackground(config)`, `Window:Background(config)`, `Widget:SetBackground(config)`, or `Widget:Background(config)`.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `Source` / `Image` | nil | Roblox asset ID or URI, direct HTTP(S) image URL, or local file path. |
+| `Source` / `Image` | nil | Roblox asset ID or URI, or local image/video file path. URLs are rejected. |
 | `Images` | {} | Built-in choices. Strings or objects with `Name` and `Source` / `Image` / `Asset`. |
 | `AllowUserChange` | false | When used on a section or widget, adds image selection, custom source input, blur slider, and refresh control. |
 | `Fit` | "Crop" | "Crop", "Contain", or "Stretch". |
-| `Blur` | 0 | Blur strength from 0 to 10. Custom GIF, PNG, JPEG, and BMP backgrounds use pixel-sampled box blur; Roblox asset backgrounds retain the soft multi-layer approximation. |
+| `Blur` | 0 | Image/GIF blur strength from 0 to 10, using a soft multi-layer approximation. Video backgrounds are not blurred. |
 | `Opacity` | 1 | Background opacity from 0 to 1. |
 | `Dim` | 0 | Dark overlay strength from 0 to 0.85, to improve control readability. |
-| `Resolution` | 48 | Maximum sample dimension for custom images and GIFs, clamped to 12–72. Higher settings consume more GUI elements. |
+| `Resolution` | 96 | GIF sample dimension, clamped to 12–192. Static image decode fallbacks use 12–72. Native static textures retain their resolution. |
+| `MediaType` | nil | Set to "Video" for a Roblox video asset ID. Local video files are detected automatically. |
+| `Volume` | 0 | Video volume, from 0 to 1. Videos loop automatically and pause while the window is hidden. |
+| `OnLoaded` | nil | `function(source)` after successful loading. |
 | `OnError` | nil | `function(message)` called on load or decode errors. |
 | `Callback` | nil | `function(source)` called when a user selects or enters a background. |
 
@@ -399,9 +402,26 @@ A user-enabled background component can add multiple control rows to the contain
 
 `Set(sourceOrName)` changes the image. `SetBlur(number)`, `SetOpacity(number)`, and `SetDim(number)` adjust appearance. `Refresh()` rescans available images. `GetError()` returns the most recent loading error, and `Folder` is the folder name.
 
-Reborn attempts to create `reborn-backgrounds` when the runtime offers `makefolder` and `isfolder`. Users can add GIF, PNG, JPG, JPEG, or BMP files there and click **Refresh backgrounds**, provided `listfiles` and `readfile` are available. Downloaded images are saved there when file writing is available, but remote GIF, PNG, JPEG, and BMP backgrounds can be decoded directly from their downloaded bytes without writing files or using `getcustomasset`. Normal Roblox clients cannot create or browse arbitrary local folders; a file-capable runtime is required to import local files. Roblox asset IDs remain usable without local-file access.
+Reborn creates `reborn-backgrounds` when folder APIs are available. Add PNG, JPG/JPEG, WebP, GIF, BMP, TGA, QOI, PNG-encoded ICO, WebM or MP4 files and click **Refresh backgrounds**. Static images and GIF frames use a constant number of ImageLabels instead of thousands of pixel Frames. The backdrop covers the sidebar as well as the content area; clearing it restores the normal sidebar surface. Hidden ancestors pause GIF updates and video playback.
 
-GIF87a and GIF89a retain the existing pure Luau animation decoder with color tables, LZW decompression, interlaced frames, transparency, timing, and disposal. PNG (including indexed and interlaced PNG), baseline JPEG, and uncompressed 24-bit or 32-bit BMP use a separate pure Luau image decoder built on Luau `buffer`. Both decoders render through non-interactive GUI frames, not `ImageLabel` or custom image assets. WebP and progressive JPEG need conversion to PNG or baseline JPEG. This is intentionally resolution-limited for performance, not a full-resolution photographic texture renderer. GIF files are limited to 6 MB, 120 frames, and a bounded amount of decoded pixel data; unsupported or oversized files fail gracefully instead of freezing the UI. HTTP(S) access is runtime-dependent, and the component cannot bypass Roblox's asset or network restrictions.
+GIFs are limited to 6 MB, 120 frames, 12 million decoded source pixels, and 2 million sampled pixels. GIF transparency, disposal, interlacing and frame timing are preserved. Native files retain full resolution; bounded image fallbacks retain alpha and convert to PNG textures once. Changing blur, opacity, dim or window dimensions does not re-decode the source.
+
+Video backgrounds use `VideoFrame.Looped` for native looping, rather than resetting playback with script timers. WebM and MP4 are recognized containers; actual codecs and video asset permissions depend on Roblox and the runtime. The Real client test played and looped an accessible Roblox video asset; local WebM/MP4 files did not play in that client, so local-video playback is not guaranteed. Roblox limits simultaneous video playback to two VideoFrames. Local videos are limited to 64 MB. Fit, opacity and dim also apply to video; blur applies to images/GIFs. No universal codec or gap-free playback guarantee is possible.
+
+```lua
+Window:SetBackground({
+    Source = "reborn-backgrounds/loop.webm",
+    Fit = "Crop",
+    Volume = 0,
+    Dim = 0.2,
+})
+
+Window:SetBackground({
+    Source = "rbxassetid://YOUR_VIDEO_ID",
+    MediaType = "Video",
+    Volume = 0,
+})
+```
 
 ## Row
 

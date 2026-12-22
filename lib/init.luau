@@ -17,6 +17,10 @@ local createTooltip = require(script.Tooltip)
 local createPillLayout = require(script.PillLayout)
 
 local Components = {
+    Media = require(script.Media),
+    GifDecoder = require(script.GifDecoder),
+    ImageDecoder = require(script.ImageDecoder),
+    Background = require(script.Components.Background),
     Toggle = require(script.Components.Toggle),
     Slider = require(script.Components.Slider),
     ProgressBar = require(script.Components.ProgressBar),
@@ -31,7 +35,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.9.8",
+    Version = "0.9.9",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

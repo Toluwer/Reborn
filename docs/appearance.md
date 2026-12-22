@@ -43,7 +43,7 @@ See [Theme.luau](../lib/Theme.luau) for the source defaults.
 
 ## Backgrounds
 
-Windows and widgets can display a configurable background image with cropping, opacity, dimming, and blur options. See [the Background component](components.md#background) for the full API, user-controlled image selection, local `reborn-backgrounds` folder, GIF87a/GIF89a decoder, limits, and supported runtime capabilities. The image is kept behind every interactive control; changing window dimensions never triggers a file download or image re-decode. Custom PNG, baseline JPEG, BMP, and GIF backgrounds render from decoded pixels rather than custom image assets.
+Windows and widgets can display a configurable background image with cropping, opacity, dimming, and blur options. See [the Background component](components.md#background) for the full API, user-controlled image selection, local `reborn-backgrounds` folder, GIF87a/GIF89a decoder, limits, and supported runtime capabilities. The image is kept behind every interactive control; changing window dimensions never triggers a file download or image re-decode. Static textures, animated GIFs and native looping video can cover the whole window, including the sidebar. Media sources are local files or Roblox assets; media URLs are not supported.
 
 ## Icons
 

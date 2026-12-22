@@ -1,6 +1,6 @@
 [package]
 name = "toluwer/reborn"
-version = "0.9.8"
+version = "0.9.9"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 

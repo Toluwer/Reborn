@@ -1,0 +1,66 @@
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+local fixtures = require("./fixtures")
+local function load(path)
+    return assert(loadstring("local Color3, task = ...\n" .. fs.readFile(path)))(roblox.Color3, task)
+end
+local Media = load("lib/Media.luau")
+local Decoder = load("lib/ImageDecoder.luau")
+local GIF = load("lib/GifDecoder.luau")
+local count = 0
+local function check(ok, message)
+    assert(ok, message)
+    count = count + 1
+end
+local function pixel(color, r, g, b)
+    return color and math.abs(color.R * 255 - r) < 2
+        and math.abs(color.G * 255 - g) < 2 and math.abs(color.B * 255 - b) < 2
+end
+for _, value in ipairs({123, "123", " rbxassetid://123 ", "rbxasset://textures/test.png", "rbxthumb://type=Asset&id=123&w=150&h=150"}) do
+    local source = Media.Source(value)
+    check(source and source.Uri ~= nil, "Roblox source rejected")
+end
+for _, value in ipairs({0, -2, 1.5, math.huge, "", "https://example.com/image.png", "HTTP://example.com/image.png", "//example.com/image.png", "data://image"}) do
+    check(Media.Source(value) == nil, "Invalid source accepted: " .. tostring(value))
+end
+check(Media.Source("pictures/photo.png").Path == "pictures/photo.png", "Local path changed")
+check(Media.Source("C:\\pictures\\photo.png").Path == "C:\\pictures\\photo.png", "Windows path rejected")
+for name, data in pairs(fixtures) do
+    check(Media.Format(data, name) ~= nil, "Signature rejected: " .. name)
+end
+for _, name in ipairs({"sample.png", "sample.jpeg", "sample.bmp", "sample.tga", "sample.qoi"}) do
+    local result, why = Decoder.Decode(fixtures[name])
+    check(result ~= nil, name .. ": " .. tostring(why))
+    check(#result.Frames[1].Pixels == result.Width * result.Height, name .. " has missing pixels")
+end
+local qoi = assert(Decoder.Decode(fixtures["sample.qoi"]))
+check(pixel(qoi.Frames[1].Pixels[1], 255, 0, 0), "QOI red pixel")
+check(math.abs(qoi.Frames[1].Alphas[2] - 128 / 255) < 0.001, "QOI alpha")
+check(qoi.Frames[1].Alphas[3] == 0, "QOI transparent pixel")
+local tga = assert(Decoder.Decode(fixtures["sample.tga"]))
+check(pixel(tga.Frames[1].Pixels[1], 255, 0, 0), "TGA top-left orientation")
+check(pixel(tga.Frames[1].Pixels[4], 255, 255, 255), "TGA bottom-right orientation")
+local gif = assert(GIF.Decode(fixtures["sample.gif"]))
+check(#gif.Frames == 2, "GIF lost animation")
+check(pixel(gif.Frames[1].Pixels[1], 255, 0, 0), "GIF first frame")
+check(pixel(gif.Frames[2].Pixels[1], 0, 0, 255), "GIF second frame")
+check(gif.Frames[1].Delay == 0.1, "GIF timing changed")
+local png = Media.PNG(2, 2, { Pixels = {
+    roblox.Color3.fromRGB(255, 0, 0), roblox.Color3.fromRGB(0, 255, 0),
+    roblox.Color3.fromRGB(0, 0, 255), roblox.Color3.fromRGB(255, 255, 255),
+}, Alphas = {1, 0.5, 0, 1} })
+local roundTrip = assert(Decoder.Decode(png))
+check(pixel(roundTrip.Frames[1].Pixels[1], 255, 0, 0), "PNG encoder changed colors")
+check(math.abs(roundTrip.Frames[1].Alphas[2] - 128 / 255) < 0.001, "PNG encoder changed alpha")
+check(roundTrip.Frames[1].Alphas[3] == 0, "PNG encoder lost transparency")
+local empty = assert(Decoder.Decode(Media.PNG(1, 1, {Pixels = {}})))
+check(empty.Frames[1].Alphas[1] == 0, "Empty GIF pixel became opaque")
+for _, data in ipairs({"not an image", fixtures["sample.png"]:sub(1, 24), fixtures["sample.tga"]:sub(1, 19), fixtures["sample.qoi"]:sub(1, 15)}) do
+    local result = Decoder.Decode(data)
+    check(result == nil, "Truncated file accepted")
+end
+check(Media.Format("\0\0\0\24ftypavif") == nil, "AVIF was misidentified as video")
+check(Media.Format("\26\69\223\163test") == "webm", "WebM not recognized")
+check(Media.Format("\0\0\0\24ftypisom") == "mp4", "MP4 not recognized")
+print(string.format("%d media checks passed", count))

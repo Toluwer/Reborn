@@ -1,5 +1,3 @@
-local cache = {}
-
 return function(ctx)
     local New = ctx.New
     local corner = ctx.corner
@@ -15,98 +13,7 @@ return function(ctx)
     local registerSearch = ctx.registerSearch
     local finishElement = ctx.finishElement
 
-    local function runtime(name)
-        if type(getgenv) == "function" then
-            local ok, env = pcall(getgenv)
-            if ok and type(env) == "table" and type(env[name]) == "function" then
-                return env[name]
-            end
-        end
-        local env = getfenv()
-        if type(env[name]) == "function" then return env[name] end
-        if type(_G[name]) == "function" then return _G[name] end
-    end
-
-    local function fetch(url)
-        local request = runtime("request") or runtime("http_request")
-        if request then
-            local ok, response = pcall(request, { Url = url, Method = "GET" })
-            if not ok or type(response) ~= "table" then return nil, "Request failed" end
-            local status = tonumber(response.StatusCode or response.status_code)
-            if response.Success == false or status and (status < 200 or status >= 300) then
-                return nil, "HTTP " .. tostring(status or "error")
-            end
-            if type(response.Body) == "string" then return response.Body end
-            return nil, "Empty response"
-        end
-        local ok, result = pcall(function() return game:HttpGet(url) end)
-        if ok and type(result) == "string" then return result end
-        local httpOk, body = pcall(function()
-            return game:GetService("HttpService"):GetAsync(url)
-        end)
-        if httpOk and type(body) == "string" then return body end
-        return nil, "HTTP access unavailable"
-    end
-
-    local function formatOf(data)
-        if data:byte(1) == 137 and data:sub(2, 4) == "PNG" then return "png" end
-        if data:byte(1) == 255 and data:byte(2) == 216 and data:byte(3) == 255 then return "jpg" end
-        if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
-        if data:sub(1, 6) == "GIF89a" or data:sub(1, 6) == "GIF87a" then return "gif" end
-        if data:sub(1, 2) == "BM" then return "bmp" end
-    end
-
-    local function pathFor(url, extension)
-        local hash = 0
-        for index = 1, #url do
-            hash = (hash * 131 + url:byte(index)) % 2147483647
-        end
-        local folder = "reborn-images"
-        local makefolder = runtime("makefolder")
-        local isfolder = runtime("isfolder")
-        if makefolder and isfolder then
-            local ok, exists = pcall(isfolder, folder)
-            if not ok or not exists then pcall(makefolder, folder) end
-            return folder .. "/" .. string.format("%08x", hash) .. "." .. extension
-        end
-        return folder .. "-" .. string.format("%08x", hash) .. "." .. extension
-    end
-
-    local function localImage(source)
-        if cache[source] then return cache[source] end
-        local uri
-        if source:match("^https?://") then
-            local data, failure = fetch(source)
-            if not data then return nil, failure end
-            if #data < 12 or #data > 6 * 1024 * 1024 then
-                return nil, "Image exceeds size limit or is empty"
-            end
-            local extension = formatOf(data)
-            if not extension then return nil, "Unsupported image file" end
-            local path = pathFor(source, extension)
-            local customWriter = runtime("writecustomasset")
-            if customWriter then
-                local ok, result = pcall(customWriter, path, data)
-                if ok and type(result) == "string" and result ~= "" then uri = result end
-            end
-            if not uri then
-                local write = runtime("writefile")
-                local load = runtime("getcustomasset") or runtime("getsynasset")
-                if not write or not load then return nil, "External image loading unsupported in this runtime" end
-                if not pcall(write, path, data) then return nil, "Unable to save downloaded image" end
-                local ok, result = pcall(load, path)
-                if ok and type(result) == "string" and result ~= "" then uri = result end
-            end
-        else
-            local load = runtime("getcustomasset") or runtime("getsynasset")
-            if not load then return nil, "Local image loading unsupported in this runtime" end
-            local ok, result = pcall(load, source)
-            if ok and type(result) == "string" and result ~= "" then uri = result end
-        end
-        if not uri then return nil, "Image format not supported by runtime" end
-        cache[source] = uri
-        return uri
-    end
+    local Media = ctx.Media
 
     local function addImage(section, cfg)
         cfg = cfg or {}
@@ -214,37 +121,53 @@ return function(ctx)
             if type(cfg.OnLoaded) == "function" then pcall(cfg.OnLoaded, element.Source) end
         end
 
-        image:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-            if image.IsLoaded and image.Image ~= "" then ready() end
-        end)
 
         function element:SetImage(value)
             generation = generation + 1
             local ticket = generation
-            local source = type(value) == "string" and value:match("^%s*(.-)%s*$") or nil
-            element.Source, element.Loaded, element.Error = source, false, nil
+            local function active() return ticket == generation and row.Parent ~= nil end
+            element.Source, element.Loaded, element.Error = value, false, nil
             image.Image = ""
             image.ImageTransparency = 1
             status.Text = "Loading image"
             status.Visible = true
-            if not source or source == "" then
-                errorState("No image selected")
-                return
-            end
             task.spawn(function()
-                local uri, failure = localImage(source)
-                if ticket ~= generation or not row.Parent then return end
-                if not uri then
-                    errorState(failure or "Image unavailable")
+                local ok, media, failure = pcall(Media.Load, value, {
+                    Resolution = cfg.Resolution,
+                    DecodeGIF = ctx.decodeGIF,
+                    DecodeImage = ctx.decodeImage,
+                }, active)
+                if not active() then return end
+                if not ok or not media then
+                    errorState(not ok and tostring(media) or failure or "Image unavailable")
                     return
                 end
-                image.Image = uri
-                if image.IsLoaded then ready() end
-                task.delay(12, function()
-                    if ticket == generation and row.Parent and not image.IsLoaded then
-                        errorState("Image could not be displayed")
+                image.Image = media.Uri
+                if not media.Loaded then
+                    local loaded, why = Media.Preload(media.Uri, active)
+                    if not active() then return end
+                    if not loaded then errorState(why or "Image could not be displayed"); return end
+                end
+                ready()
+                if media.Frames and #media.Frames > 1 then
+                    local frame, elapsed, last = 1, 0, os.clock()
+                    while active() do
+                        task.wait(0.03)
+                        local now = os.clock()
+                        if not active() then break end
+                        if Media.Visible(row) then
+                            elapsed = elapsed + now - last
+                            local steps = 0
+                            while elapsed >= media.Frames[frame].Delay and steps < #media.Frames do
+                                elapsed = elapsed - media.Frames[frame].Delay
+                                frame = frame % #media.Frames + 1
+                                steps = steps + 1
+                            end
+                            if steps > 0 then image.Image = media.Frames[frame].Uri end
+                        end
+                        last = now
                     end
-                end)
+                end
             end)
         end
         element.Set = element.SetImage

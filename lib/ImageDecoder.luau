@@ -702,6 +702,97 @@ local function decodeJPEG(data, options)
     return result
 end
 
+local function decodeTGA(data, options)
+    if #data < 18 or data:byte(2) ~= 0 then error("Unsupported TGA color map") end
+    local kind, depth, flags = data:byte(3), data:byte(17), data:byte(18)
+    local gray = kind == 3 or kind == 11
+    local rle = kind == 10 or kind == 11
+    if kind ~= 2 and kind ~= 3 and kind ~= 10 and kind ~= 11 then error("Unsupported TGA encoding") end
+    if (gray and depth ~= 8 and depth ~= 16) or (not gray and depth ~= 24 and depth ~= 32) then
+        error("Unsupported TGA pixel depth")
+    end
+    local w = data:byte(13) + data:byte(14) * 256
+    local h = data:byte(15) + data:byte(16) * 256
+    local result, xs, ys, pixels, alphas = pixelsResult(w, h, options)
+    local selected = {}
+    for y, sy in ipairs(ys) do
+        for x, sx in ipairs(xs) do
+            local sourceX = band(flags, 16) ~= 0 and w - 1 - sx or sx
+            local sourceY = band(flags, 32) ~= 0 and sy or h - 1 - sy
+            selected[sourceY * w + sourceX] = (y - 1) * result.Width + x
+        end
+    end
+    local p, index, count = 19 + data:byte(1), 0, w * h
+    local function pixel()
+        local a, b, c, d = data:byte(p, p + depth / 8 - 1)
+        if not a or (depth > 8 and not b) or (depth >= 24 and not c) or (depth == 32 and not d) then
+            error("Truncated TGA data")
+        end
+        p = p + depth / 8
+        if gray then return Color3.fromRGB(a, a, a), depth == 16 and b / 255 or 1 end
+        return Color3.fromRGB(c, b, a), depth == 32 and d / 255 or 1
+    end
+    while index < count do
+        local repeated, n = false, 1
+        if rle then
+            local header = data:byte(p)
+            if not header then error("Truncated TGA packet") end
+            p = p + 1
+            repeated, n = header >= 128, header % 128 + 1
+        end
+        if index + n > count then error("Invalid TGA packet length") end
+        local color, alpha
+        if repeated then color, alpha = pixel() end
+        for _ = 1, n do
+            if not repeated then color, alpha = pixel() end
+            local target = selected[index]
+            if target then pixels[target], alphas[target] = color, alpha end
+            index = index + 1
+        end
+        if index % 8192 == 0 then task.wait() end
+    end
+    return result
+end
+
+local function decodeQOI(data, options)
+    local w, h = u32be(data, 5), u32be(data, 9)
+    if data:byte(13) ~= 3 and data:byte(13) ~= 4 then error("Invalid QOI channels") end
+    local result, xs, ys, pixels, alphas = pixelsResult(w, h, options)
+    local selected = {}
+    for y, sy in ipairs(ys) do for x, sx in ipairs(xs) do selected[sy * w + sx] = (y - 1) * result.Width + x end end
+    local cache, p, r, g, b, a, run = {}, 15, 0, 0, 0, 255, 0
+    local function byte()
+        local value = data:byte(p)
+        if not value then error("Truncated QOI data") end
+        p = p + 1
+        return value
+    end
+    for i = 0, w * h - 1 do
+        if run > 0 then run = run - 1 else
+            local tag = byte()
+            if tag == 254 then r, g, b = byte(), byte(), byte()
+            elseif tag == 255 then r, g, b, a = byte(), byte(), byte(), byte()
+            elseif tag < 64 then
+                local pixel = cache[tag] or {0, 0, 0, 0}
+                r, g, b, a = pixel[1], pixel[2], pixel[3], pixel[4]
+            elseif tag < 128 then
+                r, g, b = (r + math.floor(tag / 16) % 4 - 2) % 256,
+                    (g + math.floor(tag / 4) % 4 - 2) % 256, (b + tag % 4 - 2) % 256
+            elseif tag < 192 then
+                local second, dg = byte(), tag % 64 - 32
+                r, g, b = (r + dg + math.floor(second / 16) - 8) % 256,
+                    (g + dg) % 256, (b + dg + second % 16 - 8) % 256
+            else run = tag % 64 end
+            cache[(r * 3 + g * 5 + b * 7 + a * 11) % 64] = {r, g, b, a}
+        end
+        local target = selected[i]
+        if target then pixels[target], alphas[target] = Color3.fromRGB(r, g, b), a / 255 end
+        if i % 8192 == 0 then task.wait() end
+    end
+    if run > 0 or data:sub(p, p + 7) ~= "\0\0\0\0\0\0\0\1" then error("Invalid QOI end marker") end
+    return result
+end
+
 local function decode(data, options)
     if type(data) ~= "string" or #data < 16 then error("Invalid image data") end
     if #data > 6 * 1024 * 1024 then error("Image file exceeds 6 MB") end
@@ -712,6 +803,11 @@ local function decode(data, options)
         return decodeBMP(data, options)
     elseif data:byte(1) == 255 and data:byte(2) == 216 then
         return decodeJPEG(data, options)
+    elseif data:sub(1, 4) == "qoif" then
+        return decodeQOI(data, options)
+    elseif data:byte(2) == 0 and (data:byte(3) == 2 or data:byte(3) == 3
+        or data:byte(3) == 10 or data:byte(3) == 11) then
+        return decodeTGA(data, options)
     end
     error("This image format is not supported by the custom decoder")
 end

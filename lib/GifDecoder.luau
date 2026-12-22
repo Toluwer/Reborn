@@ -141,7 +141,7 @@ local function decode(data, options)
         globalColors = palette(2 ^ (bit32.band(packed, 7) + 1))
     end
 
-    local maxResolution = math.clamp(math.floor(tonumber(options.Resolution) or 48), 12, 72)
+    local maxResolution = math.clamp(math.floor(tonumber(options.Resolution) or 96), 12, 192)
     local ratio = math.min(1, maxResolution / math.max(width, height))
     local sampleWidth = math.max(1, math.floor(width * ratio + 0.5))
     local sampleHeight = math.max(1, math.floor(height * ratio + 0.5))
@@ -173,7 +173,7 @@ local function decode(data, options)
                 local transparent = byte()
                 if byte() ~= 0 then error("Invalid graphic control terminator") end
                 gce = {
-                    delay = math.clamp(delay > 0 and delay / 100 or 0.1, 0.05, 1),
+                    delay = math.clamp(delay > 0 and delay / 100 or 0.1, 0.02, 10),
                     transparent = bit32.band(flags, 1) ~= 0 and transparent or nil,
                     disposal = bit32.band(bit32.rshift(flags, 2), 7),
                 }
@@ -182,6 +182,7 @@ local function decode(data, options)
             end
         elseif marker == 44 then
             if #frames >= 120 then error("GIF exceeds 120 frames") end
+            if (#frames + 1) * sampleWidth * sampleHeight > 2097152 then error("GIF exceeds sampled pixel budget") end
             local x = word()
             local y = word()
             local frameWidth = word()

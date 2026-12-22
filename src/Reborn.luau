@@ -169,7 +169,6 @@ local createAnimation = (function()
         }
     end
 end)()
-
 local createFade = (function()
     return function(tween, killTween, completed)
         local function capture(instance)
@@ -292,7 +291,6 @@ local createFade = (function()
         end
     end
 end)()
-
 local createCore = (function()
     return function(Theme, createAnimation, createFade)
         local F = Theme.Fonts
@@ -536,7 +534,6 @@ local createCore = (function()
         }
     end
 end)()
-
 local createIcons = (function()
     return function(Core)
         local New = Core.New
@@ -658,7 +655,6 @@ local createIcons = (function()
         }
     end
 end)()
-
 local createNotifications = (function()
     return function(Reborn, Core, Theme, Icons)
         local DEFAULT_THEME = Theme.Default
@@ -867,7 +863,6 @@ local createNotifications = (function()
         return { Build = buildToastLayer, Normalize = normNotify }
     end
 end)()
-
 local attachConfig = (function()
     return function(Reborn, Core, Window, state, config)
         local HttpService = Core.HttpService
@@ -1085,7 +1080,6 @@ local attachConfig = (function()
         end
     end
 end)()
-
 local createNavigation = (function()
     return function(context, tabsHolder, content, popovers)
         local F = context.F
@@ -1695,7 +1689,6 @@ local createPopovers = (function()
         }
     end
 end)()
-
 local createLifecycle = (function()
     return function(state, popovers, inputRouter)
         local entries = state.elements
@@ -1968,7 +1961,6 @@ local createLifecycle = (function()
         }
     end
 end)()
-
 local createInput = (function()
     return function(UserInputService, connect)
         local capture = nil
@@ -2056,7 +2048,6 @@ local createInput = (function()
         }
     end
 end)()
-
 local createComponentContext = (function()
     return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers, backgroundHost)
         local F = Theme.Fonts
@@ -2155,6 +2146,7 @@ local createComponentContext = (function()
             F = F,
             GEO = GEO,
             backgroundHost = backgroundHost,
+            Media = Components.Media,
             decodeGIF = Components.GifDecoder.Decode,
             decodeImage = Components.ImageDecoder.Decode,
             MOUSE_NAMES = Core.MOUSE_NAMES,
@@ -2292,7 +2284,6 @@ local bindKeybinds = (function()
         end)
     end
 end)()
-
 local createTooltip = (function()
     return function(Core, Theme, theme, state, gui, viewportSize, root)
         local New = Core.New
@@ -2408,7 +2399,6 @@ local createTooltip = (function()
         return hideTip, tipHover, dispose
     end
 end)()
-
 local createWidget = (function()
     return function(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip)
         local New = Core.New
@@ -3005,8 +2995,8 @@ local createPillLayout = (function()
             added:Disconnect()
             removed:Disconnect()
             for _, connections in pairs(watched) do
-            for _, connection in ipairs(connections) do connection:Disconnect() end
-        end
+                for _, connection in ipairs(connections) do connection:Disconnect() end
+            end
             table.clear(watched)
             if gui.Parent then gui:SetAttribute(WIDTH, 0) end
         end
@@ -3014,7 +3004,6 @@ local createPillLayout = (function()
         return { SetWidth = setWidth, Refresh = refresh, Destroy = destroy }
     end
 end)()
-
 local createWindow = (function()
     return function(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createNavigation, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip, createPillLayout)
         local DEFAULT_THEME = Theme.Default
@@ -3540,6 +3529,7 @@ local createWindow = (function()
             })
             local sidebarExtension = 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1)
             local sidebarFill = New("Frame", {
+                Name = "SidebarSurface",
                 Position = UDim2.fromOffset(0, -sidebarExtension),
                 Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
                 BackgroundColor3 = theme.Background,
@@ -3547,6 +3537,9 @@ local createWindow = (function()
                 Parent = sidebar,
             })
             local sidebarCorner = corner(sidebarFill, faceCorner.CornerRadius.Offset)
+            connect(backgroundHost:GetAttributeChangedSignal("HasBackground"), function()
+                sidebarFill.BackgroundTransparency = backgroundHost:GetAttribute("HasBackground") and 1 or 0
+            end)
             connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
                 sidebarCorner.CornerRadius = faceCorner.CornerRadius
             end)
@@ -5160,7 +5153,250 @@ local createWindow = (function()
     end
 end)()
 local Components = {}
+Components.Media = (function()
+    local Media = {}
 
+    function Media.Runtime(name)
+        if type(getgenv) == "function" then
+            local ok, env = pcall(getgenv)
+            if ok and type(env) == "table" and type(env[name]) == "function" then return env[name] end
+        end
+        local env = getfenv()
+        if type(env[name]) == "function" then return env[name] end
+        if type(_G[name]) == "function" then return _G[name] end
+    end
+
+    function Media.Format(data, path)
+        if data:sub(1, 8) == "\137PNG\r\n\26\n" then return "png" end
+        if data:sub(1, 6) == "GIF87a" or data:sub(1, 6) == "GIF89a" then return "gif" end
+        if data:byte(1) == 255 and data:byte(2) == 216 then return "jpg" end
+        if data:sub(1, 2) == "BM" then return "bmp" end
+        if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
+        if data:sub(1, 4) == "\26\69\223\163" then return "webm" end
+        if data:sub(5, 8) == "ftyp" then
+            local brand = data:sub(9, 12)
+            if brand == "avif" or brand == "avis" or brand == "heic" or brand == "heix" or brand == "mif1" then return nil end
+            return "mp4"
+        end
+        if data:sub(1, 4) == "\0\0\1\0" then return "ico" end
+        if data:sub(1, 4) == "qoif" then return "qoi" end
+        if type(path) == "string" and path:lower():match("%.tga$") then
+            local kind = data:byte(3)
+            if kind == 2 or kind == 3 or kind == 10 or kind == 11 then return "tga" end
+        end
+    end
+
+    function Media.Source(value)
+        if type(value) == "number" then
+            if value < 1 or value % 1 ~= 0 or value == math.huge then return nil, "Invalid asset ID" end
+            value = string.format("%.0f", value)
+        end
+        if type(value) ~= "string" then return nil, "Choose a local file or Roblox asset" end
+        local source = value:match("^%s*(.-)%s*$")
+        if source == "" then return nil, "No media selected" end
+        if source:match("^%d+$") then return { Uri = "rbxassetid://" .. source } end
+        local lower = source:lower()
+        if lower:match("^rbxassetid://%d+$") or lower:match("^rbxasset://") or lower:match("^rbxthumb://") then
+            return { Uri = source }
+        end
+        if source:find("://", 1, true) or source:sub(1, 2) == "//" then
+            return nil, "URLs are not supported; choose a local file or Roblox asset"
+        end
+        return { Path = source }
+    end
+
+    function Media.Visible(instance)
+        while instance do
+            if instance:IsA("GuiObject") and not instance.Visible then return false end
+            if instance:IsA("LayerCollector") and not instance.Enabled then return false end
+            instance = instance.Parent
+        end
+        return true
+    end
+
+    function Media.Preload(uri, active, timeout)
+        local done, success = false, false
+        task.spawn(function()
+            local ok = pcall(function()
+                local provider = game:GetService("ContentProvider")
+                provider:PreloadAsync({ uri }, function(_, status)
+                    success = status == Enum.AssetFetchStatus.Success
+                end)
+            end)
+            success = ok and success
+            done = true
+        end)
+        local deadline = os.clock() + (timeout or 8)
+        repeat
+            if active and not active() then return false, "Cancelled" end
+            if done then return success, success and nil or "The runtime could not display this media" end
+            task.wait(0.03)
+        until os.clock() >= deadline
+        return false, "Media loading timed out"
+    end
+
+    local crcTable = {}
+    for i = 0, 255 do
+        local value = i
+        for _ = 1, 8 do
+            value = bit32.bxor(bit32.rshift(value, 1), bit32.band(value, 1) == 1 and 0xEDB88320 or 0)
+        end
+        crcTable[i] = value
+    end
+
+    local function be32(value)
+        return string.char(bit32.extract(value, 24, 8), bit32.extract(value, 16, 8),
+            bit32.extract(value, 8, 8), bit32.band(value, 255))
+    end
+
+    local function checksum(body)
+        local crc = 0xFFFFFFFF
+        for i = 1, #body do
+            crc = bit32.bxor(bit32.rshift(crc, 8), crcTable[bit32.band(bit32.bxor(crc, body:byte(i)), 255)])
+            if i % 65536 == 0 then task.wait() end
+        end
+        return bit32.bnot(crc)
+    end
+
+    local function chunk(kind, data)
+        local body = kind .. data
+        return be32(#data) .. body .. be32(checksum(body))
+    end
+
+    function Media.PNG(width, height, frame)
+        local rows = {}
+        for y = 0, height - 1 do
+            local row = { "\0" }
+            for x = 1, width do
+                local i = y * width + x
+                local pixel = frame.Pixels[i]
+                local color = pixel or Color3.new(0, 0, 0)
+                local alpha = pixel and (frame.Alphas and frame.Alphas[i] or 1) or 0
+                row[#row + 1] = string.char(math.clamp(math.floor(color.R * 255 + 0.5), 0, 255),
+                    math.clamp(math.floor(color.G * 255 + 0.5), 0, 255),
+                    math.clamp(math.floor(color.B * 255 + 0.5), 0, 255),
+                    math.clamp(math.floor(alpha * 255 + 0.5), 0, 255))
+            end
+            rows[#rows + 1] = table.concat(row)
+        end
+        local raw = table.concat(rows)
+        local blocks = { "\120\1" }
+        for p = 1, #raw, 65535 do
+            local size = math.min(65535, #raw - p + 1)
+            local inverse = 65535 - size
+            blocks[#blocks + 1] = string.char(p + size > #raw and 1 or 0, size % 256,
+                math.floor(size / 256), inverse % 256, math.floor(inverse / 256)) .. raw:sub(p, p + size - 1)
+        end
+        local a, b = 1, 0
+        for i = 1, #raw do a = (a + raw:byte(i)) % 65521; b = (b + a) % 65521 end
+        blocks[#blocks + 1] = be32(b * 65536 + a)
+        return "\137PNG\r\n\26\n" .. chunk("IHDR", be32(width) .. be32(height) .. "\8\6\0\0\0")
+            .. chunk("IDAT", table.concat(blocks)) .. chunk("IEND", "")
+    end
+
+    local sequence = 0
+    local session = tostring(os.time()) .. tostring({}):gsub("[^%w]", "")
+    local function publish(data, extension)
+        local write = Media.Runtime("writefile")
+        local asset = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
+        if not write or not asset then return nil, "Local media requires writefile and getcustomasset" end
+        local folder = "reborn-media-cache"
+        local make, exists = Media.Runtime("makefolder"), Media.Runtime("isfolder")
+        local prefix = folder .. "-"
+        if make and exists then
+            local ok, found = pcall(exists, folder)
+            if ok and (found or pcall(make, folder)) then prefix = folder .. "/" end
+        end
+        local name = prefix .. string.format("%08x", checksum(data)) .. "-" .. tostring(#data) .. "." .. extension
+        local read = Media.Runtime("readfile")
+        local matched = false
+        if read then
+            local found, cached = pcall(read, name)
+            matched = found and cached == data
+            if found and not matched then
+                sequence = sequence + 1
+                name = prefix .. session .. "-" .. tostring(sequence) .. "." .. extension
+            end
+        end
+        local ok, uri = pcall(function()
+            if not matched then write(name, data) end
+            return asset(name)
+        end)
+        if ok and type(uri) == "string" and uri ~= "" then return uri end
+        return nil, "The runtime could not import this local file"
+    end
+
+    function Media.Load(value, options, active)
+        options = options or {}
+        local source, failure = Media.Source(value)
+        if not source then return nil, failure end
+        if active and not active() then return nil, "Cancelled" end
+        if source.Uri then return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri } end
+        local read = Media.Runtime("readfile")
+        if not read then return nil, "Local file access is unavailable" end
+        local ok, data = pcall(read, source.Path)
+        if not ok or type(data) ~= "string" then return nil, "Local media file could not be read" end
+        local format = Media.Format(data, source.Path)
+        if not format then return nil, "Unsupported media format" end
+        local video = format == "webm" or format == "mp4"
+        if #data == 0 or #data > (video and 64 or 6) * 1024 * 1024 then
+            return nil, video and "Video exceeds the 64 MB limit" or "Image exceeds the 6 MB limit"
+        end
+        if video then
+            if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
+            local uri, why = publish(data, format)
+            if not uri then return nil, why end
+            return { Kind = "video", Uri = uri }
+        end
+        if format == "ico" then
+            if #data < 6 then return nil, "Invalid icon directory" end
+            local count = data:byte(5) + data:byte(6) * 256
+            if count < 1 or count > 256 or #data < 6 + count * 16 then return nil, "Invalid icon directory" end
+            local best, area = nil, 0
+            for i = 0, count - 1 do
+                local p = 7 + i * 16
+                local entry = buffer.fromstring(data:sub(p + 8, p + 15))
+                local size, offset = buffer.readu32(entry, 0), buffer.readu32(entry, 4)
+                if offset + size <= #data then
+                    local bytes = data:sub(offset + 1, offset + size)
+                    local w, h = data:byte(p), data:byte(p + 1)
+                    w, h = w == 0 and 256 or w, h == 0 and 256 or h
+                    if bytes:sub(1, 8) == "\137PNG\r\n\26\n" and w * h > area then best, area = bytes, w * h end
+                end
+            end
+            if not best then return nil, "This icon needs a PNG-encoded image entry" end
+            data, format = best, "png"
+        end
+        if format ~= "gif" then
+            local uri = publish(data, format)
+            if uri then
+                local loaded = Media.Preload(uri, active)
+                if active and not active() then return nil, "Cancelled" end
+                if loaded then return { Kind = "image", Uri = uri, Loaded = true } end
+            end
+        end
+        local decoder = format == "gif" and options.DecodeGIF or options.DecodeImage
+        if not decoder then return nil, "This format is not supported by the runtime" end
+        local decoded, why = decoder(data, { Resolution = options.Resolution })
+        if not decoded then return nil, why or "Media could not be decoded" end
+        if active and not active() then return nil, "Cancelled" end
+        local frames = {}
+        for _, frame in ipairs(decoded.Frames) do
+            local uri, reason = publish(Media.PNG(decoded.Width, decoded.Height, frame), "png")
+            if not uri then return nil, reason end
+            frames[#frames + 1] = { Uri = uri, Delay = math.max(0.02, tonumber(frame.Delay) or 0.1) }
+            if active and not active() then return nil, "Cancelled" end
+            task.wait()
+        end
+        for _, frame in ipairs(frames) do
+            local loaded, reason = Media.Preload(frame.Uri, active)
+            if not loaded then return nil, reason end
+        end
+        return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true }
+    end
+
+    return Media
+end)()
 Components.GifDecoder = (function()
     local function decodeLZW(bytes, minimum, expected)
         if minimum < 2 or minimum > 8 then error("Unsupported GIF LZW code size") end
@@ -5305,7 +5541,7 @@ Components.GifDecoder = (function()
             globalColors = palette(2 ^ (bit32.band(packed, 7) + 1))
         end
 
-        local maxResolution = math.clamp(math.floor(tonumber(options.Resolution) or 48), 12, 72)
+        local maxResolution = math.clamp(math.floor(tonumber(options.Resolution) or 96), 12, 192)
         local ratio = math.min(1, maxResolution / math.max(width, height))
         local sampleWidth = math.max(1, math.floor(width * ratio + 0.5))
         local sampleHeight = math.max(1, math.floor(height * ratio + 0.5))
@@ -5337,7 +5573,7 @@ Components.GifDecoder = (function()
                     local transparent = byte()
                     if byte() ~= 0 then error("Invalid graphic control terminator") end
                     gce = {
-                        delay = math.clamp(delay > 0 and delay / 100 or 0.1, 0.05, 1),
+                        delay = math.clamp(delay > 0 and delay / 100 or 0.1, 0.02, 10),
                         transparent = bit32.band(flags, 1) ~= 0 and transparent or nil,
                         disposal = bit32.band(bit32.rshift(flags, 2), 7),
                     }
@@ -5346,6 +5582,7 @@ Components.GifDecoder = (function()
                 end
             elseif marker == 44 then
                 if #frames >= 120 then error("GIF exceeds 120 frames") end
+                if (#frames + 1) * sampleWidth * sampleHeight > 2097152 then error("GIF exceeds sampled pixel budget") end
                 local x = word()
                 local y = word()
                 local frameWidth = word()
@@ -5441,7 +5678,6 @@ Components.GifDecoder = (function()
         end,
     }
 end)()
-
 Components.ImageDecoder = (function()
     local band = bit32.band
     local rshift = bit32.rshift
@@ -6147,6 +6383,97 @@ Components.ImageDecoder = (function()
         return result
     end
 
+    local function decodeTGA(data, options)
+        if #data < 18 or data:byte(2) ~= 0 then error("Unsupported TGA color map") end
+        local kind, depth, flags = data:byte(3), data:byte(17), data:byte(18)
+        local gray = kind == 3 or kind == 11
+        local rle = kind == 10 or kind == 11
+        if kind ~= 2 and kind ~= 3 and kind ~= 10 and kind ~= 11 then error("Unsupported TGA encoding") end
+        if (gray and depth ~= 8 and depth ~= 16) or (not gray and depth ~= 24 and depth ~= 32) then
+            error("Unsupported TGA pixel depth")
+        end
+        local w = data:byte(13) + data:byte(14) * 256
+        local h = data:byte(15) + data:byte(16) * 256
+        local result, xs, ys, pixels, alphas = pixelsResult(w, h, options)
+        local selected = {}
+        for y, sy in ipairs(ys) do
+            for x, sx in ipairs(xs) do
+                local sourceX = band(flags, 16) ~= 0 and w - 1 - sx or sx
+                local sourceY = band(flags, 32) ~= 0 and sy or h - 1 - sy
+                selected[sourceY * w + sourceX] = (y - 1) * result.Width + x
+            end
+        end
+        local p, index, count = 19 + data:byte(1), 0, w * h
+        local function pixel()
+            local a, b, c, d = data:byte(p, p + depth / 8 - 1)
+            if not a or (depth > 8 and not b) or (depth >= 24 and not c) or (depth == 32 and not d) then
+                error("Truncated TGA data")
+            end
+            p = p + depth / 8
+            if gray then return Color3.fromRGB(a, a, a), depth == 16 and b / 255 or 1 end
+            return Color3.fromRGB(c, b, a), depth == 32 and d / 255 or 1
+        end
+        while index < count do
+            local repeated, n = false, 1
+            if rle then
+                local header = data:byte(p)
+                if not header then error("Truncated TGA packet") end
+                p = p + 1
+                repeated, n = header >= 128, header % 128 + 1
+            end
+            if index + n > count then error("Invalid TGA packet length") end
+            local color, alpha
+            if repeated then color, alpha = pixel() end
+            for _ = 1, n do
+                if not repeated then color, alpha = pixel() end
+                local target = selected[index]
+                if target then pixels[target], alphas[target] = color, alpha end
+                index = index + 1
+            end
+            if index % 8192 == 0 then task.wait() end
+        end
+        return result
+    end
+
+    local function decodeQOI(data, options)
+        local w, h = u32be(data, 5), u32be(data, 9)
+        if data:byte(13) ~= 3 and data:byte(13) ~= 4 then error("Invalid QOI channels") end
+        local result, xs, ys, pixels, alphas = pixelsResult(w, h, options)
+        local selected = {}
+        for y, sy in ipairs(ys) do for x, sx in ipairs(xs) do selected[sy * w + sx] = (y - 1) * result.Width + x end end
+        local cache, p, r, g, b, a, run = {}, 15, 0, 0, 0, 255, 0
+        local function byte()
+            local value = data:byte(p)
+            if not value then error("Truncated QOI data") end
+            p = p + 1
+            return value
+        end
+        for i = 0, w * h - 1 do
+            if run > 0 then run = run - 1 else
+                local tag = byte()
+                if tag == 254 then r, g, b = byte(), byte(), byte()
+                elseif tag == 255 then r, g, b, a = byte(), byte(), byte(), byte()
+                elseif tag < 64 then
+                    local pixel = cache[tag] or {0, 0, 0, 0}
+                    r, g, b, a = pixel[1], pixel[2], pixel[3], pixel[4]
+                elseif tag < 128 then
+                    r, g, b = (r + math.floor(tag / 16) % 4 - 2) % 256,
+                        (g + math.floor(tag / 4) % 4 - 2) % 256, (b + tag % 4 - 2) % 256
+                elseif tag < 192 then
+                    local second, dg = byte(), tag % 64 - 32
+                    r, g, b = (r + dg + math.floor(second / 16) - 8) % 256,
+                        (g + dg) % 256, (b + dg + second % 16 - 8) % 256
+                else run = tag % 64 end
+                cache[(r * 3 + g * 5 + b * 7 + a * 11) % 64] = {r, g, b, a}
+            end
+            local target = selected[i]
+            if target then pixels[target], alphas[target] = Color3.fromRGB(r, g, b), a / 255 end
+            if i % 8192 == 0 then task.wait() end
+        end
+        if run > 0 or data:sub(p, p + 7) ~= "\0\0\0\0\0\0\0\1" then error("Invalid QOI end marker") end
+        return result
+    end
+
     local function decode(data, options)
         if type(data) ~= "string" or #data < 16 then error("Invalid image data") end
         if #data > 6 * 1024 * 1024 then error("Image file exceeds 6 MB") end
@@ -6157,6 +6484,11 @@ Components.ImageDecoder = (function()
             return decodeBMP(data, options)
         elseif data:byte(1) == 255 and data:byte(2) == 216 then
             return decodeJPEG(data, options)
+        elseif data:sub(1, 4) == "qoif" then
+            return decodeQOI(data, options)
+        elseif data:byte(2) == 0 and (data:byte(3) == 2 or data:byte(3) == 3
+            or data:byte(3) == 10 or data:byte(3) == 11) then
+            return decodeTGA(data, options)
         end
         error("This image format is not supported by the custom decoder")
     end
@@ -6171,98 +6503,51 @@ Components.ImageDecoder = (function()
 end)()
 Components.Background = (function()
     return function(ctx)
-        local New = ctx.New
-        local decodeGIF = ctx.decodeGIF
-        local decodeImage = ctx.decodeImage
-        local backgroundHost = ctx.backgroundHost
+        local New, Media = ctx.New, ctx.Media
         local folder = "reborn-backgrounds"
-        local sources = {}
-        local choiceNames = {}
-        local chooser
-        local ownerDestroyed = false
-        local generation = 0
-        local activeSource
-        local currentConfig = {}
-        local currentDecoded
-        local currentFrame = 1
-        local blur = 0
-        local opacity = 1
-        local dim = 0
-        local fit = "Crop"
+        local sources, chooser = {}, nil
+        local currentConfig, activeSource, errorMessage = {}, nil, nil
+        local generation, destroyed = 0, false
+        local blur, opacity, dim, fit = 0, 1, 0, "Crop"
         local onError
-        local errorMessage
-        local fillTiles = {}
-
         local layer = New("Frame", {
-            Name = "RebornBackground",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            ZIndex = 1,
-            Parent = backgroundHost,
+            Name = "RebornBackground", Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1, BorderSizePixel = 0,
+            ClipsDescendants = true, ZIndex = 1, Parent = ctx.backgroundHost,
         })
-        local static = New("ImageButton", {
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Image = "",
-            ImageTransparency = 1,
-            ScaleType = Enum.ScaleType.Crop,
-            AutoButtonColor = false,
-            Active = false,
-            Interactable = false,
-            ZIndex = 1,
-            Parent = layer,
+        local static = New("ImageLabel", {
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            BorderSizePixel = 0, Image = "", ZIndex = 1, Parent = layer,
         })
-        local softCopies = {}
-        for index = 1, 8 do
-            softCopies[index] = New("ImageButton", {
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Image = "",
-                ImageTransparency = 1,
-                ScaleType = Enum.ScaleType.Crop,
-                AutoButtonColor = false,
-                Active = false,
-                Interactable = false,
-                Visible = false,
-                ZIndex = 1,
-                Parent = layer,
+        local copies = {}
+        for i = 1, 8 do
+            copies[i] = New("ImageLabel", {
+                BackgroundTransparency = 1, BorderSizePixel = 0, Image = "",
+                Visible = false, ZIndex = 1, Parent = layer,
             })
         end
-        local raster = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            Visible = false,
-            ZIndex = 2,
-            Parent = layer,
+        local videoGroup = New("CanvasGroup", {
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            BorderSizePixel = 0, Visible = false, ZIndex = 1, Parent = layer,
+        })
+        local video = New("VideoFrame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
+            Video = "", Volume = 0, Looped = true, Playing = false, Parent = videoGroup,
         })
         local shade = New("Frame", {
-            Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Active = false,
-            ZIndex = 3,
-            Parent = layer,
+            Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0),
+            BackgroundTransparency = 1, BorderSizePixel = 0, Active = false,
+            ZIndex = 3, Parent = layer,
         })
 
-        local function runtime(name)
-            if type(getgenv) == "function" then
-                local ok, env = pcall(getgenv)
-                if ok and type(env) == "table" and type(env[name]) == "function" then
-                    return env[name]
-                end
-            end
-            local env = getfenv()
-            if type(env[name]) == "function" then return env[name] end
-            if type(_G[name]) == "function" then return _G[name] end
-            return nil
+        local function ensureFolder()
+            local make, exists = Media.Runtime("makefolder"), Media.Runtime("isfolder")
+            if not make or not exists then return false end
+            local ok, found = pcall(exists, folder)
+            if not ok then return false end
+            if not found and not pcall(make, folder) then return false end
+            return true
         end
 
         local function report(message)
@@ -6270,197 +6555,16 @@ Components.Background = (function()
             if type(onError) == "function" then pcall(onError, message) end
         end
 
-        local function ensureFolder()
-            local make = runtime("makefolder")
-            local exists = runtime("isfolder")
-            if not make or not exists then return false end
-            local ok, found = pcall(exists, folder)
-            if not ok then return false end
-            if not found then
-                if not pcall(make, folder) then return false end
-            end
-            return true
-        end
-
-        local function bytesFromURL(url)
-            local request = runtime("request") or runtime("http_request")
-            if request then
-                local ok, response = pcall(request, { Url = url, Method = "GET" })
-                if ok and type(response) == "table" then
-                    local status = tonumber(response.StatusCode or response.status_code) or 0
-                    local body = response.Body or response.body
-                    if status >= 200 and status < 300 and type(body) == "string" then
-                        return body
-                    end
-                end
-            end
-            local ok, bytes = pcall(function() return game:HttpGet(url) end)
-            if ok and type(bytes) == "string" then return bytes end
-            ok, bytes = pcall(function()
-                return game:GetService("HttpService"):GetAsync(url)
-            end)
-            if ok and type(bytes) == "string" then return bytes end
-            return nil, "Background download is unavailable"
-        end
-
-        local function formatOf(bytes)
-            if bytes:sub(1, 6) == "GIF87a" or bytes:sub(1, 6) == "GIF89a" then return "gif" end
-            if bytes:byte(1) == 137 and bytes:sub(2, 4) == "PNG" then return "png" end
-            if bytes:byte(1) == 255 and bytes:byte(2) == 216 then return "jpg" end
-            if bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 12) == "WEBP" then return "webp" end
-            if bytes:sub(1, 2) == "BM" then return "bmp" end
-            return nil
-        end
-
-        local function hashSource(source)
-            local hash = 0
-            for i = 1, #source do
-                hash = (hash * 131 + source:byte(i)) % 2147483647
-            end
-            return string.format("%08x", hash)
-        end
-
-        local function imageSource(source)
-            if type(source) == "number" then source = tostring(source) end
-            if type(source) ~= "string" then return nil, nil, "Invalid background source" end
-            source = source:match("^%s*(.-)%s*$")
-            if source == "" then return "none" end
-            if source:match("^%d+$") then return "asset", "rbxassetid://" .. source end
-            if source:match("^rbxassetid://%d+$") or source:match("^rbxasset://") then
-                return "asset", source
-            end
-            local bytes
-            local path = source
-            if source:match("^https?://") then
-                local failure
-                bytes, failure = bytesFromURL(source)
-                if not bytes then return nil, nil, failure end
-                if #bytes < 8 or #bytes > 6 * 1024 * 1024 then
-                    return nil, nil, "Background file exceeds the 6 MB limit"
-                end
-                local ext = formatOf(bytes)
-                if not ext then return nil, nil, "Unsupported image format" end
-                path = folder .. "/" .. hashSource(source) .. "." .. ext
-                if ensureFolder() then
-                    local write = runtime("writefile")
-                    if write then pcall(write, path, bytes) end
-                end
-            else
-                local read = runtime("readfile")
-                if not read then return nil, nil, "Local file access is unavailable" end
-                local ok, result = pcall(read, source)
-                if not ok or type(result) ~= "string" then
-                    return nil, nil, "Background file could not be read"
-                end
-                bytes = result
-                if #bytes < 8 or #bytes > 6 * 1024 * 1024 then
-                    return nil, nil, "Background file exceeds the 6 MB limit"
-                end
-            end
-            local format = formatOf(bytes)
-            if format == "gif" then return "gif", bytes end
-            if format == "png" or format == "jpg" or format == "bmp" then
-                return "bitmap", bytes
-            end
-            if format == "webp" then
-                return nil, nil, "WebP is not supported by the custom image decoder; use PNG or JPEG"
-            end
-            return nil, nil, "Unsupported background image format"
-        end
-
-        local function updateRasterSize()
-            if not currentDecoded or not raster.Parent then return end
-            local viewport = layer.AbsoluteSize
-            if viewport.X <= 0 or viewport.Y <= 0 then return end
-            if fit == "Stretch" then
-                raster.Size = UDim2.fromScale(1, 1)
+        local function sizeVideo()
+            if not videoGroup.Visible then return end
+            local res, viewport = video.Resolution, layer.AbsoluteSize
+            if fit == "Stretch" or res.X <= 0 or res.Y <= 0 or viewport.X <= 0 or viewport.Y <= 0 then
+                video.Size = UDim2.fromScale(1, 1)
                 return
             end
-            local ratio = currentDecoded.OriginalWidth / currentDecoded.OriginalHeight
-            local viewportRatio = viewport.X / viewport.Y
-            local width, height
-            if (fit == "Contain") == (ratio > viewportRatio) then
-                width = viewport.X
-                height = width / ratio
-            else
-                height = viewport.Y
-                width = height * ratio
-            end
-            raster.Size = UDim2.fromOffset(math.ceil(width), math.ceil(height))
-        end
-
-        local function blurPixels(frame)
-            local radius = math.floor(blur / 3 + 0.5)
-            if radius == 0 then return frame.Pixels end
-            frame.BlurCache = frame.BlurCache or {}
-            if frame.BlurCache[radius] then return frame.BlurCache[radius] end
-            local width = currentDecoded.Width
-            local height = currentDecoded.Height
-            local output = {}
-            for y = 1, height do
-                for x = 1, width do
-                    local red, green, blue, count = 0, 0, 0, 0
-                    for dy = math.max(1, y - radius), math.min(height, y + radius) do
-                        for dx = math.max(1, x - radius), math.min(width, x + radius) do
-                            local color = frame.Pixels[(dy - 1) * width + dx]
-                            if color then
-                                red = red + color.R
-                                green = green + color.G
-                                blue = blue + color.B
-                                count = count + 1
-                            end
-                        end
-                    end
-                    if count > 0 then
-                        output[(y - 1) * width + x] = Color3.new(
-                            red / count, green / count, blue / count)
-                    end
-                end
-            end
-            frame.BlurCache[radius] = output
-            return output
-        end
-
-        local function paintFrame(index)
-            if not currentDecoded then return end
-            local frame = currentDecoded.Frames[index]
-            if not frame then return end
-            local pixels = blurPixels(frame)
-            for i, tile in ipairs(fillTiles) do
-                local color = pixels[i]
-                if color then
-                    if tile.BackgroundColor3 ~= color then tile.BackgroundColor3 = color end
-                    local transparency = 1 - opacity * (frame.Alphas and frame.Alphas[i] or 1)
-                    if tile.BackgroundTransparency ~= transparency then
-                        tile.BackgroundTransparency = transparency
-                    end
-                elseif tile.BackgroundTransparency ~= 1 then
-                    tile.BackgroundTransparency = 1
-                end
-            end
-            currentFrame = index
-        end
-
-        local function createTiles(decoded, ticket)
-            for _, tile in ipairs(fillTiles) do tile:Destroy() end
-            table.clear(fillTiles)
-            local w = decoded.Width
-            local h = decoded.Height
-            for y = 0, h - 1 do
-                for x = 0, w - 1 do
-                    if ticket ~= generation or ownerDestroyed then return false end
-                    fillTiles[#fillTiles + 1] = New("Frame", {
-                        Position = UDim2.fromScale(x / w, y / h),
-                        Size = UDim2.fromScale(1 / w + 0.0001, 1 / h + 0.0001),
-                        BackgroundTransparency = 1,
-                        BorderSizePixel = 0,
-                        Active = false,
-                        Parent = raster,
-                    })
-                    if #fillTiles % 128 == 0 then task.wait() end
-                end
-            end
-            return ticket == generation and not ownerDestroyed
+            local scale = fit == "Contain" and math.min(viewport.X / res.X, viewport.Y / res.Y)
+                or math.max(viewport.X / res.X, viewport.Y / res.Y)
+            video.Size = UDim2.fromOffset(math.ceil(res.X * scale), math.ceil(res.Y * scale))
         end
 
         local offsets = {{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}}
@@ -6469,89 +6573,127 @@ Components.Background = (function()
             static.ScaleType = fit == "Contain" and Enum.ScaleType.Fit
                 or fit == "Stretch" and Enum.ScaleType.Stretch or Enum.ScaleType.Crop
             local softened = blur > 0 and static.Image ~= ""
-            static.Visible = not softened
+            static.Visible = static.Image ~= "" and not softened
             static.ImageTransparency = 1 - opacity
-            for i, copy in ipairs(softCopies) do
+            for i, copy in ipairs(copies) do
                 copy.Visible = softened
                 if softened then
-                    local ox, oy = offsets[i][1], offsets[i][2]
-                    local amount = blur * 0.65
-                    copy.Position = UDim2.fromOffset(math.floor(ox * amount), math.floor(oy * amount))
-                    copy.Size = UDim2.new(1, 0, 1, 0)
+                    copy.Position = UDim2.fromOffset(math.floor(offsets[i][1] * blur * 0.65),
+                        math.floor(offsets[i][2] * blur * 0.65))
+                    copy.Size = UDim2.fromScale(1, 1)
                     copy.Image = static.Image
                     copy.ScaleType = static.ScaleType
                     copy.ImageTransparency = math.clamp(1 - opacity * 0.42, 0, 1)
+                else
+                    copy.Image = ""
                 end
             end
-            if currentDecoded then
-                updateRasterSize()
-                paintFrame(currentFrame)
-            end
+            videoGroup.GroupTransparency = 1 - opacity
+            video.Volume = math.clamp(tonumber(currentConfig.Volume) or 0, 0, 1)
+            sizeVideo()
         end
 
-        local function stopAnimation()
+        local function clear()
             generation = generation + 1
-            currentDecoded = nil
-            raster.Visible = false
-            for _, tile in ipairs(fillTiles) do tile:Destroy() end
-            table.clear(fillTiles)
+            ctx.backgroundHost:SetAttribute("HasBackground", false)
+            static.Image = ""
+            static.Visible = false
+            video:Pause()
+            video.Video = ""
+            videoGroup.Visible = false
+            for _, copy in ipairs(copies) do copy.Visible = false; copy.Image = "" end
         end
 
         local controller = {}
         function controller:Set(value)
-            if ownerDestroyed then return false end
-            stopAnimation()
+            if destroyed then return false end
+            clear()
             local ticket = generation
-            activeSource = value
-            errorMessage = nil
-            static.Image = ""
-            static.Visible = false
-            for _, copy in ipairs(softCopies) do copy.Visible = false end
+            local function active() return ticket == generation and not destroyed and layer.Parent ~= nil end
+            activeSource, errorMessage = value, nil
             if value == nil or value == "" or value == "None" then
                 layer.Visible = false
                 return true
             end
             layer.Visible = true
+            local options = {
+                Resolution = currentConfig.Resolution,
+                MediaType = currentConfig.MediaType,
+                AllowVideo = true, DecodeGIF = ctx.decodeGIF, DecodeImage = ctx.decodeImage,
+            }
             task.spawn(function()
-                local ok, kind, result, failure = pcall(imageSource, value)
-                if ticket ~= generation or ownerDestroyed or not layer.Parent then return end
-                if not ok then
-                    report(tostring(kind))
+                local ok, media, failure = pcall(Media.Load, value, options, active)
+                if not active() then return end
+                if not ok or not media then
+                    report(not ok and tostring(media) or failure or "Background could not be loaded")
                     layer.Visible = false
                     return
                 end
-                if not kind then
-                    report(failure or "Background could not be loaded")
-                    layer.Visible = false
-                    return
+                if media.Kind == "video" then
+                    video.Video = media.Uri
+                    videoGroup.Visible = true
+                else
+                    static.Image = media.Uri
                 end
-                if kind == "none" then
-                    layer.Visible = false
-                elseif kind == "asset" then
-                    static.Image = result
-                    applyVisuals()
-                elseif kind == "gif" or kind == "bitmap" then
-                    local decoder = kind == "gif" and decodeGIF or decodeImage
-                    local decoded, why = decoder(result, { Resolution = currentConfig.Resolution })
-                    if ticket ~= generation or ownerDestroyed or not layer.Parent then return end
-                    if not decoded then
-                        report(why or "Background image decoding failed")
+                applyVisuals()
+                if media.Kind == "video" then
+                    video:Play()
+                    task.spawn(function()
+                        pcall(function() game:GetService("ContentProvider"):PreloadAsync({video}) end)
+                    end)
+                    local deadline = os.clock() + 20
+                    while active() and not video.IsLoaded and os.clock() < deadline do task.wait(0.05) end
+                    if not active() then return end
+                    if not video.IsLoaded then
+                        video:Pause()
+                        video.Video = ""
+                        videoGroup.Visible = false
                         layer.Visible = false
+                        report("Video playback unavailable; use a permitted Roblox video asset or a compatible WebM")
                         return
                     end
-                    currentDecoded = decoded
-                    currentFrame = 1
-                    if not createTiles(decoded, ticket) then return end
-                    raster.Visible = true
-                    applyVisuals()
-                    if kind == "gif" then
-                        local frame = 1
-                        while ticket == generation and layer.Parent and not ownerDestroyed do
-                            task.wait(decoded.Frames[frame].Delay)
-                            if ticket ~= generation or not layer.Parent or ownerDestroyed then break end
-                            frame = frame % #decoded.Frames + 1
-                            if layer.Visible then paintFrame(frame) end
+                elseif not media.Loaded then
+                    local loaded, why = Media.Preload(media.Uri, active)
+                    if not active() then return end
+                    if not loaded then
+                        report(why or "Background could not be displayed")
+                        layer.Visible = false
+                        video:Pause()
+                        return
+                    end
+                end
+                ctx.backgroundHost:SetAttribute("HasBackground", true)
+                if type(currentConfig.OnLoaded) == "function" then pcall(currentConfig.OnLoaded, value) end
+                if media.Kind == "video" then
+                    local playing = false
+                    while active() do
+                        local visible = Media.Visible(layer)
+                        if visible ~= playing then
+                            if visible then video:Play() else video:Pause() end
+                            playing = visible
                         end
+                        task.wait(0.1)
+                    end
+                elseif media.Frames and #media.Frames > 1 then
+                    local index, elapsed, last = 1, 0, os.clock()
+                    while active() do
+                        task.wait(0.03)
+                        local now = os.clock()
+                        if not active() then break end
+                        if Media.Visible(layer) then
+                            elapsed = elapsed + now - last
+                            local steps = 0
+                            while elapsed >= media.Frames[index].Delay and steps < #media.Frames do
+                                elapsed = elapsed - media.Frames[index].Delay
+                                index = index % #media.Frames + 1
+                                steps = steps + 1
+                            end
+                            if steps > 0 then
+                                static.Image = media.Frames[index].Uri
+                                for _, copy in ipairs(copies) do if copy.Visible then copy.Image = static.Image end end
+                            end
+                        end
+                        last = now
                     end
                 end
             end)
@@ -6559,108 +6701,78 @@ Components.Background = (function()
         end
 
         function controller:SetBlur(value)
-            if ownerDestroyed then return end
+            if destroyed then return end
             blur = math.clamp(tonumber(value) or 0, 0, 10)
             applyVisuals()
         end
-
         function controller:SetOpacity(value)
-            if ownerDestroyed then return end
+            if destroyed then return end
             opacity = math.clamp(tonumber(value) or 1, 0, 1)
             applyVisuals()
         end
-
         function controller:SetDim(value)
-            if ownerDestroyed then return end
+            if destroyed then return end
             dim = math.clamp(tonumber(value) or 0, 0, 0.85)
             applyVisuals()
         end
 
         function controller:List(extra)
-            local list = { "None" }
-            local found = {}
+            local list, found = { "None" }, {}
             table.clear(sources)
             local function add(name, value)
-                if type(name) ~= "string" or name == "" or value == nil then return end
-                if found[name] then return end
-                found[name] = true
-                sources[name] = value
+                if type(name) ~= "string" or name == "" or value == nil or found[name] then return end
+                if not Media.Source(value) then return end
+                found[name], sources[name] = true, value
                 list[#list + 1] = name
             end
             for _, item in ipairs(type(extra) == "table" and extra or {}) do
                 if type(item) == "table" then
-                    add(tostring(item.Name or item.Title or item.Source or item.Image or ""),
-                        item.Source or item.Image or item.Asset)
-                elseif type(item) == "string" or type(item) == "number" then
-                    add(tostring(item), item)
-                end
+                    add(tostring(item.Name or item.Title or item.Source or item.Image or ""), item.Source or item.Image or item.Asset)
+                elseif type(item) == "string" or type(item) == "number" then add(tostring(item), item) end
             end
-            local ls = runtime("listfiles")
+            local ls = Media.Runtime("listfiles")
             if ls and ensureFolder() then
                 local ok, paths = pcall(ls, folder)
                 if ok and type(paths) == "table" then
                     table.sort(paths)
                     for _, path in ipairs(paths) do
                         if type(path) == "string" then
-                            local extension = (path:lower():match("%.([%a%d]+)$") or "")
-                            if extension == "gif" or extension == "png" or extension == "jpg"
-                                or extension == "jpeg" or extension == "webp" or extension == "bmp" then
-                                local name = path:match("[^/\\]+$") or path
-                                add(name, path)
+                            local ext = path:lower():match("%.([%a%d]+)$")
+                            if ext and ({gif=true,png=true,jpg=true,jpeg=true,webp=true,bmp=true,
+                                tga=true,ico=true,qoi=true,webm=true,mp4=true})[ext] then
+                                add(path:match("[^/\\]+$") or path, path)
                             end
                         end
                     end
                 end
             end
-            choiceNames = list
             if chooser then chooser:SetOptions(list) end
             return table.clone(list)
         end
 
         function controller:Configure(config)
-            if ownerDestroyed then return end
-            if type(config) == "string" or type(config) == "number" then
-                self:Set(config)
-                return
-            end
-            config = type(config) == "table" and config or {}
-            currentConfig = table.clone(config)
+            if destroyed then return end
+            if type(config) == "string" or type(config) == "number" then self:Set(config); return end
+            currentConfig = type(config) == "table" and table.clone(config) or {}
+            config = currentConfig
             if config.OnError ~= nil then onError = config.OnError end
-            fit = (config.Fit == "Contain" or config.Fit == "Stretch")
-                and config.Fit or "Crop"
+            fit = (config.Fit == "Contain" or config.Fit == "Stretch") and config.Fit or "Crop"
             if config.Blur ~= nil then blur = math.clamp(tonumber(config.Blur) or 0, 0, 10) end
             if config.Opacity ~= nil then opacity = math.clamp(tonumber(config.Opacity) or 1, 0, 1) end
             if config.Dim ~= nil then dim = math.clamp(tonumber(config.Dim) or 0, 0, 0.85) end
             self:List(config.Images)
             applyVisuals()
-            local value = config.Source or config.Image
-            if value == nil and config.Value and sources[config.Value] then
-                value = sources[config.Value]
-            end
+            local value = config.Source or config.Image or (config.Value and sources[config.Value])
             if value ~= nil then self:Set(value) end
         end
+        function controller:Refresh() return self:List(currentConfig.Images) end
+        function controller:Get() return activeSource end
+        function controller:GetError() return errorMessage end
+        function controller:GetFolder() return folder end
 
-        function controller:Refresh()
-            return self:List(currentConfig.Images)
-        end
-
-        function controller:Get()
-            return activeSource
-        end
-
-        function controller:GetError()
-            return errorMessage
-        end
-
-        function controller:GetFolder()
-            return folder
-        end
-
-        backgroundHost.Destroying:Connect(function()
-            ownerDestroyed = true
-            stopAnimation()
-        end)
-        layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateRasterSize)
+        ctx.backgroundHost.Destroying:Connect(function() destroyed = true; clear() end)
+        layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeVideo)
+        video:GetPropertyChangedSignal("Resolution"):Connect(sizeVideo)
         ensureFolder()
 
         local function addBackground(section, config)
@@ -6668,61 +6780,37 @@ Components.Background = (function()
             controller:Configure(config)
             local element = { Source = controller:Get(), Folder = folder }
             local controls = {}
-
             if config.AllowUserChange == true then
+                local selected = "None"
                 local options = controller:Refresh()
-                local selectedName = "None"
-                for name, value in pairs(sources) do
-                    if value == element.Source then selectedName = name end
-                end
+                for name, value in pairs(sources) do if value == controller:Get() then selected = name; break end end
                 chooser = ctx.addDropdown(section, {
-                    Text = config.Text or "Background",
-                    Options = options,
-                    Value = selectedName,
+                    Text = config.Text or "Background", Options = options, Value = selected,
                     Callback = function(value)
-                        if value == "None" then
-                            controller:Set(nil)
-                        else
-                            controller:Set(sources[value])
-                        end
+                        controller:Set(value ~= "None" and sources[value] or nil)
                         element.Source = controller:Get()
-                        if type(config.Callback) == "function" then
-                            pcall(config.Callback, element.Source)
-                        end
+                        if type(config.Callback) == "function" then pcall(config.Callback, element.Source) end
                     end,
                 })
                 controls[#controls + 1] = chooser
                 controls[#controls + 1] = ctx.addInput(section, {
-                    Text = "Image URL or asset",
-                    Placeholder = "URL, asset ID or local path",
-                    Value = "",
+                    Text = "Local file or asset", Placeholder = "File path or Roblox asset ID", Value = "",
                     Callback = function(value)
                         if type(value) ~= "string" or value == "" then return end
                         controller:Set(value)
                         element.Source = value
-                        if type(config.Callback) == "function" then
-                            pcall(config.Callback, value)
-                        end
+                        if type(config.Callback) == "function" then pcall(config.Callback, value) end
                     end,
                 })
                 controls[#controls + 1] = ctx.addSlider(section, {
-                    Text = "Background blur",
-                    Min = 0,
-                    Max = 10,
-                    Step = 1,
-                    Value = blur,
+                    Text = "Background blur", Min = 0, Max = 10, Step = 1, Value = blur,
                     Callback = function(value) controller:SetBlur(value) end,
                 })
                 controls[#controls + 1] = ctx.addButton(section, {
-                    Text = "Refresh backgrounds",
-                    Callback = function() controller:Refresh() end,
+                    Text = "Refresh backgrounds", Callback = function() controller:Refresh() end,
                 })
             end
-
-            function element:Set(value)
-                controller:Set(sources[value] or value)
-                self.Source = controller:Get()
-            end
+            function element:Set(value) controller:Set(sources[value] or value); self.Source = controller:Get() end
             function element:SetBlur(value) controller:SetBlur(value) end
             function element:SetDim(value) controller:SetDim(value) end
             function element:SetOpacity(value) controller:SetOpacity(value) end
@@ -6734,11 +6822,9 @@ Components.Background = (function()
             end
             return element
         end
-
         return { Add = addBackground, Controller = controller }
     end
 end)()
-
 Components.Toggle = (function()
     return function(ctx)
         local toWidth = ctx.toWidth
@@ -6829,7 +6915,6 @@ Components.Toggle = (function()
         return addToggle
     end
 end)()
-
 Components.ProgressBar = (function()
     return function(ctx)
         local New = ctx.New
@@ -8738,8 +8823,6 @@ Components.Paragraph = (function()
     end
 end)()
 Components.Image = (function()
-    local cache = {}
-
     return function(ctx)
         local New = ctx.New
         local corner = ctx.corner
@@ -8755,98 +8838,7 @@ Components.Image = (function()
         local registerSearch = ctx.registerSearch
         local finishElement = ctx.finishElement
 
-        local function runtime(name)
-            if type(getgenv) == "function" then
-                local ok, env = pcall(getgenv)
-                if ok and type(env) == "table" and type(env[name]) == "function" then
-                    return env[name]
-                end
-            end
-            local env = getfenv()
-            if type(env[name]) == "function" then return env[name] end
-            if type(_G[name]) == "function" then return _G[name] end
-        end
-
-        local function fetch(url)
-            local request = runtime("request") or runtime("http_request")
-            if request then
-                local ok, response = pcall(request, { Url = url, Method = "GET" })
-                if not ok or type(response) ~= "table" then return nil, "Request failed" end
-                local status = tonumber(response.StatusCode or response.status_code)
-                if response.Success == false or status and (status < 200 or status >= 300) then
-                    return nil, "HTTP " .. tostring(status or "error")
-                end
-                if type(response.Body) == "string" then return response.Body end
-                return nil, "Empty response"
-            end
-            local ok, result = pcall(function() return game:HttpGet(url) end)
-            if ok and type(result) == "string" then return result end
-            local httpOk, body = pcall(function()
-                return game:GetService("HttpService"):GetAsync(url)
-            end)
-            if httpOk and type(body) == "string" then return body end
-            return nil, "HTTP access unavailable"
-        end
-
-        local function formatOf(data)
-            if data:byte(1) == 137 and data:sub(2, 4) == "PNG" then return "png" end
-            if data:byte(1) == 255 and data:byte(2) == 216 and data:byte(3) == 255 then return "jpg" end
-            if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
-            if data:sub(1, 6) == "GIF89a" or data:sub(1, 6) == "GIF87a" then return "gif" end
-            if data:sub(1, 2) == "BM" then return "bmp" end
-        end
-
-        local function pathFor(url, extension)
-            local hash = 0
-            for index = 1, #url do
-                hash = (hash * 131 + url:byte(index)) % 2147483647
-            end
-            local folder = "reborn-images"
-            local makefolder = runtime("makefolder")
-            local isfolder = runtime("isfolder")
-            if makefolder and isfolder then
-                local ok, exists = pcall(isfolder, folder)
-                if not ok or not exists then pcall(makefolder, folder) end
-                return folder .. "/" .. string.format("%08x", hash) .. "." .. extension
-            end
-            return folder .. "-" .. string.format("%08x", hash) .. "." .. extension
-        end
-
-        local function localImage(source)
-            if cache[source] then return cache[source] end
-            local uri
-            if source:match("^https?://") then
-                local data, failure = fetch(source)
-                if not data then return nil, failure end
-                if #data < 12 or #data > 6 * 1024 * 1024 then
-                    return nil, "Image exceeds size limit or is empty"
-                end
-                local extension = formatOf(data)
-                if not extension then return nil, "Unsupported image file" end
-                local path = pathFor(source, extension)
-                local customWriter = runtime("writecustomasset")
-                if customWriter then
-                    local ok, result = pcall(customWriter, path, data)
-                    if ok and type(result) == "string" and result ~= "" then uri = result end
-                end
-                if not uri then
-                    local write = runtime("writefile")
-                    local load = runtime("getcustomasset") or runtime("getsynasset")
-                    if not write or not load then return nil, "External image loading unsupported in this runtime" end
-                    if not pcall(write, path, data) then return nil, "Unable to save downloaded image" end
-                    local ok, result = pcall(load, path)
-                    if ok and type(result) == "string" and result ~= "" then uri = result end
-                end
-            else
-                local load = runtime("getcustomasset") or runtime("getsynasset")
-                if not load then return nil, "Local image loading unsupported in this runtime" end
-                local ok, result = pcall(load, source)
-                if ok and type(result) == "string" and result ~= "" then uri = result end
-            end
-            if not uri then return nil, "Image format not supported by runtime" end
-            cache[source] = uri
-            return uri
-        end
+        local Media = ctx.Media
 
         local function addImage(section, cfg)
             cfg = cfg or {}
@@ -8954,37 +8946,53 @@ Components.Image = (function()
                 if type(cfg.OnLoaded) == "function" then pcall(cfg.OnLoaded, element.Source) end
             end
 
-            image:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-                if image.IsLoaded and image.Image ~= "" then ready() end
-            end)
 
             function element:SetImage(value)
                 generation = generation + 1
                 local ticket = generation
-                local source = type(value) == "string" and value:match("^%s*(.-)%s*$") or nil
-                element.Source, element.Loaded, element.Error = source, false, nil
+                local function active() return ticket == generation and row.Parent ~= nil end
+                element.Source, element.Loaded, element.Error = value, false, nil
                 image.Image = ""
                 image.ImageTransparency = 1
                 status.Text = "Loading image"
                 status.Visible = true
-                if not source or source == "" then
-                    errorState("No image selected")
-                    return
-                end
                 task.spawn(function()
-                    local uri, failure = localImage(source)
-                    if ticket ~= generation or not row.Parent then return end
-                    if not uri then
-                        errorState(failure or "Image unavailable")
+                    local ok, media, failure = pcall(Media.Load, value, {
+                        Resolution = cfg.Resolution,
+                        DecodeGIF = ctx.decodeGIF,
+                        DecodeImage = ctx.decodeImage,
+                    }, active)
+                    if not active() then return end
+                    if not ok or not media then
+                        errorState(not ok and tostring(media) or failure or "Image unavailable")
                         return
                     end
-                    image.Image = uri
-                    if image.IsLoaded then ready() end
-                    task.delay(12, function()
-                        if ticket == generation and row.Parent and not image.IsLoaded then
-                            errorState("Image could not be displayed")
+                    image.Image = media.Uri
+                    if not media.Loaded then
+                        local loaded, why = Media.Preload(media.Uri, active)
+                        if not active() then return end
+                        if not loaded then errorState(why or "Image could not be displayed"); return end
+                    end
+                    ready()
+                    if media.Frames and #media.Frames > 1 then
+                        local frame, elapsed, last = 1, 0, os.clock()
+                        while active() do
+                            task.wait(0.03)
+                            local now = os.clock()
+                            if not active() then break end
+                            if Media.Visible(row) then
+                                elapsed = elapsed + now - last
+                                local steps = 0
+                                while elapsed >= media.Frames[frame].Delay and steps < #media.Frames do
+                                    elapsed = elapsed - media.Frames[frame].Delay
+                                    frame = frame % #media.Frames + 1
+                                    steps = steps + 1
+                                end
+                                if steps > 0 then image.Image = media.Frames[frame].Uri end
+                            end
+                            last = now
                         end
-                    end)
+                    end
                 end)
             end
             element.Set = element.SetImage
@@ -9024,8 +9032,6 @@ Components.Image = (function()
         return addImage
     end
 end)()
-
-
 Components.Row = (function()
     return function(ctx)
         local rnd = ctx.rnd
@@ -9154,7 +9160,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.9.8",
+    Version = "0.9.9",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

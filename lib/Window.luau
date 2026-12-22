@@ -522,6 +522,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local sidebarExtension = 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1)
         local sidebarFill = New("Frame", {
+            Name = "SidebarSurface",
             Position = UDim2.fromOffset(0, -sidebarExtension),
             Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
             BackgroundColor3 = theme.Background,
@@ -529,6 +530,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = sidebar,
         })
         local sidebarCorner = corner(sidebarFill, faceCorner.CornerRadius.Offset)
+        connect(backgroundHost:GetAttributeChangedSignal("HasBackground"), function()
+            sidebarFill.BackgroundTransparency = backgroundHost:GetAttribute("HasBackground") and 1 or 0
+        end)
         connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
             sidebarCorner.CornerRadius = faceCorner.CornerRadius
         end)

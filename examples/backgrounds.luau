@@ -1,11 +1,21 @@
 local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 
-local StaticBackground = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/background-demo.png"
-local AnimatedBackground = "https://raw.githubusercontent.com/Toluwer/Reborn/main/examples/assets/background-demo.gif"
+local StaticBackground = "reborn-backgrounds/demo.png"
+local AnimatedBackground = "reborn-backgrounds/demo.gif"
+
+if type(writefile) == "function" and type(makefolder) == "function" then
+    pcall(makefolder, "reborn-backgrounds")
+    local function sample(path, bytes)
+        if type(isfile) == "function" and isfile(path) then return end
+        pcall(writefile, path, bytes)
+    end
+    sample(StaticBackground, "\137\080\078\071\013\010\026\010\000\000\000\013\073\072\068\082\000\000\000\016\000\000\000\008\008\002\000\000\000\127\020\232\192\000\000\000\009\112\072\089\115\000\000\003\232\000\000\003\232\001\181\123\082\107\000\000\000\021\073\068\065\084\024\149\099\048\240\045\038\009\049\140\106\240\165\065\040\001\000\197\093\120\001\080\160\159\058\000\000\000\000\073\069\078\068\174\066\096\130")
+    sample(AnimatedBackground, "\071\073\070\056\057\097\001\000\001\000\128\000\000\255\000\000\000\000\255\033\249\004\004\010\000\000\000\044\000\000\000\000\001\000\001\000\000\002\002\068\001\000\033\249\004\004\010\000\000\000\044\000\000\000\000\001\000\001\000\000\002\002\076\001\000\059")
+end
 
 local ImageLibrary = {
-    { Name = "Soft gradient", Source = StaticBackground },
-    { Name = "Animated waves", Source = AnimatedBackground },
+    { Name = "Slate blue", Source = StaticBackground },
+    { Name = "Animated colors", Source = AnimatedBackground },
 }
 
 local Window = Reborn:CreateWindow({
@@ -24,7 +34,7 @@ local Appearance = Window:Tab("Appearance", "image")
 Appearance:SetColumns(2)
 
 local Library = Appearance:Section("Background library")
-local Status = Library:Paragraph("Choose the image or animated GIF below.")
+local Status = Library:Paragraph("Choose a local image, GIF, or video. Add your files to reborn-backgrounds and refresh.")
 local Background = Library:Background({
     Text = "Background",
     Source = StaticBackground,
@@ -33,7 +43,7 @@ local Background = Library:Background({
     Fit = "Crop",
     Blur = 0,
     Dim = 0.25,
-    Resolution = 32,
+    Resolution = 96,
     Callback = function(source)
         if source == nil then
             Status:Set("Background cleared.")
@@ -81,6 +91,17 @@ end)
 Effects:Button("Show static background", function()
     Background:Set(StaticBackground)
     Status:Set("Static image selected.")
+end)
+Effects:Button("Play video background", function()
+    Window:SetBackground({
+        Source = "rbxassetid://5608384572",
+        MediaType = "Video",
+        Images = ImageLibrary,
+        Fit = "Crop",
+        Dim = 0.25,
+        Volume = 0,
+        OnError = function(message) Status:Set(message) end,
+    })
 end)
 Effects:Button("Remove background", function()
     Background:Set(nil)

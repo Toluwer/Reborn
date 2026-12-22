@@ -60,6 +60,10 @@ Progress:Set(75)
 - [Backgrounds](examples/backgrounds.luau)
 - [Multiple widgets](examples/widgets.luau)
 
+## Development
+
+Regenerate the standalone script with `node tools/build.mjs`. Run the media decoder and source validation checks from the repository root with `lune run tests/media.luau`.
+
 ## Credits
 
 Icons are supplied by [Latte Softworks' lucide-roblox](https://github.com/latte-soft/lucide-roblox) (MIT) and [Lucide](https://lucide.dev) (ISC), not by an embedded sprite table. Reborn loads the installed Wally package or fetches a pinned upstream catalog for the standalone script. See [icon setup](docs/appearance.md#icons).
