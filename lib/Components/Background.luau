@@ -1,6 +1,7 @@
 return function(ctx)
     local New = ctx.New
     local decodeGIF = ctx.decodeGIF
+    local decodeImage = ctx.decodeImage
     local backgroundHost = ctx.backgroundHost
     local folder = "reborn-backgrounds"
     local sources = {}
@@ -184,25 +185,15 @@ return function(ctx)
                 return nil, nil, "Background file exceeds the 6 MB limit"
             end
         end
-        if formatOf(bytes) == "gif" then
-            return "gif", bytes
+        local format = formatOf(bytes)
+        if format == "gif" then return "gif", bytes end
+        if format == "png" or format == "jpg" or format == "bmp" then
+            return "bitmap", bytes
         end
-        local asset = runtime("getcustomasset") or runtime("getsynasset")
-        if not asset then return nil, nil, "Custom image assets are unsupported in this runtime" end
-        if not ensureFolder() and source:match("^https?://") then
-            return nil, nil, "File storage is unavailable for external images"
+        if format == "webp" then
+            return nil, nil, "WebP is not supported by the custom image decoder; use PNG or JPEG"
         end
-        if source:match("^https?://") then
-            local write = runtime("writefile")
-            if not write or not pcall(write, path, bytes) then
-                return nil, nil, "Could not save the image"
-            end
-        end
-        local ok, uri = pcall(asset, path)
-        if not ok or type(uri) ~= "string" or uri == "" then
-            return nil, nil, "Custom image asset failed to load"
-        end
-        return "asset", uri
+        return nil, nil, "Unsupported background image format"
     end
 
     local function updateRasterSize()
@@ -267,7 +258,7 @@ return function(ctx)
             local color = pixels[i]
             if color then
                 if tile.BackgroundColor3 ~= color then tile.BackgroundColor3 = color end
-                local transparency = 1 - opacity
+                local transparency = 1 - opacity * (frame.Alphas and frame.Alphas[i] or 1)
                 if tile.BackgroundTransparency ~= transparency then
                     tile.BackgroundTransparency = transparency
                 end
@@ -367,11 +358,12 @@ return function(ctx)
             elseif kind == "asset" then
                 static.Image = result
                 applyVisuals()
-            elseif kind == "gif" then
-                local decoded, why = decodeGIF(result, { Resolution = currentConfig.Resolution })
+            elseif kind == "gif" or kind == "bitmap" then
+                local decoder = kind == "gif" and decodeGIF or decodeImage
+                local decoded, why = decoder(result, { Resolution = currentConfig.Resolution })
                 if ticket ~= generation or ownerDestroyed or not layer.Parent then return end
                 if not decoded then
-                    report(why or "GIF decoding failed")
+                    report(why or "Background image decoding failed")
                     layer.Visible = false
                     return
                 end
@@ -380,12 +372,14 @@ return function(ctx)
                 if not createTiles(decoded, ticket) then return end
                 raster.Visible = true
                 applyVisuals()
-                local frame = 1
-                while ticket == generation and layer.Parent and not ownerDestroyed do
-                    task.wait(decoded.Frames[frame].Delay)
-                    if ticket ~= generation or not layer.Parent or ownerDestroyed then break end
-                    frame = frame % #decoded.Frames + 1
-                    if layer.Visible then paintFrame(frame) end
+                if kind == "gif" then
+                    local frame = 1
+                    while ticket == generation and layer.Parent and not ownerDestroyed do
+                        task.wait(decoded.Frames[frame].Delay)
+                        if ticket ~= generation or not layer.Parent or ownerDestroyed then break end
+                        frame = frame % #decoded.Frames + 1
+                        if layer.Visible then paintFrame(frame) end
+                    end
                 end
             end
         end)

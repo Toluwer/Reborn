@@ -96,6 +96,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         GEO = GEO,
         backgroundHost = backgroundHost,
         decodeGIF = Components.GifDecoder.Decode,
+        decodeImage = Components.ImageDecoder.Decode,
         MOUSE_NAMES = Core.MOUSE_NAMES,
         New = New,
         TweenService = Core.TweenService,
