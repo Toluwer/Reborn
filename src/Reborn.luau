@@ -3387,6 +3387,29 @@ local createWindow = (function()
                 end)
             end
 
+            local function panelDivider(parent, name, position, size, rotation)
+                local divider = New("Frame", {
+                    Name = name,
+                    Position = position,
+                    Size = size,
+                    BackgroundColor3 = theme.Line,
+                    BackgroundTransparency = 0.78,
+                    BorderSizePixel = 0,
+                    Parent = parent,
+                })
+                New("UIGradient", {
+                    Rotation = rotation,
+                    Transparency = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 1),
+                        NumberSequenceKeypoint.new(0.14, 0),
+                        NumberSequenceKeypoint.new(0.86, 0),
+                        NumberSequenceKeypoint.new(1, 1),
+                    }),
+                    Parent = divider,
+                })
+                return divider
+            end
+
             local header = New("Frame", {
                 Size = UDim2.new(1, 0, 0, GEO.Header),
                 BackgroundTransparency = 1,
@@ -3394,13 +3417,7 @@ local createWindow = (function()
                 ZIndex = 20,
                 Parent = interfaceLayer,
             })
-            New("Frame", {
-                Position = UDim2.new(0, 0, 1, -1),
-                Size = UDim2.new(1, 0, 0, 1),
-                BackgroundColor3 = theme.Line,
-                BorderSizePixel = 0,
-                Parent = header,
-            })
+            panelDivider(header, "HeaderDivider", UDim2.new(0, 14, 1, -1), UDim2.new(1, -28, 0, 1), 0)
 
             local clusterW = GEO.WinBtn * 2
 
@@ -3487,13 +3504,7 @@ local createWindow = (function()
                 ZIndex = 22,
                 Parent = interfaceLayer,
             })
-            New("Frame", {
-                Position = UDim2.new(0, 0, 1, -1),
-                Size = UDim2.new(1, 0, 0, 1),
-                BackgroundColor3 = theme.Line,
-                BorderSizePixel = 0,
-                Parent = mobileHeader,
-            })
+            panelDivider(mobileHeader, "HeaderDivider", UDim2.new(0, 14, 1, -1), UDim2.new(1, -28, 0, 1), 0)
             local mobileDragZone = New("Frame", {
                 Position = UDim2.fromOffset(0, 0),
                 Size = UDim2.fromScale(1, 1),
@@ -3543,13 +3554,7 @@ local createWindow = (function()
             connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
                 sidebarCorner.CornerRadius = faceCorner.CornerRadius
             end)
-            local sidebarDivider = New("Frame", {
-                Position = UDim2.new(0, GEO.Sidebar, 0, 0),
-                Size = UDim2.new(0, 1, 1, 0),
-                BackgroundColor3 = theme.Line,
-                BorderSizePixel = 0,
-                Parent = bodyGroup,
-            })
+            local sidebarDivider = panelDivider(bodyGroup, "SidebarDivider", UDim2.fromOffset(GEO.Sidebar, 12), UDim2.new(0, 1, 1, -24), 90)
 
             local tabScroller = New("ScrollingFrame", {
                 Position = UDim2.fromOffset(0, 10),
@@ -9305,7 +9310,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.10.1",
+    Version = "0.10.2",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},
