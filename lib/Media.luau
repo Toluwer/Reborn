@@ -140,7 +140,7 @@ end
 
 local sequence = 0
 local session = tostring(os.time()) .. tostring({}):gsub("[^%w]", "")
-local function publish(data, extension)
+local function publish(data, extension, key)
     local write = Media.Runtime("writefile")
     local asset = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
     if not write or not asset then return nil, "Local media requires writefile and getcustomasset" end
@@ -151,7 +151,7 @@ local function publish(data, extension)
         local ok, found = pcall(exists, folder)
         if ok and (found or pcall(make, folder)) then prefix = folder .. "/" end
     end
-    local name = prefix .. string.format("%08x", checksum(data)) .. "-" .. tostring(#data) .. "." .. extension
+    local name = prefix .. (key or string.format("%08x", checksum(data))) .. "-" .. tostring(#data) .. "." .. extension
     local read = Media.Runtime("readfile")
     local matched = false
     if read then
@@ -168,6 +168,87 @@ local function publish(data, extension)
     end)
     if ok and type(uri) == "string" and uri ~= "" then return uri end
     return nil, "The runtime could not import this local file"
+end
+
+function Media.ValidateVideo(manifest, bytes, crc)
+    if type(manifest) ~= "table" or manifest.Version ~= 1 then return nil, "Invalid video import version" end
+    if manifest.SourceBytes ~= bytes or manifest.SourceCRC ~= crc then return nil, "Video changed; import it again" end
+    local function integer(value, low, high)
+        return type(value) == "number" and value == value and value % 1 == 0 and value >= low and value <= high
+    end
+    if not integer(manifest.Width, 2, 1024) or not integer(manifest.Height, 2, 1024)
+        or not integer(manifest.FPS, 1, 60) or not integer(manifest.FrameCount, 1, 1800) then
+        return nil, "Invalid video frame dimensions or timing"
+    end
+    if type(manifest.Folder) ~= "string" or #manifest.Folder > 100
+        or not manifest.Folder:match("^reborn%-video%-[%w%-]+$") then return nil, "Invalid video cache folder" end
+    if type(manifest.Atlases) ~= "table" or #manifest.Atlases < 1 or #manifest.Atlases > 128 then
+        return nil, "Invalid video atlas count"
+    end
+    local count, pixels = 0, 0
+    for _, atlas in ipairs(manifest.Atlases) do
+        if type(atlas) ~= "table" or type(atlas.File) ~= "string" or not atlas.File:match("^%d%d%d%d%.png$")
+            or type(atlas.CRC) ~= "string" or #atlas.CRC ~= 8 or not atlas.CRC:match("^%x+$")
+            or not integer(atlas.Bytes, 24, 20 * 1024 * 1024)
+            or not integer(atlas.Columns, 1, 1024) or not integer(atlas.Rows, 1, 1024)
+            or not integer(atlas.Frames, 1, 1800) or atlas.Frames > atlas.Columns * atlas.Rows
+            or atlas.Columns * manifest.Width > 2048 or atlas.Rows * manifest.Height > 2048 then
+            return nil, "Invalid video atlas geometry"
+        end
+        count = count + atlas.Frames
+        pixels = pixels + atlas.Columns * manifest.Width * atlas.Rows * manifest.Height
+    end
+    if count ~= manifest.FrameCount or pixels > 64 * 1024 * 1024 then return nil, "Video atlas exceeds its frame or texture budget" end
+    return manifest
+end
+
+local function importedVideo(path, data, active)
+    local read = Media.Runtime("readfile")
+    local parent = path:match("^(.*[/\\])") or ""
+    local crc = string.format("%08x", checksum(data))
+    local http = game:GetService("HttpService")
+    local deadline = os.clock() + 45
+    local manifest, failure
+    repeat
+        if active and not active() then return nil, "Cancelled" end
+        local ok, json = pcall(read, path .. ".reborn.json")
+        failure = "Import this local video with tools/import-videos.mjs, then select it again"
+        if ok and type(json) == "string" and #json <= 65536 then
+            local parsed, value = pcall(http.JSONDecode, http, json)
+            if parsed then manifest, failure = Media.ValidateVideo(value, #data, crc) end
+        end
+        if manifest then break end
+        local watching, status = pcall(function() return http:JSONDecode(read(parent .. ".reborn-video-importer.json")) end)
+        if not watching or type(status) ~= "table" or status.Version ~= 1 or type(status.Updated) ~= "number"
+            or math.abs(os.time() - status.Updated) > 15 or os.clock() >= deadline then return nil, failure end
+        task.wait(0.2)
+    until false
+    local frames, size = {}, Vector2.new(manifest.Width, manifest.Height)
+    for _, atlas in ipairs(manifest.Atlases) do
+        local found, image = pcall(read, parent .. manifest.Folder .. "/" .. atlas.File)
+        if not found or type(image) ~= "string" or #image ~= atlas.Bytes
+            or image:sub(1, 8) ~= "\137PNG\r\n\26\n" then return nil, "Video atlas is missing or invalid; import the video again" end
+        local header = buffer.fromstring(image:sub(17, 24))
+        local function big(offset)
+            return buffer.readu8(header, offset) * 16777216 + buffer.readu8(header, offset + 1) * 65536
+                + buffer.readu8(header, offset + 2) * 256 + buffer.readu8(header, offset + 3)
+        end
+        if big(0) ~= atlas.Columns * manifest.Width or big(4) ~= atlas.Rows * manifest.Height then
+            return nil, "Video atlas dimensions do not match its manifest"
+        end
+        local uri, why = publish(image, "png", atlas.CRC:lower())
+        if not uri then return nil, why end
+        local loaded, reason = Media.Preload(uri, active)
+        if not loaded then return nil, reason end
+        for i = 0, atlas.Frames - 1 do
+            frames[#frames + 1] = { Uri = uri, RectSize = size,
+                RectOffset = Vector2.new(i % atlas.Columns * manifest.Width, math.floor(i / atlas.Columns) * manifest.Height),
+                Delay = 1 / manifest.FPS }
+        end
+        if active and not active() then return nil, "Cancelled" end
+    end
+    return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true, ImportedVideo = true,
+        RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS }
 end
 
 function Media.Load(value, options, active)
@@ -188,9 +269,7 @@ function Media.Load(value, options, active)
     end
     if video then
         if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
-        local uri, why = publish(data, format)
-        if not uri then return nil, why end
-        return { Kind = "video", Uri = uri }
+        return importedVideo(source.Path, data, active)
     end
     if format == "ico" then
         if #data < 6 then return nil, "Invalid icon directory" end

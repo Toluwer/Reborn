@@ -35,7 +35,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.9.9",
+    Version = "0.10.0",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

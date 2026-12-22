@@ -14,7 +14,7 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 The modular source is available under [lib](../lib). The standalone build contains the modules and does not require the modular files at runtime.
 
-The current source reports `Reborn.Version == "0.9.9"`. For a reproducible deployment, replace `main` in the source URL with a tested commit SHA. Loading from `main` follows repository updates.
+The current source reports `Reborn.Version == "0.10.0"`. For a reproducible deployment, replace `main` in the source URL with a tested commit SHA. Loading from `main` follows repository updates.
 
 ## Choosing an interface
 

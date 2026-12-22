@@ -92,7 +92,7 @@ Effects:Button("Show static background", function()
     Background:Set(StaticBackground)
     Status:Set("Static image selected.")
 end)
-Effects:Button("Play video background", function()
+Effects:Button("Play Roblox video", function()
     Window:SetBackground({
         Source = "rbxassetid://5608384572",
         MediaType = "Video",
@@ -102,6 +102,9 @@ Effects:Button("Play video background", function()
         Volume = 0,
         OnError = function(message) Status:Set(message) end,
     })
+end)
+Effects:Button("Play local video", function()
+    Background:Set("reborn-backgrounds/demo.mp4")
 end)
 Effects:Button("Remove background", function()
     Background:Set(nil)

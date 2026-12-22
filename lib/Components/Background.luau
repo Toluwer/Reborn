@@ -12,6 +12,7 @@ return function(ctx)
         ClipsDescendants = true, ZIndex = 1, Parent = ctx.backgroundHost,
     })
     local static = New("ImageLabel", {
+        Name = "BackgroundImage",
         Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
         BorderSizePixel = 0, Image = "", ZIndex = 1, Parent = layer,
     })
@@ -27,6 +28,7 @@ return function(ctx)
         BorderSizePixel = 0, Visible = false, ZIndex = 1, Parent = layer,
     })
     local video = New("VideoFrame", {
+        Name = "BackgroundVideo",
         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0,
         Video = "", Volume = 0, Looped = true, Playing = false, Parent = videoGroup,
@@ -78,6 +80,8 @@ return function(ctx)
                     math.floor(offsets[i][2] * blur * 0.65))
                 copy.Size = UDim2.fromScale(1, 1)
                 copy.Image = static.Image
+                copy.ImageRectSize = static.ImageRectSize
+                copy.ImageRectOffset = static.ImageRectOffset
                 copy.ScaleType = static.ScaleType
                 copy.ImageTransparency = math.clamp(1 - opacity * 0.42, 0, 1)
             else
@@ -93,6 +97,8 @@ return function(ctx)
         generation = generation + 1
         ctx.backgroundHost:SetAttribute("HasBackground", false)
         static.Image = ""
+        static.ImageRectOffset = Vector2.zero
+        static.ImageRectSize = Vector2.zero
         static.Visible = false
         video:Pause()
         video.Video = ""
@@ -130,6 +136,8 @@ return function(ctx)
                 videoGroup.Visible = true
             else
                 static.Image = media.Uri
+                static.ImageRectSize = media.RectSize or Vector2.zero
+                static.ImageRectOffset = media.RectOffset or Vector2.zero
             end
             applyVisuals()
             if media.Kind == "video" then
@@ -173,7 +181,7 @@ return function(ctx)
             elseif media.Frames and #media.Frames > 1 then
                 local index, elapsed, last = 1, 0, os.clock()
                 while active() do
-                    task.wait(0.03)
+                    task.wait(Media.Visible(layer) and 0 or 0.1)
                     local now = os.clock()
                     if not active() then break end
                     if Media.Visible(layer) then
@@ -186,7 +194,15 @@ return function(ctx)
                         end
                         if steps > 0 then
                             static.Image = media.Frames[index].Uri
-                            for _, copy in ipairs(copies) do if copy.Visible then copy.Image = static.Image end end
+                            static.ImageRectOffset = media.Frames[index].RectOffset or Vector2.zero
+                            static.ImageRectSize = media.Frames[index].RectSize or Vector2.zero
+                            for _, copy in ipairs(copies) do
+                                if copy.Visible then
+                                    copy.Image = static.Image
+                                    copy.ImageRectOffset = static.ImageRectOffset
+                                    copy.ImageRectSize = static.ImageRectSize
+                                end
+                            end
                         end
                     end
                     last = now
@@ -261,7 +277,11 @@ return function(ctx)
         local value = config.Source or config.Image or (config.Value and sources[config.Value])
         if value ~= nil then self:Set(value) end
     end
-    function controller:Refresh() return self:List(currentConfig.Images) end
+    function controller:Refresh()
+        local list = self:List(currentConfig.Images)
+        if errorMessage and activeSource then self:Set(activeSource) end
+        return list
+    end
     function controller:Get() return activeSource end
     function controller:GetError() return errorMessage end
     function controller:GetFolder() return folder end

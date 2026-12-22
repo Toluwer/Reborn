@@ -388,12 +388,12 @@ Replace the example asset ID and file path with your own assets. You can also ca
 | `Images` | {} | Built-in choices. Strings or objects with `Name` and `Source` / `Image` / `Asset`. |
 | `AllowUserChange` | false | When used on a section or widget, adds image selection, custom source input, blur slider, and refresh control. |
 | `Fit` | "Crop" | "Crop", "Contain", or "Stretch". |
-| `Blur` | 0 | Image/GIF blur strength from 0 to 10, using a soft multi-layer approximation. Video backgrounds are not blurred. |
+| `Blur` | 0 | Image/GIF/imported-video blur from 0 to 10 using a soft multi-layer approximation. Native Roblox video assets are not blurred. |
 | `Opacity` | 1 | Background opacity from 0 to 1. |
 | `Dim` | 0 | Dark overlay strength from 0 to 0.85, to improve control readability. |
 | `Resolution` | 96 | GIF sample dimension, clamped to 12–192. Static image decode fallbacks use 12–72. Native static textures retain their resolution. |
 | `MediaType` | nil | Set to "Video" for a Roblox video asset ID. Local video files are detected automatically. |
-| `Volume` | 0 | Video volume, from 0 to 1. Videos loop automatically and pause while the window is hidden. |
+| `Volume` | 0 | Native Roblox video volume from 0 to 1. Imported local videos are silent. Videos pause while hidden. |
 | `OnLoaded` | nil | `function(source)` after successful loading. |
 | `OnError` | nil | `function(message)` called on load or decode errors. |
 | `Callback` | nil | `function(source)` called when a user selects or enters a background. |
@@ -406,7 +406,21 @@ Reborn creates `reborn-backgrounds` when folder APIs are available. Add PNG, JPG
 
 GIFs are limited to 6 MB, 120 frames, 12 million decoded source pixels, and 2 million sampled pixels. GIF transparency, disposal, interlacing and frame timing are preserved. Native files retain full resolution; bounded image fallbacks retain alpha and convert to PNG textures once. Changing blur, opacity, dim or window dimensions does not re-decode the source.
 
-Video backgrounds use `VideoFrame.Looped` for native looping, rather than resetting playback with script timers. WebM and MP4 are recognized containers; actual codecs and video asset permissions depend on Roblox and the runtime. The Real client test played and looped an accessible Roblox video asset; local WebM/MP4 files did not play in that client, so local-video playback is not guaranteed. Roblox limits simultaneous video playback to two VideoFrames. Local videos are limited to 64 MB. Fit, opacity and dim also apply to video; blur applies to images/GIFs. No universal codec or gap-free playback guarantee is possible.
+Roblox video asset IDs use `VideoFrame.Looped` for native looping and still depend on asset permissions. Roblox limits simultaneous native video playback to two VideoFrames. Local MP4/WebM files use the frame-atlas importer below because the current engine blocks local video asset paths. Imported videos use the image renderer, support fit, blur, dim and opacity, and pause while hidden. They do not use VideoFrame slots or restart a decoder at each loop.
+
+### Local video import
+
+Install Node.js and FFmpeg on the computer that holds the files. Run this from the repository root, replacing the folder with the runtime's actual workspace folder:
+
+```sh
+node tools/import-videos.mjs "C:/path/to/runtime/workspace/reborn-backgrounds" --watch
+```
+
+If FFmpeg is not on PATH, add `--ffmpeg "C:/path/to/ffmpeg.exe"`. To import a single file and exit, pass its path without `--watch`.
+
+The watcher imports existing and newly added MP4/WebM files. Keep selecting the original video file in Reborn. The importer writes a `.reborn.json` companion and a `reborn-video-*` folder beside it; retain both. The background waits for an active importer, preloads the PNG sheets, and advances sprite rectangles using elapsed time. All frames share the existing fixed set of image layers. A failed load can be retried with **Refresh backgrounds**. No media URL is fetched and no file is uploaded.
+
+Clips are silent, loop at 30 fps by default, and retain the full decoded duration. Default width is at most 384 pixels, adjusted downward for long clips to bound texture memory. Use `--fps 60`, `--width 640`, or `--pixel-budget 33554432` to change the import settings. Source files are limited to 64 MB and 1,800 output frames; use a lower fps for longer clips. Unsupported codecs fail during FFmpeg import instead of leaving a blank player. Files replaced during import are retried on a later scan, and replaced source bytes invalidate stale frame manifests. Unchanged imports are reused.
 
 ```lua
 Window:SetBackground({

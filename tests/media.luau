@@ -63,4 +63,21 @@ end
 check(Media.Format("\0\0\0\24ftypavif") == nil, "AVIF was misidentified as video")
 check(Media.Format("\26\69\223\163test") == "webm", "WebM not recognized")
 check(Media.Format("\0\0\0\24ftypisom") == "mp4", "MP4 not recognized")
+local imported = {Version = 1, SourceBytes = 123, SourceCRC = "12345678", Width = 384, Height = 216,
+    FPS = 30, FrameCount = 66, Folder = "reborn-video-12345678-384-216-30", Atlases = {
+        {File = "0001.png", Frames = 45, Columns = 5, Rows = 9, Bytes = 1234, CRC = "12345678"},
+        {File = "0002.png", Frames = 21, Columns = 5, Rows = 5, Bytes = 1234, CRC = "87654321"},
+    }}
+check(Media.ValidateVideo(imported, 123, "12345678") ~= nil, "Video import rejected")
+check(Media.ValidateVideo(imported, 124, "12345678") == nil, "Replaced video accepted")
+check(Media.ValidateVideo(imported, 123, "87654321") == nil, "Changed video content accepted")
+for _, change in ipairs({{ "FPS", 0 }, { "FPS", 61 }, { "Width", math.huge }, { "Height", 0 },
+    { "FrameCount", 65 }, { "Folder", "../escape" }, { "Folder", "https://example.com" }, { "Version", 2 }}) do
+    local copy = table.clone(imported)
+    copy[change[1]] = change[2]
+    check(Media.ValidateVideo(copy, 123, "12345678") == nil, "Malformed video manifest accepted")
+end
+local invalid = table.clone(imported)
+invalid.Atlases = {{File = "../0001.png", Frames = 66, Columns = 5, Rows = 9}}
+check(Media.ValidateVideo(invalid, 123, "12345678") == nil, "Atlas traversal accepted")
 print(string.format("%d media checks passed", count))
