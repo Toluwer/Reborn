@@ -58,6 +58,16 @@ function Media.Visible(instance)
     return true
 end
 
+function Media.SpriteRect(frame, contentSize)
+    local offset, size = frame.RectOffset or Vector2.zero, frame.RectSize or Vector2.zero
+    local sheet = frame.SheetSize
+    if not sheet or sheet.X <= 0 or sheet.Y <= 0 then return offset, size end
+    local fallback = math.min(1, 1024 / math.max(sheet.X, sheet.Y))
+    local sx = contentSize and contentSize.X > 0 and contentSize.X / sheet.X or fallback
+    local sy = contentSize and contentSize.Y > 0 and contentSize.Y / sheet.Y or fallback
+    return Vector2.new(offset.X * sx, offset.Y * sy), Vector2.new(size.X * sx, size.Y * sy)
+end
+
 function Media.Preload(uri, active, timeout)
     local done, success = false, false
     task.spawn(function()
@@ -171,7 +181,7 @@ local function publish(data, extension, key)
 end
 
 function Media.ValidateVideo(manifest, bytes, crc)
-    if type(manifest) ~= "table" or manifest.Version ~= 1 then return nil, "Invalid video import version" end
+    if type(manifest) ~= "table" or (manifest.Version ~= 1 and manifest.Version ~= 2) then return nil, "Invalid video import version" end
     if manifest.SourceBytes ~= bytes or manifest.SourceCRC ~= crc then return nil, "Video changed; import it again" end
     local function integer(value, low, high)
         return type(value) == "number" and value == value and value % 1 == 0 and value >= low and value <= high
@@ -186,17 +196,21 @@ function Media.ValidateVideo(manifest, bytes, crc)
         return nil, "Invalid video atlas count"
     end
     local count, pixels = 0, 0
+    local padding = manifest.Version == 2 and manifest.Padding or 0
+    if not integer(padding, 0, 4) then return nil, "Invalid video frame padding" end
+    local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
+    local limit = manifest.Version == 2 and 1024 or 2048
     for _, atlas in ipairs(manifest.Atlases) do
         if type(atlas) ~= "table" or type(atlas.File) ~= "string" or not atlas.File:match("^%d%d%d%d%.png$")
             or type(atlas.CRC) ~= "string" or #atlas.CRC ~= 8 or not atlas.CRC:match("^%x+$")
             or not integer(atlas.Bytes, 24, 20 * 1024 * 1024)
             or not integer(atlas.Columns, 1, 1024) or not integer(atlas.Rows, 1, 1024)
             or not integer(atlas.Frames, 1, 1800) or atlas.Frames > atlas.Columns * atlas.Rows
-            or atlas.Columns * manifest.Width > 2048 or atlas.Rows * manifest.Height > 2048 then
+            or atlas.Columns * cellWidth > limit or atlas.Rows * cellHeight > limit then
             return nil, "Invalid video atlas geometry"
         end
         count = count + atlas.Frames
-        pixels = pixels + atlas.Columns * manifest.Width * atlas.Rows * manifest.Height
+        pixels = pixels + atlas.Columns * cellWidth * atlas.Rows * cellHeight
     end
     if count ~= manifest.FrameCount or pixels > 64 * 1024 * 1024 then return nil, "Video atlas exceeds its frame or texture budget" end
     return manifest
@@ -224,6 +238,8 @@ local function importedVideo(path, data, active)
         task.wait(0.2)
     until false
     local frames, size = {}, Vector2.new(manifest.Width, manifest.Height)
+    local padding = manifest.Version == 2 and manifest.Padding or 0
+    local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
     for _, atlas in ipairs(manifest.Atlases) do
         local found, image = pcall(read, parent .. manifest.Folder .. "/" .. atlas.File)
         if not found or type(image) ~= "string" or #image ~= atlas.Bytes
@@ -233,7 +249,7 @@ local function importedVideo(path, data, active)
             return buffer.readu8(header, offset) * 16777216 + buffer.readu8(header, offset + 1) * 65536
                 + buffer.readu8(header, offset + 2) * 256 + buffer.readu8(header, offset + 3)
         end
-        if big(0) ~= atlas.Columns * manifest.Width or big(4) ~= atlas.Rows * manifest.Height then
+        if big(0) ~= atlas.Columns * cellWidth or big(4) ~= atlas.Rows * cellHeight then
             return nil, "Video atlas dimensions do not match its manifest"
         end
         local uri, why = publish(image, "png", atlas.CRC:lower())
@@ -242,13 +258,15 @@ local function importedVideo(path, data, active)
         if not loaded then return nil, reason end
         for i = 0, atlas.Frames - 1 do
             frames[#frames + 1] = { Uri = uri, RectSize = size,
-                RectOffset = Vector2.new(i % atlas.Columns * manifest.Width, math.floor(i / atlas.Columns) * manifest.Height),
+                RectOffset = Vector2.new(i % atlas.Columns * cellWidth + padding, math.floor(i / atlas.Columns) * cellHeight + padding),
+                SheetSize = Vector2.new(atlas.Columns * cellWidth, atlas.Rows * cellHeight),
                 Delay = 1 / manifest.FPS }
         end
         if active and not active() then return nil, "Cancelled" end
     end
     return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true, ImportedVideo = true,
-        RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS }
+        RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS,
+        FPS = manifest.FPS }
 end
 
 function Media.Load(value, options, active)

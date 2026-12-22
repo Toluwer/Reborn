@@ -71,12 +71,12 @@ export async function importVideo(input, settings = {}) {
     const maxWidth = bounded(settings.width, 384, 64, 1024);
     const pixelBudget = bounded(settings.pixelBudget, 24 * 1024 * 1024, 1024 * 1024, 64 * 1024 * 1024);
     const ffmpeg = settings.ffmpeg || process.env.FFMPEG_PATH || 'ffmpeg';
-    const fingerprint = `${fps}:${maxWidth}:${pixelBudget}`;
+    const fingerprint = `${fps}:${maxWidth}:${pixelBudget}:safe-atlas-v2`;
     const sourceCRC = crc32(await fs.readFile(file)).toString(16).padStart(8, '0');
     const manifestPath = file + '.reborn.json';
     try {
         const existing = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-        if (existing.Version === 1 && existing.SourceBytes === stat.size && existing.SourceMtime === stat.mtimeMs
+        if (existing.Version === 2 && existing.Padding === 2 && existing.SourceBytes === stat.size && existing.SourceMtime === stat.mtimeMs
             && existing.SourceCRC === sourceCRC && /^reborn-video-[\w-]+$/.test(existing.Folder)
             && existing.Settings === fingerprint && existing.Atlases.length > 0
             && existing.Atlases.every(sheet => /^\d{4}\.png$/.test(sheet.File)
@@ -89,27 +89,29 @@ export async function importVideo(input, settings = {}) {
     const info = await metadata(ffmpeg, file);
     if (info.duration <= 0 || info.duration * fps > 1800) throw new Error('Video exceeds 1,800 frames; choose a lower --fps value');
     const estimatedFrames = Math.ceil(info.duration * fps);
-    const scale = Math.min(1, maxWidth / info.width, 512 / info.height,
+    const scale = Math.min(1, Math.min(maxWidth, 1020) / info.width, 512 / info.height,
         Math.sqrt(pixelBudget / (estimatedFrames * info.width * info.height * 1.2)));
     const width = Math.max(2, Math.floor(info.width * scale / 2) * 2);
     const height = Math.max(2, Math.floor(info.height * scale / 2) * 2);
-    const columns = Math.max(1, Math.floor(2048 / width));
-    const rows = Math.max(1, Math.floor(2048 / height));
+    const padding = 2;
+    const cellWidth = width + padding * 2, cellHeight = height + padding * 2;
+    const columns = Math.max(1, Math.floor(1024 / cellWidth));
+    const rows = Math.max(1, Math.floor(1024 / cellHeight));
     const capacity = columns * rows;
-    const folder = `reborn-video-${sourceCRC}-${width}-${height}-${fps}`;
+    const folder = `reborn-video-${sourceCRC}-${width}-${height}-${fps}-v2`;
     const directory = path.join(path.dirname(file), folder);
     await fs.mkdir(directory, { recursive: true });
-    const manifest = { Version: 1, SourceBytes: stat.size, SourceCRC: sourceCRC, SourceMtime: stat.mtimeMs,
-        Settings: fingerprint, Width: width, Height: height, FPS: fps, FrameCount: 0, Folder: folder, Atlases: [] };
+    const manifest = { Version: 2, SourceBytes: stat.size, SourceCRC: sourceCRC, SourceMtime: stat.mtimeMs,
+        Settings: fingerprint, Width: width, Height: height, Padding: padding, FPS: fps, FrameCount: 0, Folder: folder, Atlases: [] };
     const frameBytes = width * height * 4;
-    const atlasWidth = columns * width;
-    let atlas = Buffer.alloc(atlasWidth * rows * height * 4);
+    const atlasWidth = columns * cellWidth;
+    let atlas = Buffer.alloc(atlasWidth * rows * cellHeight * 4);
     let inAtlas = 0, frameOffset = 0;
     const frame = Buffer.alloc(frameBytes);
     const writeAtlas = async () => {
         const usedRows = Math.ceil(inAtlas / columns);
         const name = `${String(manifest.Atlases.length + 1).padStart(4, '0')}.png`;
-        const bytes = encodePNG(atlasWidth, usedRows * height, atlas.subarray(0, atlasWidth * usedRows * height * 4));
+        const bytes = encodePNG(atlasWidth, usedRows * cellHeight, atlas.subarray(0, atlasWidth * usedRows * cellHeight * 4));
         await fs.writeFile(path.join(directory, name), bytes);
         manifest.Atlases.push({ File: name, Frames: inAtlas, Columns: columns, Rows: usedRows,
             Bytes: bytes.length, CRC: crc32(bytes).toString(16).padStart(8, '0') });
@@ -135,9 +137,21 @@ export async function importVideo(input, settings = {}) {
                 offset += size;
                 if (frameOffset !== frameBytes) continue;
                 if (manifest.FrameCount >= 1800) throw new Error('Decoded video exceeds 1,800 frames');
-                const x = inAtlas % columns * width, y = Math.floor(inAtlas / columns) * height;
-                for (let row = 0; row < height; row++) frame.copy(atlas,
-                    ((y + row) * atlasWidth + x) * 4, row * width * 4, (row + 1) * width * 4);
+                const x = inAtlas % columns * cellWidth + padding, y = Math.floor(inAtlas / columns) * cellHeight + padding;
+                for (let row = 0; row < height; row++) {
+                    frame.copy(atlas, ((y + row) * atlasWidth + x) * 4, row * width * 4, (row + 1) * width * 4);
+                    for (let edge = 1; edge <= padding; edge++) {
+                        frame.copy(atlas, ((y + row) * atlasWidth + x - edge) * 4, row * width * 4, row * width * 4 + 4);
+                        frame.copy(atlas, ((y + row) * atlasWidth + x + width - 1 + edge) * 4, (row + 1) * width * 4 - 4, (row + 1) * width * 4);
+                    }
+                }
+                for (let edge = 1; edge <= padding; edge++) {
+                    atlas.copy(atlas, ((y - edge) * atlasWidth + x - padding) * 4,
+                        (y * atlasWidth + x - padding) * 4, (y * atlasWidth + x - padding + cellWidth) * 4);
+                    atlas.copy(atlas, ((y + height - 1 + edge) * atlasWidth + x - padding) * 4,
+                        ((y + height - 1) * atlasWidth + x - padding) * 4,
+                        ((y + height - 1) * atlasWidth + x - padding + cellWidth) * 4);
+                }
                 manifest.FrameCount++;
                 inAtlas++;
                 frameOffset = 0;
@@ -148,7 +162,7 @@ export async function importVideo(input, settings = {}) {
         if (result.error) throw result.error;
         if (result.code !== 0 || frameOffset !== 0 || manifest.FrameCount === 0) throw new Error(errorText || 'Video decoding failed');
         if (inAtlas) await writeAtlas();
-        const pixels = manifest.Atlases.reduce((sum, sheet) => sum + sheet.Columns * width * sheet.Rows * height, 0);
+        const pixels = manifest.Atlases.reduce((sum, sheet) => sum + sheet.Columns * cellWidth * sheet.Rows * cellHeight, 0);
         if (pixels > 64 * 1024 * 1024) throw new Error('Video atlas exceeds the texture budget');
         const after = await fs.stat(file);
         if (after.size !== stat.size || after.mtimeMs !== stat.mtimeMs) throw new Error('Video changed during import; retrying on the next scan');

@@ -1,9 +1,11 @@
 return function(ctx)
     local New, Media = ctx.New, ctx.Media
+    local renderStepped = game:GetService("RunService").RenderStepped
     local folder = "reborn-backgrounds"
     local sources, chooser = {}, nil
     local currentConfig, activeSource, errorMessage = {}, nil, nil
     local generation, destroyed = 0, false
+    local texturePins = {}
     local blur, opacity, dim, fit = 0, 1, 0, "Crop"
     local onError
     local layer = New("Frame", {
@@ -95,6 +97,8 @@ return function(ctx)
 
     local function clear()
         generation = generation + 1
+        for _, pin in pairs(texturePins) do pin:Destroy() end
+        table.clear(texturePins)
         ctx.backgroundHost:SetAttribute("HasBackground", false)
         static.Image = ""
         static.ImageRectOffset = Vector2.zero
@@ -131,13 +135,29 @@ return function(ctx)
                 layer.Visible = false
                 return
             end
+            if media.ImportedVideo then
+                for _, frame in ipairs(media.Frames) do
+                    if not texturePins[frame.Uri] then
+                        texturePins[frame.Uri] = New("ImageLabel", {
+                            Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
+                            BackgroundTransparency = 1, BorderSizePixel = 0,
+                            Image = frame.Uri, ZIndex = 0, Parent = layer,
+                        })
+                    end
+                end
+            end
+            local function rect(frame)
+                local pin = texturePins[frame.Uri]
+                local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
+                local offset, size = Media.SpriteRect(frame, contentSize)
+                static.ImageRectOffset, static.ImageRectSize = offset, size
+            end
             if media.Kind == "video" then
                 video.Video = media.Uri
                 videoGroup.Visible = true
             else
                 static.Image = media.Uri
-                static.ImageRectSize = media.RectSize or Vector2.zero
-                static.ImageRectOffset = media.RectOffset or Vector2.zero
+                rect(media.Frames and media.Frames[1] or media)
             end
             applyVisuals()
             if media.Kind == "video" then
@@ -179,23 +199,30 @@ return function(ctx)
                     task.wait(0.1)
                 end
             elseif media.Frames and #media.Frames > 1 then
-                local index, elapsed, last = 1, 0, os.clock()
+                local index, elapsed, last, playing = 1, 0, os.clock(), false
                 while active() do
-                    task.wait(Media.Visible(layer) and 0 or 0.1)
+                    if Media.Visible(layer) then renderStepped:Wait() else task.wait(0.1) end
                     local now = os.clock()
                     if not active() then break end
-                    if Media.Visible(layer) then
-                        elapsed = elapsed + now - last
+                    local visible = Media.Visible(layer)
+                    if visible then
+                        if playing then elapsed = elapsed + now - last end
+                        local nextIndex
                         local steps = 0
-                        while elapsed >= media.Frames[index].Delay and steps < #media.Frames do
-                            elapsed = elapsed - media.Frames[index].Delay
-                            index = index % #media.Frames + 1
-                            steps = steps + 1
+                        if media.ImportedVideo then
+                            nextIndex = math.floor(elapsed * media.FPS) % #media.Frames + 1
+                        else
+                            nextIndex = index
+                            while elapsed >= media.Frames[nextIndex].Delay and steps < #media.Frames do
+                                elapsed = elapsed - media.Frames[nextIndex].Delay
+                                nextIndex = nextIndex % #media.Frames + 1
+                                steps = steps + 1
+                            end
                         end
-                        if steps > 0 then
-                            static.Image = media.Frames[index].Uri
-                            static.ImageRectOffset = media.Frames[index].RectOffset or Vector2.zero
-                            static.ImageRectSize = media.Frames[index].RectSize or Vector2.zero
+                        if nextIndex ~= index or steps > 0 then
+                            index = nextIndex
+                            if static.Image ~= media.Frames[index].Uri then static.Image = media.Frames[index].Uri end
+                            rect(media.Frames[index])
                             for _, copy in ipairs(copies) do
                                 if copy.Visible then
                                     copy.Image = static.Image
@@ -205,6 +232,7 @@ return function(ctx)
                             end
                         end
                     end
+                    playing = visible
                     last = now
                 end
             end

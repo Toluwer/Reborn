@@ -5214,6 +5214,16 @@ Components.Media = (function()
         return true
     end
 
+    function Media.SpriteRect(frame, contentSize)
+        local offset, size = frame.RectOffset or Vector2.zero, frame.RectSize or Vector2.zero
+        local sheet = frame.SheetSize
+        if not sheet or sheet.X <= 0 or sheet.Y <= 0 then return offset, size end
+        local fallback = math.min(1, 1024 / math.max(sheet.X, sheet.Y))
+        local sx = contentSize and contentSize.X > 0 and contentSize.X / sheet.X or fallback
+        local sy = contentSize and contentSize.Y > 0 and contentSize.Y / sheet.Y or fallback
+        return Vector2.new(offset.X * sx, offset.Y * sy), Vector2.new(size.X * sx, size.Y * sy)
+    end
+
     function Media.Preload(uri, active, timeout)
         local done, success = false, false
         task.spawn(function()
@@ -5327,7 +5337,7 @@ Components.Media = (function()
     end
 
     function Media.ValidateVideo(manifest, bytes, crc)
-        if type(manifest) ~= "table" or manifest.Version ~= 1 then return nil, "Invalid video import version" end
+        if type(manifest) ~= "table" or (manifest.Version ~= 1 and manifest.Version ~= 2) then return nil, "Invalid video import version" end
         if manifest.SourceBytes ~= bytes or manifest.SourceCRC ~= crc then return nil, "Video changed; import it again" end
         local function integer(value, low, high)
             return type(value) == "number" and value == value and value % 1 == 0 and value >= low and value <= high
@@ -5342,17 +5352,21 @@ Components.Media = (function()
             return nil, "Invalid video atlas count"
         end
         local count, pixels = 0, 0
+        local padding = manifest.Version == 2 and manifest.Padding or 0
+        if not integer(padding, 0, 4) then return nil, "Invalid video frame padding" end
+        local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
+        local limit = manifest.Version == 2 and 1024 or 2048
         for _, atlas in ipairs(manifest.Atlases) do
             if type(atlas) ~= "table" or type(atlas.File) ~= "string" or not atlas.File:match("^%d%d%d%d%.png$")
                 or type(atlas.CRC) ~= "string" or #atlas.CRC ~= 8 or not atlas.CRC:match("^%x+$")
                 or not integer(atlas.Bytes, 24, 20 * 1024 * 1024)
                 or not integer(atlas.Columns, 1, 1024) or not integer(atlas.Rows, 1, 1024)
                 or not integer(atlas.Frames, 1, 1800) or atlas.Frames > atlas.Columns * atlas.Rows
-                or atlas.Columns * manifest.Width > 2048 or atlas.Rows * manifest.Height > 2048 then
+                or atlas.Columns * cellWidth > limit or atlas.Rows * cellHeight > limit then
                 return nil, "Invalid video atlas geometry"
             end
             count = count + atlas.Frames
-            pixels = pixels + atlas.Columns * manifest.Width * atlas.Rows * manifest.Height
+            pixels = pixels + atlas.Columns * cellWidth * atlas.Rows * cellHeight
         end
         if count ~= manifest.FrameCount or pixels > 64 * 1024 * 1024 then return nil, "Video atlas exceeds its frame or texture budget" end
         return manifest
@@ -5380,6 +5394,8 @@ Components.Media = (function()
             task.wait(0.2)
         until false
         local frames, size = {}, Vector2.new(manifest.Width, manifest.Height)
+        local padding = manifest.Version == 2 and manifest.Padding or 0
+        local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
         for _, atlas in ipairs(manifest.Atlases) do
             local found, image = pcall(read, parent .. manifest.Folder .. "/" .. atlas.File)
             if not found or type(image) ~= "string" or #image ~= atlas.Bytes
@@ -5389,7 +5405,7 @@ Components.Media = (function()
                 return buffer.readu8(header, offset) * 16777216 + buffer.readu8(header, offset + 1) * 65536
                     + buffer.readu8(header, offset + 2) * 256 + buffer.readu8(header, offset + 3)
             end
-            if big(0) ~= atlas.Columns * manifest.Width or big(4) ~= atlas.Rows * manifest.Height then
+            if big(0) ~= atlas.Columns * cellWidth or big(4) ~= atlas.Rows * cellHeight then
                 return nil, "Video atlas dimensions do not match its manifest"
             end
             local uri, why = publish(image, "png", atlas.CRC:lower())
@@ -5398,13 +5414,15 @@ Components.Media = (function()
             if not loaded then return nil, reason end
             for i = 0, atlas.Frames - 1 do
                 frames[#frames + 1] = { Uri = uri, RectSize = size,
-                    RectOffset = Vector2.new(i % atlas.Columns * manifest.Width, math.floor(i / atlas.Columns) * manifest.Height),
+                    RectOffset = Vector2.new(i % atlas.Columns * cellWidth + padding, math.floor(i / atlas.Columns) * cellHeight + padding),
+                    SheetSize = Vector2.new(atlas.Columns * cellWidth, atlas.Rows * cellHeight),
                     Delay = 1 / manifest.FPS }
             end
             if active and not active() then return nil, "Cancelled" end
         end
         return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true, ImportedVideo = true,
-            RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS }
+            RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS,
+            FPS = manifest.FPS }
     end
 
     function Media.Load(value, options, active)
@@ -6583,10 +6601,12 @@ end)()
 Components.Background = (function()
     return function(ctx)
         local New, Media = ctx.New, ctx.Media
+        local renderStepped = game:GetService("RunService").RenderStepped
         local folder = "reborn-backgrounds"
         local sources, chooser = {}, nil
         local currentConfig, activeSource, errorMessage = {}, nil, nil
         local generation, destroyed = 0, false
+        local texturePins = {}
         local blur, opacity, dim, fit = 0, 1, 0, "Crop"
         local onError
         local layer = New("Frame", {
@@ -6678,6 +6698,8 @@ Components.Background = (function()
 
         local function clear()
             generation = generation + 1
+            for _, pin in pairs(texturePins) do pin:Destroy() end
+            table.clear(texturePins)
             ctx.backgroundHost:SetAttribute("HasBackground", false)
             static.Image = ""
             static.ImageRectOffset = Vector2.zero
@@ -6714,13 +6736,29 @@ Components.Background = (function()
                     layer.Visible = false
                     return
                 end
+                if media.ImportedVideo then
+                    for _, frame in ipairs(media.Frames) do
+                        if not texturePins[frame.Uri] then
+                            texturePins[frame.Uri] = New("ImageLabel", {
+                                Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
+                                BackgroundTransparency = 1, BorderSizePixel = 0,
+                                Image = frame.Uri, ZIndex = 0, Parent = layer,
+                            })
+                        end
+                    end
+                end
+                local function rect(frame)
+                    local pin = texturePins[frame.Uri]
+                    local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
+                    local offset, size = Media.SpriteRect(frame, contentSize)
+                    static.ImageRectOffset, static.ImageRectSize = offset, size
+                end
                 if media.Kind == "video" then
                     video.Video = media.Uri
                     videoGroup.Visible = true
                 else
                     static.Image = media.Uri
-                    static.ImageRectSize = media.RectSize or Vector2.zero
-                    static.ImageRectOffset = media.RectOffset or Vector2.zero
+                    rect(media.Frames and media.Frames[1] or media)
                 end
                 applyVisuals()
                 if media.Kind == "video" then
@@ -6762,23 +6800,30 @@ Components.Background = (function()
                         task.wait(0.1)
                     end
                 elseif media.Frames and #media.Frames > 1 then
-                    local index, elapsed, last = 1, 0, os.clock()
+                    local index, elapsed, last, playing = 1, 0, os.clock(), false
                     while active() do
-                        task.wait(Media.Visible(layer) and 0 or 0.1)
+                        if Media.Visible(layer) then renderStepped:Wait() else task.wait(0.1) end
                         local now = os.clock()
                         if not active() then break end
-                        if Media.Visible(layer) then
-                            elapsed = elapsed + now - last
+                        local visible = Media.Visible(layer)
+                        if visible then
+                            if playing then elapsed = elapsed + now - last end
+                            local nextIndex
                             local steps = 0
-                            while elapsed >= media.Frames[index].Delay and steps < #media.Frames do
-                                elapsed = elapsed - media.Frames[index].Delay
-                                index = index % #media.Frames + 1
-                                steps = steps + 1
+                            if media.ImportedVideo then
+                                nextIndex = math.floor(elapsed * media.FPS) % #media.Frames + 1
+                            else
+                                nextIndex = index
+                                while elapsed >= media.Frames[nextIndex].Delay and steps < #media.Frames do
+                                    elapsed = elapsed - media.Frames[nextIndex].Delay
+                                    nextIndex = nextIndex % #media.Frames + 1
+                                    steps = steps + 1
+                                end
                             end
-                            if steps > 0 then
-                                static.Image = media.Frames[index].Uri
-                                static.ImageRectOffset = media.Frames[index].RectOffset or Vector2.zero
-                                static.ImageRectSize = media.Frames[index].RectSize or Vector2.zero
+                            if nextIndex ~= index or steps > 0 then
+                                index = nextIndex
+                                if static.Image ~= media.Frames[index].Uri then static.Image = media.Frames[index].Uri end
+                                rect(media.Frames[index])
                                 for _, copy in ipairs(copies) do
                                     if copy.Visible then
                                         copy.Image = static.Image
@@ -6788,6 +6833,7 @@ Components.Background = (function()
                                 end
                             end
                         end
+                        playing = visible
                         last = now
                     end
                 end
@@ -9259,7 +9305,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.10.0",
+    Version = "0.10.1",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

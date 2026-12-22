@@ -33,7 +33,21 @@ try {
         const manifest = imported.manifest;
         check(manifest.FrameCount === 66, `${extension} retained the full clip`);
         check(manifest.FPS === 30, `${extension} frame timing`);
-        check(manifest.Atlases.length === 2, `${extension} multi-atlas output`);
+        check(manifest.Version === 2 && manifest.Padding === 2 && manifest.Atlases.length > 1, `${extension} padded multi-atlas output`);
+        check(manifest.Atlases.every(sheet => sheet.Columns * (manifest.Width + 4) <= 1024
+            && sheet.Rows * (manifest.Height + 4) <= 1024), `${extension} sheets fit native texture limits`);
+        const first = await fs.readFile(path.join(directory, manifest.Folder, manifest.Atlases[0].File));
+        const width = first.readUInt32BE(16);
+        const chunks = [];
+        for (let pos = 8; pos < first.length;) {
+            const length = first.readUInt32BE(pos);
+            if (first.toString('ascii', pos + 4, pos + 8) === 'IDAT') chunks.push(first.subarray(pos + 8, pos + 8 + length));
+            pos += length + 12;
+        }
+        const pixels = inflateSync(Buffer.concat(chunks)), stride = width * 4 + 1;
+        const pixel = (x, y) => [...pixels.subarray(y * stride + 1 + x * 4, y * stride + 5 + x * 4)];
+        assert.deepEqual(pixel(0, 2), pixel(2, 2)); checks++;
+        assert.deepEqual(pixel(2, 0), pixel(2, 2)); checks++;
         check(manifest.Atlases.reduce((n, sheet) => n + sheet.Frames, 0) === manifest.FrameCount, `${extension} atlas frame accounting`);
         check(manifest.SourceBytes === (await fs.stat(file)).size, `${extension} source identity`);
         check((await importVideo(file, { ffmpeg })).skipped, `${extension} unchanged import reused`);

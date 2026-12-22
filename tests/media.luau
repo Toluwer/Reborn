@@ -3,7 +3,7 @@ local roblox = require("@lune/roblox")
 local task = require("@lune/task")
 local fixtures = require("./fixtures")
 local function load(path)
-    return assert(loadstring("local Color3, task = ...\n" .. fs.readFile(path)))(roblox.Color3, task)
+    return assert(loadstring("local Color3, task, Vector2 = ...\n" .. fs.readFile(path)))(roblox.Color3, task, roblox.Vector2)
 end
 local Media = load("lib/Media.luau")
 local Decoder = load("lib/ImageDecoder.luau")
@@ -72,7 +72,7 @@ check(Media.ValidateVideo(imported, 123, "12345678") ~= nil, "Video import rejec
 check(Media.ValidateVideo(imported, 124, "12345678") == nil, "Replaced video accepted")
 check(Media.ValidateVideo(imported, 123, "87654321") == nil, "Changed video content accepted")
 for _, change in ipairs({{ "FPS", 0 }, { "FPS", 61 }, { "Width", math.huge }, { "Height", 0 },
-    { "FrameCount", 65 }, { "Folder", "../escape" }, { "Folder", "https://example.com" }, { "Version", 2 }}) do
+    { "FrameCount", 65 }, { "Folder", "../escape" }, { "Folder", "https://example.com" }, { "Version", 3 }}) do
     local copy = table.clone(imported)
     copy[change[1]] = change[2]
     check(Media.ValidateVideo(copy, 123, "12345678") == nil, "Malformed video manifest accepted")
@@ -80,4 +80,25 @@ end
 local invalid = table.clone(imported)
 invalid.Atlases = {{File = "../0001.png", Frames = 66, Columns = 5, Rows = 9}}
 check(Media.ValidateVideo(invalid, 123, "12345678") == nil, "Atlas traversal accepted")
+local v2 = table.clone(imported)
+v2.Version, v2.Padding, v2.FrameCount = 2, 2, 8
+v2.Atlases = {{File = "0001.png", Frames = 8, Columns = 2, Rows = 4, Bytes = 1234, CRC = "12345678"}}
+check(Media.ValidateVideo(v2, 123, "12345678") ~= nil, "Safe padded atlas rejected")
+v2.Atlases[1].Columns = 3
+check(Media.ValidateVideo(v2, 123, "12345678") == nil, "Oversized v2 sheet accepted")
+local Vector2 = roblox.Vector2
+local frame = {RectSize = Vector2.new(372, 210), SheetSize = Vector2.new(1860, 1890)}
+local native = Vector2.new(1860 * 1024 / 1890, 1024)
+for row = 0, 8 do for col = 0, 4 do
+    frame.RectOffset = Vector2.new(col * 372, row * 210)
+    local offset, size = Media.SpriteRect(frame, native)
+    check(offset.X >= 0 and offset.Y >= 0 and offset.X + size.X <= native.X + 0.01
+        and offset.Y + size.Y <= native.Y + 0.01, "Resized atlas crop escaped native texture")
+end end
+frame.RectOffset = Vector2.new(744, 1260)
+local offset, size = Media.SpriteRect(frame, native)
+check(math.abs(size.X - 372 * 1024 / 1890) < 0.001 and math.abs(offset.Y - 1260 * 1024 / 1890) < 0.001,
+    "Native texture scaling regression")
+local fallbackOffset, fallbackSize = Media.SpriteRect(frame, Vector2.new(0, 0))
+check(math.abs(fallbackSize.X - size.X) < 0.001 and math.abs(fallbackOffset.Y - offset.Y) < 0.001, "Preload crop fallback mismatch")
 print(string.format("%d media checks passed", count))

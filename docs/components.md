@@ -420,6 +420,8 @@ If FFmpeg is not on PATH, add `--ffmpeg "C:/path/to/ffmpeg.exe"`. To import a si
 
 The watcher imports existing and newly added MP4/WebM files. Keep selecting the original video file in Reborn. The importer writes a `.reborn.json` companion and a `reborn-video-*` folder beside it; retain both. The background waits for an active importer, preloads the PNG sheets, and advances sprite rectangles using elapsed time. All frames share the existing fixed set of image layers. A failed load can be retried with **Refresh backgrounds**. No media URL is fetched and no file is uploaded.
 
+Version 2 imports keep sheets within 1024×1024 pixels and add duplicated edge padding around each frame. This prevents engine resizing from invalidating crop coordinates and prevents neighboring frames from bleeding into the video. Playback runs with rendering, keeps the sheet textures referenced during playback, and scales older imports' crop coordinates to their actual native texture size. Run the updated importer once (or restart the watcher) to rebuild older imports automatically.
+
 Clips are silent, loop at 30 fps by default, and retain the full decoded duration. Default width is at most 384 pixels, adjusted downward for long clips to bound texture memory. Use `--fps 60`, `--width 640`, or `--pixel-budget 33554432` to change the import settings. Source files are limited to 64 MB and 1,800 output frames; use a lower fps for longer clips. Unsupported codecs fail during FFmpeg import instead of leaving a blank player. Files replaced during import are retried on a later scan, and replaced source bytes invalidate stale frame manifests. Unchanged imports are reused.
 
 ```lua
