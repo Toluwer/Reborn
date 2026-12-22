@@ -2487,7 +2487,7 @@ local createWidget = (function()
             })
             corner(panel, GEO.WindowRadius)
             local panelFade = Core.fade(panel)
-            local backgroundHost = New("Frame", {
+            local backgroundHost = New("CanvasGroup", {
                 Name = "BackgroundHost",
                 Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
@@ -2495,6 +2495,7 @@ local createWidget = (function()
                 ClipsDescendants = true,
                 Parent = panel,
             })
+            corner(backgroundHost, GEO.WindowRadius)
             local header = New("Frame", {
                 Size = UDim2.new(1, 0, 0, HEADER),
                 BackgroundTransparency = 1,
@@ -3348,7 +3349,7 @@ local createWindow = (function()
                 Parent = windowFrame,
             })
             local faceCorner = corner(windowFace, GEO.WindowRadius)
-            local backgroundHost = New("Frame", {
+            local backgroundHost = New("CanvasGroup", {
                 Name = "BackgroundHost",
                 Size = UDim2.fromScale(1, 1),
                 BackgroundTransparency = 1,
@@ -3356,6 +3357,7 @@ local createWindow = (function()
                 ClipsDescendants = true,
                 Parent = windowFace,
             })
+            corner(backgroundHost, GEO.WindowRadius)
 
             local interfaceLayer = New("Frame", {
                 Name = "InterfaceLayer",

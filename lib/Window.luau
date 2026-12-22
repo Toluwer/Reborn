@@ -332,7 +332,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = windowFrame,
         })
         local faceCorner = corner(windowFace, GEO.WindowRadius)
-        local backgroundHost = New("Frame", {
+        local backgroundHost = New("CanvasGroup", {
             Name = "BackgroundHost",
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
@@ -340,6 +340,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             ClipsDescendants = true,
             Parent = windowFace,
         })
+        corner(backgroundHost, GEO.WindowRadius)
 
         local interfaceLayer = New("Frame", {
             Name = "InterfaceLayer",

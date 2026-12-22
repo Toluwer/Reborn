@@ -76,7 +76,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         corner(panel, GEO.WindowRadius)
         local panelFade = Core.fade(panel)
-        local backgroundHost = New("Frame", {
+        local backgroundHost = New("CanvasGroup", {
             Name = "BackgroundHost",
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
@@ -84,6 +84,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             ClipsDescendants = true,
             Parent = panel,
         })
+        corner(backgroundHost, GEO.WindowRadius)
         local header = New("Frame", {
             Size = UDim2.new(1, 0, 0, HEADER),
             BackgroundTransparency = 1,
