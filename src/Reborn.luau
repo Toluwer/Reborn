@@ -3798,6 +3798,24 @@ local createWindow = (function()
                 Text = pillTitleText,
                 Parent = pillContent,
             })
+            local morphTitle = New("TextLabel", {
+                Name = "MinimizedWindowTitle",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.new(1, -24, 0, 18),
+                BackgroundTransparency = 1,
+                FontFace = F.Semibold,
+                TextSize = 14,
+                TextColor3 = theme.Text,
+                TextTransparency = 1,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = pillTitleText,
+                Visible = false,
+                Active = false,
+                ZIndex = 45,
+                Parent = windowFace,
+            })
             local pillHint = New("TextLabel", {
                 AnchorPoint = Vector2.new(0, 0.5),
                 Position = UDim2.new(0, 22 + pillTitleW, 0.5, 0),
@@ -3913,6 +3931,7 @@ local createWindow = (function()
                 pillTitleW = rnd(measureText(pillTitleText, 14, F.Semibold))
                 pillRestW = 24 + pillTitleW
                 pillTitle.Text = pillTitleText
+                morphTitle.Text = pillTitleText
                 pillTitle.TextSize = 14
                 pillTitle.Size = UDim2.fromOffset(pillTitleW, 18)
                 pillHint.Text = ""
@@ -4030,12 +4049,27 @@ local createWindow = (function()
                 headerFade.Reset()
                 mobileHeaderFade.Reset()
                 bodyFade.Reset()
+                killTween(backgroundHost, "GroupTransparency")
+                backgroundHost.Visible = true
+                backgroundHost.GroupTransparency = 0
+                killTween(morphTitle, "TextTransparency")
+                morphTitle.Visible = false
+                morphTitle.TextTransparency = 1
                 header.Visible = state.deviceMode ~= "mobile"
                 mobileHeader.Visible = state.deviceMode == "mobile"
                 bodyGroup.Visible = true
             end
 
             local function fadeMorphContent(generation)
+                backgroundHost.Visible = true
+                local backgroundFade = tween(backgroundHost, 0.10, {
+                    GroupTransparency = 1,
+                }, Enum.EasingStyle.Sine)
+                completed(backgroundFade, function()
+                    if generation == morphGeneration and state.min and not state.destroyed then
+                        backgroundHost.Visible = false
+                    end
+                end)
                 local function fadePart(part, fade)
                     if not part.Visible then return end
                     fade.Play(1, 0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, function()
@@ -4051,6 +4085,8 @@ local createWindow = (function()
 
             local function revealMorphContent(generation)
                 if generation ~= morphGeneration or state.min or state.closed or state.destroyed then return end
+                backgroundHost.Visible = true
+                tween(backgroundHost, 0.18, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
                 local function revealPart(part, fade)
                     if not part.Visible then fade.Set(1) end
                     part.Visible = true
@@ -4088,6 +4124,9 @@ local createWindow = (function()
                     killTween(windowFrame, "Size")
                     local tw = pillRestW + 2
                     setPillWidth(pillRestW)
+                    killTween(morphTitle, "TextTransparency")
+                    morphTitle.Visible = false
+                    morphTitle.TextTransparency = 1
                     fadeMorphContent(generation)
                     task.delay(0.06, function()
                         if generation ~= morphGeneration or not state.min or state.closed or state.destroyed then return end
@@ -4099,6 +4138,15 @@ local createWindow = (function()
                         tween(winCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
                         tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
                         tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
+                        task.delay(0.14, function()
+                            if generation ~= morphGeneration or not state.min
+                                or state.closed or state.destroyed or not windowFrame.Parent then return end
+                            morphTitle.Text = pillTitleText
+                            morphTitle.Visible = true
+                            tween(morphTitle, 0.14, {
+                                TextTransparency = pillClear and 0.4 or 0,
+                            }, Enum.EasingStyle.Sine)
+                        end)
                         completed(morph, function()
                             if generation == morphGeneration and state.min and not state.destroyed and windowFrame.Parent then
                                 morphingToPill = false
@@ -4111,12 +4159,15 @@ local createWindow = (function()
                                 local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
                                 local y = windowFrame.Position.Y.Offset + 1 / displayScale
                                 killTween(windowFrame, "Position")
-                                windowFrame.Visible = false
                                 snapPillRest()
+                                killTween(pillTitle, "TextTransparency")
+                                pillTitle.TextTransparency = pillClear and 0.4 or 0
                                 pill.Position = UDim2.new(0.5,
                                     center * displayScale - physicalViewportSize().X / 2,
                                     0, y * displayScale)
                                 pill.Visible = true
+                                windowFrame.Visible = false
+                                morphTitle.Visible = false
                                 if pill.Position ~= pillTarget then
                                     tween(pill, 0.20, { Position = pillTarget }, Enum.EasingStyle.Quint)
                                 end
@@ -4137,6 +4188,13 @@ local createWindow = (function()
                     end
                     minIcon.Visible = true
                     plusIcon.Visible = false
+                    killTween(morphTitle, "TextTransparency")
+                    morphTitle.Text = pillTitleText
+                    morphTitle.TextTransparency = pillClear and 0.4 or 0
+                    morphTitle.Visible = true
+                    tween(morphTitle, 0.13, {
+                        TextTransparency = 1,
+                    }, Enum.EasingStyle.Sine)
                     killTween(windowFrame, "Position")
                     killTween(windowFrame, "Size")
                     local v = viewportSize()
