@@ -26,7 +26,7 @@ Constructors do not accept a universal initial `Enabled` or `Visible` option. Ca
 
 ## Component index
 
-[Button](#button) · [Toggle](#toggle) · [Slider](#slider) · [ProgressBar](#progressbar) · [Dropdown](#dropdown) · [Input](#input) · [Keybind](#keybind) · [ColorPicker](#colorpicker) · [Paragraph](#paragraph) · [Image](#image) · [Row](#row)
+[Button](#button) · [Toggle](#toggle) · [Slider](#slider) · [ProgressBar](#progressbar) · [Dropdown](#dropdown) · [Input](#input) · [Keybind](#keybind) · [ColorPicker](#colorpicker) · [Paragraph](#paragraph) · [Image](#image) · [Background](#background) · [Row](#row)
 
 ## Button
 
@@ -349,6 +349,59 @@ Remote images are downloaded, checked for PNG, JPEG, WebP, GIF, or BMP signature
 The download limit is 6 MB per image. Recognizing the format does not guarantee that every runtime can decode it, and GIF animation may not be supported.
 
 `SetImage(source)` and `Set(source)` load a new image. `SetTitle`, `SetSubtitle` and `SetMeta` update existing caption labels. The returned `Image` is the underlying ImageLabel; `Source`, `Loaded`, and `Error` expose current status.
+
+## Background
+
+Controls a decorative backdrop for the entire Reborn window or widget. `Background` can be configured at creation, changed programmatically, or exposed to other users as an appearance selector. The backdrop never captures pointer input, and GIF frames are not re-decoded while the UI resizes.
+
+```lua
+local Window = Reborn:CreateWindow({
+    Title = "Example",
+    Background = {
+        Source = "rbxassetid://123456789",
+        Fit = "Crop",
+        Blur = 2,
+        Dim = 0.2,
+    },
+})
+
+local Appearance = Window:Tab("Appearance"):Section("Background")
+local Background = Appearance:Background({
+    AllowUserChange = true,
+    Images = {
+        { Name = "Original", Source = "rbxassetid://123456789" },
+        { Name = "Alternate", Source = "https://example.com/background.gif" },
+    },
+    Blur = 2,
+    Dim = 0.2,
+})
+
+Background:SetBlur(3)
+Background:Refresh()
+```
+
+Replace the example asset ID and URL with your own assets. You can also call `Window:SetBackground(config)`, `Window:Background(config)`, `Widget:SetBackground(config)`, or `Widget:Background(config)`.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `Source` / `Image` | nil | Roblox asset ID or URI, direct HTTP(S) image URL, or local file path. |
+| `Images` | {} | Built-in choices. Strings or objects with `Name` and `Source` / `Image` / `Asset`. |
+| `AllowUserChange` | false | When used on a section or widget, adds image selection, custom source input, blur slider, and refresh control. |
+| `Fit` | "Crop" | "Crop", "Contain", or "Stretch". |
+| `Blur` | 0 | Blur strength from 0 to 10. GIFs use pixel-sampled box blur; ordinary images use a soft multi-layer approximation. |
+| `Opacity` | 1 | Background opacity from 0 to 1. |
+| `Dim` | 0 | Dark overlay strength from 0 to 0.85, to improve control readability. |
+| `Resolution` | 48 | Maximum GIF sampling dimension, clamped to 12–72. Higher settings consume more GUI elements. |
+| `OnError` | nil | `function(message)` called on load or decode errors. |
+| `Callback` | nil | `function(source)` called when a user selects or enters a background. |
+
+A user-enabled background component can add multiple control rows to the containing section or widget. When `AllowUserChange` is false, calling `Section:Background` sets the backdrop without adding controls. `Window:SetBackground` and the creation-time `Background` option likewise configure the backdrop without adding a selector.
+
+`Set(sourceOrName)` changes the image. `SetBlur(number)`, `SetOpacity(number)`, and `SetDim(number)` adjust appearance. `Refresh()` rescans available images. `GetError()` returns the most recent loading error, and `Folder` is the folder name.
+
+Reborn attempts to create `reborn-backgrounds` when the runtime offers `makefolder` and `isfolder`. Users can add GIF, PNG, JPG, JPEG, WebP, or BMP files there and click **Refresh backgrounds**, provided `listfiles` and `readfile` are available. Downloaded images are saved there when file writing is available. Normal Roblox clients cannot create or browse arbitrary local folders; a file-capable runtime is required. Direct Roblox assets remain usable without local-file access.
+
+GIF87a and GIF89a are parsed by a pure Luau decoder. It implements color tables, LZW decompression, interlaced frames, transparency, graphic-control timing, and disposal modes. The resulting frames are drawn using non-interactive GUI frames rather than `ImageLabel`. This is intentionally resolution-limited for performance, not a full-resolution animated texture renderer. GIF files are limited to 6 MB, 120 frames, and a bounded amount of decoded pixel data; unsupported or oversized files fail gracefully instead of freezing the UI. HTTP(S) access is runtime-dependent, and the component cannot bypass Roblox's asset or network restrictions.
 
 ## Row
 

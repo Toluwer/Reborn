@@ -267,21 +267,25 @@ return function(ctx)
             local color = pixels[i]
             if color then
                 if tile.BackgroundColor3 ~= color then tile.BackgroundColor3 = color end
-                tile.BackgroundTransparency = 1 - opacity
-            else
+                local transparency = 1 - opacity
+                if tile.BackgroundTransparency ~= transparency then
+                    tile.BackgroundTransparency = transparency
+                end
+            elseif tile.BackgroundTransparency ~= 1 then
                 tile.BackgroundTransparency = 1
             end
         end
         currentFrame = index
     end
 
-    local function createTiles(decoded)
+    local function createTiles(decoded, ticket)
         for _, tile in ipairs(fillTiles) do tile:Destroy() end
         table.clear(fillTiles)
         local w = decoded.Width
         local h = decoded.Height
         for y = 0, h - 1 do
             for x = 0, w - 1 do
+                if ticket ~= generation or ownerDestroyed then return false end
                 fillTiles[#fillTiles + 1] = New("Frame", {
                     Position = UDim2.fromScale(x / w, y / h),
                     Size = UDim2.fromScale(1 / w + 0.0001, 1 / h + 0.0001),
@@ -290,8 +294,10 @@ return function(ctx)
                     Active = false,
                     Parent = raster,
                 })
+                if #fillTiles % 128 == 0 then task.wait() end
             end
         end
+        return ticket == generation and not ownerDestroyed
     end
 
     local offsets = {{-1,-1},{0,-1},{1,-1},{-1,0},{1,0},{-1,1},{0,1},{1,1}}
@@ -371,7 +377,7 @@ return function(ctx)
                 end
                 currentDecoded = decoded
                 currentFrame = 1
-                createTiles(decoded)
+                if not createTiles(decoded, ticket) then return end
                 raster.Visible = true
                 applyVisuals()
                 local frame = 1
@@ -499,10 +505,14 @@ return function(ctx)
 
         if config.AllowUserChange == true then
             local options = controller:Refresh()
+            local selectedName = "None"
+            for name, value in pairs(sources) do
+                if value == element.Source then selectedName = name end
+            end
             chooser = ctx.addDropdown(section, {
                 Text = config.Text or "Background",
                 Options = options,
-                Value = "None",
+                Value = selectedName,
                 Callback = function(value)
                     if value == "None" then
                         controller:Set(nil)
@@ -553,8 +563,8 @@ return function(ctx)
         function element:Refresh() return controller:Refresh() end
         function element:GetError() return controller:GetError() end
         function element:Destroy()
-            for _, control in ipairs(controls) do control:Destroy() end
             if chooser == controls[1] then chooser = nil end
+            for _, control in ipairs(controls) do control:Destroy() end
         end
         return element
     end

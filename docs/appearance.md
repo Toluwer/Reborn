@@ -41,6 +41,10 @@ Theme values are Color3 values. The default table is exposed as `Reborn.Theme`; 
 
 See [Theme.luau](../lib/Theme.luau) for the source defaults.
 
+## Backgrounds
+
+Windows and widgets can display a configurable background image with cropping, opacity, dimming, and blur options. See [the Background component](components.md#background) for the full API, user-controlled image selection, local `reborn-backgrounds` folder, GIF87a/GIF89a decoder, limits, and supported runtime capabilities. The image is kept behind every interactive control; changing window dimensions never triggers a file download or GIF re-decode.
+
 ## Icons
 
 Reborn uses [latte-soft/lucide-roblox](https://github.com/latte-soft/lucide-roblox), not a manually embedded list of icons. All icon names supported by the upstream version can be passed directly to a tab or component. Names use Lucide's kebab-case identifiers.
