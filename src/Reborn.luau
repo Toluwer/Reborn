@@ -1227,17 +1227,30 @@ local createNavigation = (function()
                 return rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
             end
 
+            local sectionAnimationGeneration = 0
+            local sectionAnimating = false
+
             local function resizeBody(animate)
                 if not body.Parent then return end
                 local height = section.Collapsed and 0 or contentHeight()
                 local target = UDim2.new(1, 0, 0, height)
-                if body.Size == target then
-                    killTween(body, "Size")
-                    return
-                end
                 if animate then
-                    tween(body, 0.22, { Size = target }, Enum.EasingStyle.Quart)
+                    sectionAnimationGeneration = sectionAnimationGeneration + 1
+                    local generation = sectionAnimationGeneration
+                    sectionAnimating = true
+                    local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
+                    completed(animation, function()
+                        if generation ~= sectionAnimationGeneration or not body.Parent then return end
+                        sectionAnimating = false
+                        local finalHeight = section.Collapsed and 0 or contentHeight()
+                        local finalTarget = UDim2.new(1, 0, 0, finalHeight)
+                        if body.Size ~= finalTarget then
+                            body.Size = finalTarget
+                        end
+                    end)
                 else
+                    sectionAnimationGeneration = sectionAnimationGeneration + 1
+                    sectionAnimating = false
                     killTween(body, "Size")
                     body.Size = target
                 end
@@ -1298,10 +1311,10 @@ local createNavigation = (function()
                 end
             end)
             rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                if not section.Collapsed then resizeBody(false) end
+                if not section.Collapsed and not sectionAnimating then resizeBody(false) end
             end)
             task.defer(function()
-                if body.Parent and not section.Collapsed then resizeBody(false) end
+                if body.Parent and not section.Collapsed and not sectionAnimating then resizeBody(false) end
             end)
 
             function section:Toggle(a, b) return addToggle(section, normCfg(a, b)) end
