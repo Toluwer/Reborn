@@ -1183,7 +1183,7 @@ local createNavigation = (function()
             end
 
             local sectionInset = 8
-            local body = New("Frame", {
+            local body = New("CanvasGroup", {
                 LayoutOrder = 2,
                 Size = UDim2.new(1, 0, 0, 0),
                 BackgroundColor3 = theme.SectionSurface,
@@ -1238,6 +1238,12 @@ local createNavigation = (function()
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
                     local generation = sectionAnimationGeneration
                     sectionAnimating = true
+                    if section.Collapsed then
+                        tween(body, 0.16, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+                    else
+                        body.GroupTransparency = 1
+                        tween(body, 0.22, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
+                    end
                     local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
                     completed(animation, function()
                         if generation ~= sectionAnimationGeneration or not body.Parent then return end
@@ -1252,6 +1258,8 @@ local createNavigation = (function()
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
                     sectionAnimating = false
                     killTween(body, "Size")
+                    killTween(body, "GroupTransparency")
+                    body.GroupTransparency = section.Collapsed and 1 or 0
                     body.Size = target
                 end
             end
