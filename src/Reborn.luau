@@ -4105,8 +4105,8 @@ local createWindow = (function()
 
             local function revealMorphContent(generation)
                 if generation ~= morphGeneration or state.min or state.closed or state.destroyed then return end
+                backgroundHost.GroupTransparency = 0
                 backgroundHost.Visible = true
-                tween(backgroundHost, 0.12, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
                 local function revealPart(part, fade)
                     if not part.Visible then fade.Set(1) end
                     part.Visible = true
