@@ -4201,12 +4201,8 @@ local createWindow = (function()
                     minIcon.Visible = true
                     plusIcon.Visible = false
                     killTween(morphTitle, "TextTransparency")
-                    morphTitle.Text = pillTitleText
-                    morphTitle.TextTransparency = pillClear and 0.4 or 0
-                    morphTitle.Visible = true
-                    tween(morphTitle, 0.13, {
-                        TextTransparency = 1,
-                    }, Enum.EasingStyle.Sine)
+                    morphTitle.Visible = false
+                    morphTitle.TextTransparency = 1
                     killTween(windowFrame, "Position")
                     killTween(windowFrame, "Size")
                     local v = viewportSize()
