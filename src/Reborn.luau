@@ -4223,16 +4223,29 @@ local createWindow = (function()
                     tween(winCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                     tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                     tween(windowFrame, 0.3, { BackgroundColor3 = theme.Surface })
-                    if revealNow then
-                        revealMorphContent(generation)
-                    else
-                        task.delay(0.12, function() revealMorphContent(generation) end)
+                    if state.deviceMode ~= "mobile" then
+                        if revealNow then
+                            revealMorphContent(generation)
+                        else
+                            task.delay(0.12, function() revealMorphContent(generation) end)
+                        end
                     end
                     completed(restore, function()
-                        if generation == morphGeneration and not state.destroyed and not state.closed then
+                        if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                        if state.deviceMode == "mobile" then
+                            revealMorphContent(generation)
+                            task.delay(0.18, function()
+                                if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                                state.restoring = false
+                                resetMorphContent()
+                                grip.Visible = false
+                                windowFrame.Interactable = true
+                                refreshDisplay()
+                            end)
+                        else
                             state.restoring = false
                             resetMorphContent()
-                            grip.Visible = state.deviceMode ~= "mobile"
+                            grip.Visible = true
                             windowFrame.Interactable = true
                             refreshDisplay()
                         end
