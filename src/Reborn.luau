@@ -3640,6 +3640,13 @@ local createWindow = (function()
                 if state.mobileSegmentDragging then return end
                 local x, width = tabGeometry(state.activeTab)
                 if not x or width <= 0 then return end
+                local scrollX = tabScroller.CanvasPosition.X
+                local visibleWidth = tabScroller.AbsoluteSize.X / math.max(0.01, state.scale)
+                if x < scrollX or x + width > scrollX + visibleWidth then
+                    segmentIndicator.Visible = false
+                    segmentTargetX, segmentTargetWidth = nil, nil
+                    return
+                end
                 if segmentIndicator.Visible and segmentTargetX
                     and math.abs(segmentTargetX - x) < 0.5
                     and math.abs(segmentTargetWidth - width) < 0.5 then
@@ -3722,6 +3729,9 @@ local createWindow = (function()
                     tabScroller.CanvasSize = UDim2.fromOffset(0, height)
                 end
             end
+            connect(tabScroller:GetPropertyChangedSignal("CanvasPosition"), function()
+                if state.deviceMode == "mobile" then syncSegmentIndicator(false) end
+            end)
             connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
             connect(mobileHeader:GetPropertyChangedSignal("AbsoluteSize"), function()
                 if state.deviceMode == "mobile" then updateTabCanvas() end
