@@ -4246,7 +4246,19 @@ local createWindow = (function()
                     completed(restore, function()
                         if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                         if state.deviceMode == "mobile" then
-                            revealMorphContent(generation)
+                            killTween(winCorner, "CornerRadius")
+                            killTween(faceCorner, "CornerRadius")
+                            winCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
+                            faceCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
+                            killTween(morphTitle, "TextTransparency")
+                            morphTitle.Visible = false
+                            morphTitle.TextTransparency = 1
+                            windowFrame.Size = UDim2.fromOffset(W, H)
+                            windowFrame.Position = UDim2.fromOffset(tx, ty)
+                            task.defer(function()
+                                if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                                revealMorphContent(generation)
+                            end)
                             task.delay(0.18, function()
                                 if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                                 state.restoring = false
