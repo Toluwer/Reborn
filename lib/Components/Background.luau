@@ -112,6 +112,99 @@ return function(ctx)
         for _, copy in ipairs(copies) do copy.Visible = false; copy.Image = "" end
     end
 
+    local function showFrame(frame)
+        local pin = texturePins[frame.Uri]
+        if static.Image ~= frame.Uri then static.Image = frame.Uri end
+        local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
+        local offset, size = Media.SpriteRect(frame, contentSize)
+        static.ImageRectOffset, static.ImageRectSize = offset, size
+        if blur == 0 then return end
+        for _, copy in ipairs(copies) do
+            copy.Image = frame.Uri
+            copy.ImageRectOffset, copy.ImageRectSize = offset, size
+        end
+    end
+
+    local function animate(media, active)
+        local frames = media.Frames
+        local index, elapsed, last = 1, 0, nil
+        while active() do
+            if not Media.Visible(layer) then
+                last = nil
+                task.wait(0.1)
+                continue
+            end
+            renderStepped:Wait()
+            if not active() then return end
+            local now = os.clock()
+            if last then elapsed += now - last end
+            last = now
+            local previous = index
+            if media.ImportedVideo then
+                index = math.floor(elapsed * media.FPS) % #frames + 1
+            else
+                for _ = 1, #frames do
+                    if elapsed < frames[index].Delay then break end
+                    elapsed -= frames[index].Delay
+                    index = index % #frames + 1
+                end
+            end
+            if previous ~= index then showFrame(frames[index]) end
+        end
+    end
+
+    local function loadVideo(uri, active)
+        video.Video = uri
+        videoGroup.Visible = true
+        applyVisuals()
+        video:Play()
+        task.spawn(function()
+            pcall(function() game:GetService("ContentProvider"):PreloadAsync({video}) end)
+        end)
+        local deadline = os.clock() + 20
+        while active() and not video.IsLoaded and os.clock() < deadline do task.wait(0.05) end
+        if not active() then return false end
+        if video.IsLoaded then return true end
+        video:Pause()
+        video.Video = ""
+        videoGroup.Visible = false
+        return false, "Video playback unavailable; use a permitted Roblox video asset or a compatible WebM"
+    end
+
+    local function followVisibility(active)
+        local playing = true
+        while active() do
+            local visible = Media.Visible(layer)
+            if visible ~= playing then
+                if visible then video:Play() else video:Pause() end
+                playing = visible
+            end
+            task.wait(0.1)
+        end
+    end
+
+    local function loadImage(media, value, active)
+        if media.ImportedVideo then
+            for _, frame in ipairs(media.Frames) do
+                if texturePins[frame.Uri] then continue end
+                texturePins[frame.Uri] = New("ImageLabel", {
+                    Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
+                    BackgroundTransparency = 1, BorderSizePixel = 0,
+                    Image = frame.Uri, ZIndex = 0, Parent = layer,
+                })
+            end
+        end
+        local first = media.Frames and media.Frames[1] or media
+        showFrame(first)
+        applyVisuals()
+        if not media.Loaded then
+            local loaded, why = Media.Preload(media.Uri, active)
+            if not loaded or not active() then return false, why end
+        end
+        snapshot = { Frame = first, Fit = static.ScaleType, Source = value, Size = static.ContentImageSize }
+        return true
+    end
+
     local controller = {}
     function controller:Snapshot() return snapshot end
     function controller:Set(value)
@@ -138,112 +231,24 @@ return function(ctx)
                 layer.Visible = false
                 return
             end
-            if media.ImportedVideo then
-                for _, frame in ipairs(media.Frames) do
-                    if not texturePins[frame.Uri] then
-                        texturePins[frame.Uri] = New("ImageLabel", {
-                            Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
-                            BackgroundTransparency = 1, BorderSizePixel = 0,
-                            Image = frame.Uri, ZIndex = 0, Parent = layer,
-                        })
-                    end
-                end
-            end
-            local function rect(frame)
-                local pin = texturePins[frame.Uri]
-                local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
-                local offset, size = Media.SpriteRect(frame, contentSize)
-                static.ImageRectOffset, static.ImageRectSize = offset, size
-            end
+            local loaded, why
             if media.Kind == "video" then
-                video.Video = media.Uri
-                videoGroup.Visible = true
+                loaded, why = loadVideo(media.Uri, active)
             else
-                static.Image = media.Uri
-                rect(media.Frames and media.Frames[1] or media)
+                loaded, why = loadImage(media, value, active)
             end
-            applyVisuals()
-            if media.Kind == "video" then
-                video:Play()
-                task.spawn(function()
-                    pcall(function() game:GetService("ContentProvider"):PreloadAsync({video}) end)
-                end)
-                local deadline = os.clock() + 20
-                while active() and not video.IsLoaded and os.clock() < deadline do task.wait(0.05) end
-                if not active() then return end
-                if not video.IsLoaded then
-                    video:Pause()
-                    video.Video = ""
-                    videoGroup.Visible = false
-                    layer.Visible = false
-                    report("Video playback unavailable; use a permitted Roblox video asset or a compatible WebM")
-                    return
-                end
-            elseif not media.Loaded then
-                local loaded, why = Media.Preload(media.Uri, active)
-                if not active() then return end
-                if not loaded then
-                    report(why or "Background could not be displayed")
-                    layer.Visible = false
-                    video:Pause()
-                    return
-                end
-            end
-            if media.Kind ~= "video" then
-                snapshot = {
-                    Frame = media.Frames and media.Frames[1] or media,
-                    Fit = static.ScaleType, Source = value, Size = static.ContentImageSize,
-                }
+            if not active() then return end
+            if not loaded then
+                layer.Visible = false
+                report(why or "Background could not be displayed")
+                return
             end
             ctx.backgroundHost:SetAttribute("HasBackground", true)
             if type(currentConfig.OnLoaded) == "function" then pcall(currentConfig.OnLoaded, value) end
             if media.Kind == "video" then
-                local playing = false
-                while active() do
-                    local visible = Media.Visible(layer)
-                    if visible ~= playing then
-                        if visible then video:Play() else video:Pause() end
-                        playing = visible
-                    end
-                    task.wait(0.1)
-                end
+                followVisibility(active)
             elseif media.Frames and #media.Frames > 1 then
-                local index, elapsed, last, playing = 1, 0, os.clock(), false
-                while active() do
-                    if Media.Visible(layer) then renderStepped:Wait() else task.wait(0.1) end
-                    local now = os.clock()
-                    if not active() then break end
-                    local visible = Media.Visible(layer)
-                    if visible then
-                        if playing then elapsed = elapsed + now - last end
-                        local nextIndex
-                        local steps = 0
-                        if media.ImportedVideo then
-                            nextIndex = math.floor(elapsed * media.FPS) % #media.Frames + 1
-                        else
-                            nextIndex = index
-                            while elapsed >= media.Frames[nextIndex].Delay and steps < #media.Frames do
-                                elapsed = elapsed - media.Frames[nextIndex].Delay
-                                nextIndex = nextIndex % #media.Frames + 1
-                                steps = steps + 1
-                            end
-                        end
-                        if nextIndex ~= index or steps > 0 then
-                            index = nextIndex
-                            if static.Image ~= media.Frames[index].Uri then static.Image = media.Frames[index].Uri end
-                            rect(media.Frames[index])
-                            for _, copy in ipairs(copies) do
-                                if copy.Visible then
-                                    copy.Image = static.Image
-                                    copy.ImageRectOffset = static.ImageRectOffset
-                                    copy.ImageRectSize = static.ImageRectSize
-                                end
-                            end
-                        end
-                    end
-                    playing = visible
-                    last = now
-                end
+                animate(media, active)
             end
         end)
         return true

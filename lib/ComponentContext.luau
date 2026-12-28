@@ -91,7 +91,71 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         })
     end
 
+    local function meterRange(minimum, maximum)
+        local low, high = Core.finiteNumber(minimum), Core.finiteNumber(maximum)
+        if low and high and high > low and Core.finiteNumber(high - low) then
+            return low, high
+        end
+        return nil, nil
+    end
+
+    local function initialRange(cfg, isSlider)
+        local low = Core.finiteNumber(cfg.Min) or 0
+        local high = Core.finiteNumber(cfg.Max) or 100
+        if isSlider and high <= low then high = low + 1 end
+        if not meterRange(low, high) then return 0, 100 end
+        return low, high
+    end
+
+    local function dimMeter(disabled, label, display, rail, fill)
+        local textFade = disabled and 0.5 or 0
+        local railFade = disabled and 0.6 or 0
+        label.TextTransparency = textFade
+        display.TextTransparency = textFade
+        rail.BackgroundTransparency = railFade
+        fill.BackgroundTransparency = railFade
+    end
+
+    local function meterHeader(row, text, valueWidth)
+        local top = New("Frame", {
+            Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
+            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
+            BackgroundTransparency = 1,
+            Parent = row,
+        })
+        local label = New("TextLabel", {
+            Size = UDim2.new(1 - valueWidth, valueWidth > 0 and -GEO.MeterValueGap or 0, 1, 0),
+            BackgroundTransparency = 1,
+            FontFace = F.Medium,
+            TextSize = 14,
+            TextColor3 = theme.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = tostring(text or ""),
+            Parent = top,
+        })
+        local display = New("TextLabel", {
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, 0, 0, 0),
+            Size = UDim2.new(valueWidth, 0, 1, 0),
+            BackgroundTransparency = 1,
+            FontFace = F.Medium,
+            TextSize = 13,
+            TextColor3 = theme.TextMuted,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Text = "",
+            Visible = valueWidth > 0,
+            Parent = top,
+        })
+        return label, display
+    end
+
     local context = {
+        meterHeader = meterHeader,
+        meterRange = meterRange,
+        initialRange = initialRange,
+        dimMeter = dimMeter,
         F = F,
         GEO = GEO,
         backgroundHost = backgroundHost,

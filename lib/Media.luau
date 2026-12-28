@@ -11,23 +11,29 @@ function Media.Runtime(name)
     return nil
 end
 
+local unsupportedBrands = { avif = true, avis = true, heic = true, heix = true, mif1 = true }
+local tgaTypes = { [2] = true, [3] = true, [10] = true, [11] = true }
+local imageSignatures = {
+    ["\26\69\223\163"] = "webm",
+    ["\0\0\1\0"] = "ico",
+    qoif = "qoi",
+}
+
 function Media.Format(data, path)
     if data:sub(1, 8) == "\137PNG\r\n\26\n" then return "png" end
     if data:sub(1, 6) == "GIF87a" or data:sub(1, 6) == "GIF89a" then return "gif" end
     if data:byte(1) == 255 and data:byte(2) == 216 then return "jpg" end
     if data:sub(1, 2) == "BM" then return "bmp" end
     if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
-    if data:sub(1, 4) == "\26\69\223\163" then return "webm" end
+    local signature = imageSignatures[data:sub(1, 4)]
+    if signature then return signature end
     if data:sub(5, 8) == "ftyp" then
         local brand = data:sub(9, 12)
-        if brand == "avif" or brand == "avis" or brand == "heic" or brand == "heix" or brand == "mif1" then return nil end
+        if unsupportedBrands[brand] then return nil end
         return "mp4"
     end
-    if data:sub(1, 4) == "\0\0\1\0" then return "ico" end
-    if data:sub(1, 4) == "qoif" then return "qoi" end
     if type(path) == "string" and path:lower():match("%.tga$") then
-        local kind = data:byte(3)
-        if kind == 2 or kind == 3 or kind == 10 or kind == 11 then return "tga" end
+        if tgaTypes[data:byte(3)] then return "tga" end
     end
     return nil
 end
@@ -274,46 +280,72 @@ local function importedVideo(path, data: string, active)
         FPS = manifest.FPS }
 end
 
-function Media.Load(value, options, active)
-    options = options or {}
-    local source, failure = Media.Source(value)
-    if not source then return nil, failure end
-    if active and not active() then return nil, "Cancelled" end
-    if source.Uri then return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri } end
+local function iconPNG(data: string)
+    if #data < 6 then return nil, "Invalid icon directory" end
+    local count = data:byte(5) + data:byte(6) * 256
+    if count < 1 or count > 256 or #data < 6 + count * 16 then return nil, "Invalid icon directory" end
+
+    local directory = buffer.fromstring(data:sub(1, 6 + count * 16))
+    local best, area = nil, 0
+    for i = 0, count - 1 do
+        local p = 6 + i * 16
+        local size = buffer.readu32(directory, p + 8)
+        local offset = buffer.readu32(directory, p + 12)
+        if size < 8 or offset + size > #data then continue end
+        if data:sub(offset + 1, offset + 8) ~= "\137PNG\r\n\26\n" then continue end
+
+        local w, h = data:byte(p + 1, p + 2)
+        local pixels = (w == 0 and 256 or w) * (h == 0 and 256 or h)
+        if pixels > area then
+            best, area = data:sub(offset + 1, offset + size), pixels
+        end
+    end
+    if not best then return nil, "This icon needs a PNG-encoded image entry" end
+    return best
+end
+
+local function localFile(path)
     local read = Media.Runtime("readfile")
     if not read then return nil, "Local file access is unavailable" end
-    local ok, data = pcall(read, source.Path)
+    local ok, data = pcall(read, path)
     if not ok or type(data) ~= "string" then return nil, "Local media file could not be read" end
-    local format = Media.Format(data, source.Path)
+    local format = Media.Format(data, path)
     if not format then return nil, "Unsupported media format" end
-    local video = format == "webm" or format == "mp4"
-    if #data == 0 or #data > (video and 64 or 6) * 1024 * 1024 then
-        return nil, video and "Video exceeds the 64 MB limit" or "Image exceeds the 6 MB limit"
+    if format == "webm" or format == "mp4" then
+        if #data > 64 * 1024 * 1024 then return nil, "Video exceeds the 64 MB limit" end
+        return data, format, true
     end
-    if video then
-        if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
-        return importedVideo(source.Path, data, active)
-    end
+    if #data > 6 * 1024 * 1024 then return nil, "Image exceeds the 6 MB limit" end
     if format == "ico" then
-        if #data < 6 then return nil, "Invalid icon directory" end
-        local count = data:byte(5) + data:byte(6) * 256
-        if count < 1 or count > 256 or #data < 6 + count * 16 then return nil, "Invalid icon directory" end
-        local best, area = nil, 0
-        for i = 0, count - 1 do
-            local p = 7 + i * 16
-            local entry = buffer.fromstring(data:sub(p + 8, p + 15))
-            local size, offset = buffer.readu32(entry, 0), buffer.readu32(entry, 4)
-            if offset + size <= #data then
-                local bytes = data:sub(offset + 1, offset + size)
-                local w, h = data:byte(p), data:byte(p + 1)
-                w, h = w == 0 and 256 or w, h == 0 and 256 or h
-                if bytes:sub(1, 8) == "\137PNG\r\n\26\n" and w * h > area then best, area = bytes, w * h end
-            end
-        end
-        if not best then return nil, "This icon needs a PNG-encoded image entry" end
-        data, format = best, "png"
+        local png, reason = iconPNG(data)
+        if not png then return nil, reason end
+        return png, "png"
     end
-    if format ~= "gif" then
+    return data, format
+end
+
+local function publishFrames(decoded, active)
+    local frames = {}
+    for _, frame in ipairs(decoded.Frames) do
+        if active and not active() then return nil, "Cancelled" end
+        local uri, reason = publish(Media.PNG(decoded.Width, decoded.Height, frame), "png")
+        if not uri then return nil, reason end
+        frames[#frames + 1] = { Uri = uri, Delay = math.max(0.02, tonumber(frame.Delay) or 0.1) }
+        task.wait()
+    end
+    if #frames == 0 then return nil, "Image has no frames" end
+    for _, frame in ipairs(frames) do
+        local loaded, reason = Media.Preload(frame.Uri, active)
+        if not loaded then return nil, reason end
+    end
+    return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true }
+end
+
+local function loadImage(data, format, options, active)
+    local decoder = options.DecodeImage
+    if format == "gif" then
+        decoder = options.DecodeGIF
+    else
         local uri = publish(data, format)
         if uri then
             local loaded = Media.Preload(uri, active)
@@ -321,24 +353,27 @@ function Media.Load(value, options, active)
             if loaded then return { Kind = "image", Uri = uri, Loaded = true } end
         end
     end
-    local decoder = format == "gif" and options.DecodeGIF or options.DecodeImage
     if not decoder then return nil, "This format is not supported by the runtime" end
     local decoded, why = decoder(data, { Resolution = options.Resolution })
     if not decoded then return nil, why or "Media could not be decoded" end
+    return publishFrames(decoded, active)
+end
+
+function Media.Load(value, options, active)
+    options = options or {}
+    local source, failure = Media.Source(value)
+    if not source then return nil, failure end
     if active and not active() then return nil, "Cancelled" end
-    local frames = {}
-    for _, frame in ipairs(decoded.Frames) do
-        local uri, reason = publish(Media.PNG(decoded.Width, decoded.Height, frame), "png")
-        if not uri then return nil, reason end
-        frames[#frames + 1] = { Uri = uri, Delay = math.max(0.02, tonumber(frame.Delay) or 0.1) }
-        if active and not active() then return nil, "Cancelled" end
-        task.wait()
+    if source.Uri then
+        return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri }
     end
-    for _, frame in ipairs(frames) do
-        local loaded, reason = Media.Preload(frame.Uri, active)
-        if not loaded then return nil, reason end
+    local data, format, video = localFile(source.Path)
+    if not data then return nil, format end
+    if video then
+        if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
+        return importedVideo(source.Path, data, active)
     end
-    return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true }
+    return loadImage(data, format, options, active)
 end
 
 return Media

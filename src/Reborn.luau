@@ -2325,7 +2325,71 @@ local createComponentContext = (function()
             })
         end
 
+        local function meterRange(minimum, maximum)
+            local low, high = Core.finiteNumber(minimum), Core.finiteNumber(maximum)
+            if low and high and high > low and Core.finiteNumber(high - low) then
+                return low, high
+            end
+            return nil, nil
+        end
+
+        local function initialRange(cfg, isSlider)
+            local low = Core.finiteNumber(cfg.Min) or 0
+            local high = Core.finiteNumber(cfg.Max) or 100
+            if isSlider and high <= low then high = low + 1 end
+            if not meterRange(low, high) then return 0, 100 end
+            return low, high
+        end
+
+        local function dimMeter(disabled, label, display, rail, fill)
+            local textFade = disabled and 0.5 or 0
+            local railFade = disabled and 0.6 or 0
+            label.TextTransparency = textFade
+            display.TextTransparency = textFade
+            rail.BackgroundTransparency = railFade
+            fill.BackgroundTransparency = railFade
+        end
+
+        local function meterHeader(row, text, valueWidth)
+            local top = New("Frame", {
+                Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
+                Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
+                BackgroundTransparency = 1,
+                Parent = row,
+            })
+            local label = New("TextLabel", {
+                Size = UDim2.new(1 - valueWidth, valueWidth > 0 and -GEO.MeterValueGap or 0, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = F.Medium,
+                TextSize = 14,
+                TextColor3 = theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = tostring(text or ""),
+                Parent = top,
+            })
+            local display = New("TextLabel", {
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, 0, 0, 0),
+                Size = UDim2.new(valueWidth, 0, 1, 0),
+                BackgroundTransparency = 1,
+                FontFace = F.Medium,
+                TextSize = 13,
+                TextColor3 = theme.TextMuted,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Text = "",
+                Visible = valueWidth > 0,
+                Parent = top,
+            })
+            return label, display
+        end
+
         local context = {
+            meterHeader = meterHeader,
+            meterRange = meterRange,
+            initialRange = initialRange,
+            dimMeter = dimMeter,
             F = F,
             GEO = GEO,
             backgroundHost = backgroundHost,
@@ -5037,6 +5101,44 @@ local createWindow = (function()
                 Gui = gui,
             }
 
+            local function fitWindow(viewport)
+                if state.deviceMode == "mobile" then
+                    W, H = mobileDimensions(viewport)
+                else
+                    local maxWidth = math.min(GEO.WindowMaxW, viewport.X * 0.96)
+                    local maxHeight = math.min(GEO.WindowMaxH, viewport.Y * 0.88)
+                    W = math.min(W, math.max(2, math.floor(maxWidth / 2) * 2))
+                    H = math.min(H, math.max(2, math.floor(maxHeight / 2) * 2))
+                end
+                if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
+                resizeInterface()
+            end
+
+            local function repositionWindow(viewport, previous)
+                local saved = state.min and state.minPos
+                local x, y
+                if state.dragged then
+                    x = saved and saved.x or windowFrame.Position.X.Offset
+                    y = saved and saved.y or windowFrame.Position.Y.Offset
+                end
+                local position
+                if state.deviceMode == "mobile" then
+                    position = mobilePosition(viewport, W, H, x, y)
+                else
+                    local function place(coord, size, before, after)
+                        local fraction = coord and (coord + size / 2) / math.max(1, before) or 0.5
+                        return rnd(clamp(fraction * after - size / 2, 0, math.max(0, after - size)))
+                    end
+                    position = UDim2.fromOffset(place(x, W, previous.X, viewport.X), place(y, H, previous.Y, viewport.Y))
+                end
+                if saved then
+                    saved.x, saved.y = position.X.Offset, position.Y.Offset
+                else
+                    killTween(windowFrame, "Position")
+                    windowFrame.Position = position
+                end
+            end
+
             local refreshPending = false
             refreshDisplay = function(force)
                 if state.destroyed or state.deviceTransitioning then return end
@@ -5064,60 +5166,14 @@ local createWindow = (function()
                 root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
                 scaler.Scale = displayScale
                 local viewport = physical / displayScale
+                fitWindow(viewport)
+                repositionWindow(viewport, previousViewport)
+                updateTabCanvas()
                 if state.deviceMode == "mobile" then
-                    W, H = mobileDimensions(physical)
-                    if not state.min then
-                        windowFrame.Size = UDim2.fromOffset(W, H)
-                    end
-                    resizeInterface()
-                    local saved = state.min and state.minPos or nil
-                    local previous = saved or windowFrame.Position
-                    local desiredX = state.dragged and (saved and saved.x or previous.X.Offset) or nil
-                    local desiredY = state.dragged and (saved and saved.y or previous.Y.Offset) or nil
-                    local position = mobilePosition(physical, W, H, desiredX, desiredY)
-                    if state.min and saved then
-                        saved.x, saved.y = position.X.Offset, position.Y.Offset
-                    else
-                        killTween(windowFrame, "Position")
-                        windowFrame.Position = position
-                    end
-                    updateTabCanvas()
                     for _, kb in ipairs(state.keybinds) do
                         if kb._refreshMobileButton then kb._refreshMobileButton() end
                     end
-                    setPillWidth(logicalPillWidth)
-                    if state.min then
-                        pillLayout.Refresh()
-                        applyPillTarget(physicalPillTarget)
-                    end
-                    return
                 end
-                local maxWidth = math.max(2, math.floor(math.min(GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2)
-                local maxHeight = math.max(2, math.floor(math.min(GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2)
-                if W > maxWidth or H > maxHeight then
-                    W, H = math.min(W, maxWidth), math.min(H, maxHeight)
-                    if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
-                end
-                resizeInterface()
-
-                local function positionFor(x, y)
-                    if state.dragged then
-                        x = (x + W / 2) / previousViewport.X * viewport.X - W / 2
-                        y = (y + H / 2) / previousViewport.Y * viewport.Y - H / 2
-                    else
-                        x, y = (viewport.X - W) / 2, (viewport.Y - H) / 2
-                    end
-                    return rnd(clamp(x, 0, math.max(0, viewport.X - W))),
-                        rnd(clamp(y, 0, math.max(0, viewport.Y - H)))
-                end
-                if state.min and state.minPos then
-                    state.minPos.x, state.minPos.y = positionFor(state.minPos.x, state.minPos.y)
-                else
-                    local x, y = positionFor(windowFrame.Position.X.Offset, windowFrame.Position.Y.Offset)
-                    killTween(windowFrame, "Position")
-                    windowFrame.Position = UDim2.fromOffset(x, y)
-                end
-                updateTabCanvas()
                 setPillWidth(logicalPillWidth)
                 if state.min then
                     pillLayout.Refresh()
@@ -5376,23 +5432,29 @@ Components.Media = (function()
         return nil
     end
 
+    local unsupportedBrands = { avif = true, avis = true, heic = true, heix = true, mif1 = true }
+    local tgaTypes = { [2] = true, [3] = true, [10] = true, [11] = true }
+    local imageSignatures = {
+        ["\26\69\223\163"] = "webm",
+        ["\0\0\1\0"] = "ico",
+        qoif = "qoi",
+    }
+
     function Media.Format(data, path)
         if data:sub(1, 8) == "\137PNG\r\n\26\n" then return "png" end
         if data:sub(1, 6) == "GIF87a" or data:sub(1, 6) == "GIF89a" then return "gif" end
         if data:byte(1) == 255 and data:byte(2) == 216 then return "jpg" end
         if data:sub(1, 2) == "BM" then return "bmp" end
         if data:sub(1, 4) == "RIFF" and data:sub(9, 12) == "WEBP" then return "webp" end
-        if data:sub(1, 4) == "\26\69\223\163" then return "webm" end
+        local signature = imageSignatures[data:sub(1, 4)]
+        if signature then return signature end
         if data:sub(5, 8) == "ftyp" then
             local brand = data:sub(9, 12)
-            if brand == "avif" or brand == "avis" or brand == "heic" or brand == "heix" or brand == "mif1" then return nil end
+            if unsupportedBrands[brand] then return nil end
             return "mp4"
         end
-        if data:sub(1, 4) == "\0\0\1\0" then return "ico" end
-        if data:sub(1, 4) == "qoif" then return "qoi" end
         if type(path) == "string" and path:lower():match("%.tga$") then
-            local kind = data:byte(3)
-            if kind == 2 or kind == 3 or kind == 10 or kind == 11 then return "tga" end
+            if tgaTypes[data:byte(3)] then return "tga" end
         end
         return nil
     end
@@ -5639,46 +5701,72 @@ Components.Media = (function()
             FPS = manifest.FPS }
     end
 
-    function Media.Load(value, options, active)
-        options = options or {}
-        local source, failure = Media.Source(value)
-        if not source then return nil, failure end
-        if active and not active() then return nil, "Cancelled" end
-        if source.Uri then return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri } end
+    local function iconPNG(data: string)
+        if #data < 6 then return nil, "Invalid icon directory" end
+        local count = data:byte(5) + data:byte(6) * 256
+        if count < 1 or count > 256 or #data < 6 + count * 16 then return nil, "Invalid icon directory" end
+
+        local directory = buffer.fromstring(data:sub(1, 6 + count * 16))
+        local best, area = nil, 0
+        for i = 0, count - 1 do
+            local p = 6 + i * 16
+            local size = buffer.readu32(directory, p + 8)
+            local offset = buffer.readu32(directory, p + 12)
+            if size < 8 or offset + size > #data then continue end
+            if data:sub(offset + 1, offset + 8) ~= "\137PNG\r\n\26\n" then continue end
+
+            local w, h = data:byte(p + 1, p + 2)
+            local pixels = (w == 0 and 256 or w) * (h == 0 and 256 or h)
+            if pixels > area then
+                best, area = data:sub(offset + 1, offset + size), pixels
+            end
+        end
+        if not best then return nil, "This icon needs a PNG-encoded image entry" end
+        return best
+    end
+
+    local function localFile(path)
         local read = Media.Runtime("readfile")
         if not read then return nil, "Local file access is unavailable" end
-        local ok, data = pcall(read, source.Path)
+        local ok, data = pcall(read, path)
         if not ok or type(data) ~= "string" then return nil, "Local media file could not be read" end
-        local format = Media.Format(data, source.Path)
+        local format = Media.Format(data, path)
         if not format then return nil, "Unsupported media format" end
-        local video = format == "webm" or format == "mp4"
-        if #data == 0 or #data > (video and 64 or 6) * 1024 * 1024 then
-            return nil, video and "Video exceeds the 64 MB limit" or "Image exceeds the 6 MB limit"
+        if format == "webm" or format == "mp4" then
+            if #data > 64 * 1024 * 1024 then return nil, "Video exceeds the 64 MB limit" end
+            return data, format, true
         end
-        if video then
-            if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
-            return importedVideo(source.Path, data, active)
-        end
+        if #data > 6 * 1024 * 1024 then return nil, "Image exceeds the 6 MB limit" end
         if format == "ico" then
-            if #data < 6 then return nil, "Invalid icon directory" end
-            local count = data:byte(5) + data:byte(6) * 256
-            if count < 1 or count > 256 or #data < 6 + count * 16 then return nil, "Invalid icon directory" end
-            local best, area = nil, 0
-            for i = 0, count - 1 do
-                local p = 7 + i * 16
-                local entry = buffer.fromstring(data:sub(p + 8, p + 15))
-                local size, offset = buffer.readu32(entry, 0), buffer.readu32(entry, 4)
-                if offset + size <= #data then
-                    local bytes = data:sub(offset + 1, offset + size)
-                    local w, h = data:byte(p), data:byte(p + 1)
-                    w, h = w == 0 and 256 or w, h == 0 and 256 or h
-                    if bytes:sub(1, 8) == "\137PNG\r\n\26\n" and w * h > area then best, area = bytes, w * h end
-                end
-            end
-            if not best then return nil, "This icon needs a PNG-encoded image entry" end
-            data, format = best, "png"
+            local png, reason = iconPNG(data)
+            if not png then return nil, reason end
+            return png, "png"
         end
-        if format ~= "gif" then
+        return data, format
+    end
+
+    local function publishFrames(decoded, active)
+        local frames = {}
+        for _, frame in ipairs(decoded.Frames) do
+            if active and not active() then return nil, "Cancelled" end
+            local uri, reason = publish(Media.PNG(decoded.Width, decoded.Height, frame), "png")
+            if not uri then return nil, reason end
+            frames[#frames + 1] = { Uri = uri, Delay = math.max(0.02, tonumber(frame.Delay) or 0.1) }
+            task.wait()
+        end
+        if #frames == 0 then return nil, "Image has no frames" end
+        for _, frame in ipairs(frames) do
+            local loaded, reason = Media.Preload(frame.Uri, active)
+            if not loaded then return nil, reason end
+        end
+        return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true }
+    end
+
+    local function loadImage(data, format, options, active)
+        local decoder = options.DecodeImage
+        if format == "gif" then
+            decoder = options.DecodeGIF
+        else
             local uri = publish(data, format)
             if uri then
                 local loaded = Media.Preload(uri, active)
@@ -5686,24 +5774,27 @@ Components.Media = (function()
                 if loaded then return { Kind = "image", Uri = uri, Loaded = true } end
             end
         end
-        local decoder = format == "gif" and options.DecodeGIF or options.DecodeImage
         if not decoder then return nil, "This format is not supported by the runtime" end
         local decoded, why = decoder(data, { Resolution = options.Resolution })
         if not decoded then return nil, why or "Media could not be decoded" end
+        return publishFrames(decoded, active)
+    end
+
+    function Media.Load(value, options, active)
+        options = options or {}
+        local source, failure = Media.Source(value)
+        if not source then return nil, failure end
         if active and not active() then return nil, "Cancelled" end
-        local frames = {}
-        for _, frame in ipairs(decoded.Frames) do
-            local uri, reason = publish(Media.PNG(decoded.Width, decoded.Height, frame), "png")
-            if not uri then return nil, reason end
-            frames[#frames + 1] = { Uri = uri, Delay = math.max(0.02, tonumber(frame.Delay) or 0.1) }
-            if active and not active() then return nil, "Cancelled" end
-            task.wait()
+        if source.Uri then
+            return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri }
         end
-        for _, frame in ipairs(frames) do
-            local loaded, reason = Media.Preload(frame.Uri, active)
-            if not loaded then return nil, reason end
+        local data, format, video = localFile(source.Path)
+        if not data then return nil, format end
+        if video then
+            if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
+            return importedVideo(source.Path, data, active)
         end
-        return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true }
+        return loadImage(data, format, options, active)
     end
 
     return Media
@@ -6926,6 +7017,99 @@ Components.Background = (function()
             for _, copy in ipairs(copies) do copy.Visible = false; copy.Image = "" end
         end
 
+        local function showFrame(frame)
+            local pin = texturePins[frame.Uri]
+            if static.Image ~= frame.Uri then static.Image = frame.Uri end
+            local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
+            local offset, size = Media.SpriteRect(frame, contentSize)
+            static.ImageRectOffset, static.ImageRectSize = offset, size
+            if blur == 0 then return end
+            for _, copy in ipairs(copies) do
+                copy.Image = frame.Uri
+                copy.ImageRectOffset, copy.ImageRectSize = offset, size
+            end
+        end
+
+        local function animate(media, active)
+            local frames = media.Frames
+            local index, elapsed, last = 1, 0, nil
+            while active() do
+                if not Media.Visible(layer) then
+                    last = nil
+                    task.wait(0.1)
+                    continue
+                end
+                renderStepped:Wait()
+                if not active() then return end
+                local now = os.clock()
+                if last then elapsed += now - last end
+                last = now
+                local previous = index
+                if media.ImportedVideo then
+                    index = math.floor(elapsed * media.FPS) % #frames + 1
+                else
+                    for _ = 1, #frames do
+                        if elapsed < frames[index].Delay then break end
+                        elapsed -= frames[index].Delay
+                        index = index % #frames + 1
+                    end
+                end
+                if previous ~= index then showFrame(frames[index]) end
+            end
+        end
+
+        local function loadVideo(uri, active)
+            video.Video = uri
+            videoGroup.Visible = true
+            applyVisuals()
+            video:Play()
+            task.spawn(function()
+                pcall(function() game:GetService("ContentProvider"):PreloadAsync({video}) end)
+            end)
+            local deadline = os.clock() + 20
+            while active() and not video.IsLoaded and os.clock() < deadline do task.wait(0.05) end
+            if not active() then return false end
+            if video.IsLoaded then return true end
+            video:Pause()
+            video.Video = ""
+            videoGroup.Visible = false
+            return false, "Video playback unavailable; use a permitted Roblox video asset or a compatible WebM"
+        end
+
+        local function followVisibility(active)
+            local playing = true
+            while active() do
+                local visible = Media.Visible(layer)
+                if visible ~= playing then
+                    if visible then video:Play() else video:Pause() end
+                    playing = visible
+                end
+                task.wait(0.1)
+            end
+        end
+
+        local function loadImage(media, value, active)
+            if media.ImportedVideo then
+                for _, frame in ipairs(media.Frames) do
+                    if texturePins[frame.Uri] then continue end
+                    texturePins[frame.Uri] = New("ImageLabel", {
+                        Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
+                        BackgroundTransparency = 1, BorderSizePixel = 0,
+                        Image = frame.Uri, ZIndex = 0, Parent = layer,
+                    })
+                end
+            end
+            local first = media.Frames and media.Frames[1] or media
+            showFrame(first)
+            applyVisuals()
+            if not media.Loaded then
+                local loaded, why = Media.Preload(media.Uri, active)
+                if not loaded or not active() then return false, why end
+            end
+            snapshot = { Frame = first, Fit = static.ScaleType, Source = value, Size = static.ContentImageSize }
+            return true
+        end
+
         local controller = {}
         function controller:Snapshot() return snapshot end
         function controller:Set(value)
@@ -6952,112 +7136,24 @@ Components.Background = (function()
                     layer.Visible = false
                     return
                 end
-                if media.ImportedVideo then
-                    for _, frame in ipairs(media.Frames) do
-                        if not texturePins[frame.Uri] then
-                            texturePins[frame.Uri] = New("ImageLabel", {
-                                Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
-                                BackgroundTransparency = 1, BorderSizePixel = 0,
-                                Image = frame.Uri, ZIndex = 0, Parent = layer,
-                            })
-                        end
-                    end
-                end
-                local function rect(frame)
-                    local pin = texturePins[frame.Uri]
-                    local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
-                    local offset, size = Media.SpriteRect(frame, contentSize)
-                    static.ImageRectOffset, static.ImageRectSize = offset, size
-                end
+                local loaded, why
                 if media.Kind == "video" then
-                    video.Video = media.Uri
-                    videoGroup.Visible = true
+                    loaded, why = loadVideo(media.Uri, active)
                 else
-                    static.Image = media.Uri
-                    rect(media.Frames and media.Frames[1] or media)
+                    loaded, why = loadImage(media, value, active)
                 end
-                applyVisuals()
-                if media.Kind == "video" then
-                    video:Play()
-                    task.spawn(function()
-                        pcall(function() game:GetService("ContentProvider"):PreloadAsync({video}) end)
-                    end)
-                    local deadline = os.clock() + 20
-                    while active() and not video.IsLoaded and os.clock() < deadline do task.wait(0.05) end
-                    if not active() then return end
-                    if not video.IsLoaded then
-                        video:Pause()
-                        video.Video = ""
-                        videoGroup.Visible = false
-                        layer.Visible = false
-                        report("Video playback unavailable; use a permitted Roblox video asset or a compatible WebM")
-                        return
-                    end
-                elseif not media.Loaded then
-                    local loaded, why = Media.Preload(media.Uri, active)
-                    if not active() then return end
-                    if not loaded then
-                        report(why or "Background could not be displayed")
-                        layer.Visible = false
-                        video:Pause()
-                        return
-                    end
-                end
-                if media.Kind ~= "video" then
-                    snapshot = {
-                        Frame = media.Frames and media.Frames[1] or media,
-                        Fit = static.ScaleType, Source = value, Size = static.ContentImageSize,
-                    }
+                if not active() then return end
+                if not loaded then
+                    layer.Visible = false
+                    report(why or "Background could not be displayed")
+                    return
                 end
                 ctx.backgroundHost:SetAttribute("HasBackground", true)
                 if type(currentConfig.OnLoaded) == "function" then pcall(currentConfig.OnLoaded, value) end
                 if media.Kind == "video" then
-                    local playing = false
-                    while active() do
-                        local visible = Media.Visible(layer)
-                        if visible ~= playing then
-                            if visible then video:Play() else video:Pause() end
-                            playing = visible
-                        end
-                        task.wait(0.1)
-                    end
+                    followVisibility(active)
                 elseif media.Frames and #media.Frames > 1 then
-                    local index, elapsed, last, playing = 1, 0, os.clock(), false
-                    while active() do
-                        if Media.Visible(layer) then renderStepped:Wait() else task.wait(0.1) end
-                        local now = os.clock()
-                        if not active() then break end
-                        local visible = Media.Visible(layer)
-                        if visible then
-                            if playing then elapsed = elapsed + now - last end
-                            local nextIndex
-                            local steps = 0
-                            if media.ImportedVideo then
-                                nextIndex = math.floor(elapsed * media.FPS) % #media.Frames + 1
-                            else
-                                nextIndex = index
-                                while elapsed >= media.Frames[nextIndex].Delay and steps < #media.Frames do
-                                    elapsed = elapsed - media.Frames[nextIndex].Delay
-                                    nextIndex = nextIndex % #media.Frames + 1
-                                    steps = steps + 1
-                                end
-                            end
-                            if nextIndex ~= index or steps > 0 then
-                                index = nextIndex
-                                if static.Image ~= media.Frames[index].Uri then static.Image = media.Frames[index].Uri end
-                                rect(media.Frames[index])
-                                for _, copy in ipairs(copies) do
-                                    if copy.Visible then
-                                        copy.Image = static.Image
-                                        copy.ImageRectOffset = static.ImageRectOffset
-                                        copy.ImageRectSize = static.ImageRectSize
-                                    end
-                                end
-                            end
-                        end
-                        playing = visible
-                        last = now
-                    end
+                    animate(media, active)
                 end
             end)
             return true
@@ -7697,47 +7793,15 @@ Components.ProgressBar = (function()
         local killTween = ctx.killTween
         local theme = ctx.theme
         local GEO = ctx.GEO
-        local F = ctx.F
 
         local function addProgressBar(section, cfg)
             cfg = cfg or {}
-            local min = finiteNumber(cfg.Min) or 0
-            local max = finiteNumber(cfg.Max) or 100
-            if max <= min or not finiteNumber(max - min) then min, max = 0, 100 end
+            local min, max = ctx.initialRange(cfg, false)
             local value = math.clamp(finiteNumber(cfg.Value) or min, min, max)
             local showValue = cfg.ShowValue ~= false
             local duration = math.clamp(finiteNumber(cfg.Duration) or 0.20, 0, 2)
             local row, face = ctx.makeRow(section, GEO.ProgressH, ctx.toWidth(cfg.Width, nil))
-            local top = New("Frame", {
-                Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
-                Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
-                BackgroundTransparency = 1,
-                Parent = row,
-            })
-            local label = New("TextLabel", {
-                Size = UDim2.new(showValue and 0.72 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
-                BackgroundTransparency = 1,
-                FontFace = F.Medium,
-                TextSize = 14,
-                TextColor3 = theme.Text,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = tostring(cfg.Text or ""),
-                Parent = top,
-            })
-            local display = New("TextLabel", {
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.fromScale(1, 0),
-                Size = UDim2.fromScale(0.28, 1),
-                BackgroundTransparency = 1,
-                FontFace = F.Medium,
-                TextSize = 13,
-                TextColor3 = theme.TextMuted,
-                TextXAlignment = Enum.TextXAlignment.Right,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Visible = showValue,
-                Parent = top,
-            })
+            local label, display = ctx.meterHeader(row, cfg.Text, showValue and 0.28 or 0)
             local track = New("Frame", {
                 AnchorPoint = Vector2.new(0, 1),
                 Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad - 1),
@@ -7801,8 +7865,8 @@ Components.ProgressBar = (function()
 
             function bar:SetRange(mn, mx)
                 if destroyed then return false end
-                mn, mx = finiteNumber(mn), finiteNumber(mx)
-                if not mn or not mx or mx <= mn or not finiteNumber(mx - mn) then return false end
+                mn, mx = ctx.meterRange(mn, mx)
+                if not mn then return false end
                 min, max = mn, mx
                 value = math.clamp(value, min, max)
                 render(false)
@@ -7832,10 +7896,7 @@ Components.ProgressBar = (function()
             ctx.registerSearch(row, label.Text, section)
             local function setEnabled(enabled)
                 ctx.setRowDim(row, face, not enabled)
-                label.TextTransparency = enabled and 0 or 0.5
-                display.TextTransparency = enabled and 0 or 0.5
-                track.BackgroundTransparency = enabled and 0 or 0.6
-                fill.BackgroundTransparency = enabled and 0 or 0.6
+                ctx.dimMeter(not enabled, label, display, track, fill)
             end
             return ctx.finishElement("ProgressBar", bar, cfg, row, { row }, nil, setEnabled)
         end
@@ -7855,7 +7916,6 @@ Components.Slider = (function()
         local fmtNum = ctx.fmtNum
         local theme = ctx.theme
         local GEO = ctx.GEO
-        local F = ctx.F
         local makeRow = ctx.makeRow
         local setRowDim = ctx.setRowDim
         local registerSearch = ctx.registerSearch
@@ -7865,37 +7925,7 @@ Components.Slider = (function()
             cfg = cfg or {}
             local row, face = makeRow(section, GEO.SliderH, toWidth(cfg.Width, nil))
 
-            local top = New("Frame", {
-                Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
-                Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
-                BackgroundTransparency = 1,
-                Parent = row,
-            })
-            local lblTop = New("TextLabel", {
-                Size = UDim2.new(0.65, -GEO.MeterValueGap, 1, 0),
-                BackgroundTransparency = 1,
-                FontFace = F.Medium,
-                TextSize = 14,
-                TextColor3 = theme.Text,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = tostring(cfg.Text or ""),
-                Parent = top,
-            })
-            local val = New("TextLabel", {
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, 0, 0, 0),
-                Size = UDim2.new(0.35, 0, 1, 0),
-                BackgroundTransparency = 1,
-                FontFace = F.Medium,
-                TextSize = 13,
-                TextColor3 = theme.TextMuted,
-                TextXAlignment = Enum.TextXAlignment.Right,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Text = "",
-                Parent = top,
-            })
-
+            local label, display = ctx.meterHeader(row, cfg.Text, 0.35)
             local track = New("TextButton", {
                 AnchorPoint = Vector2.new(0, 1),
                 Position = UDim2.new(0, GEO.RowPad, 1, -6),
@@ -7932,10 +7962,7 @@ Components.Slider = (function()
             })
             corner(handle, GEO.HandleD / 2)
 
-            local min = finiteNumber(cfg.Min) or 0
-            local max = finiteNumber(cfg.Max) or 100
-            if max <= min then max = min + 1 end
-            if max <= min or not finiteNumber(max - min) then min, max = 0, 100 end
+            local min, max = ctx.initialRange(cfg, true)
             local step = finiteNumber(cfg.Step) or 1
             if step <= 0 then step = 1 end
 
@@ -7955,9 +7982,9 @@ Components.Slider = (function()
                 sld.Value = value
                 if type(cfg.Format) == "function" then
                     local ok, formatted = pcall(cfg.Format, value)
-                    val.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
+                    display.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
                 else
-                    val.Text = fmtNum(value) .. suffix
+                    display.Text = fmtNum(value) .. suffix
                 end
 
                 local progress = (value - min) / (max - min)
@@ -7996,18 +8023,14 @@ Components.Slider = (function()
                 local number = finiteNumber(v)
                 if number == nil then return end
                 value = snap(number)
-                sld.Value = value
                 render()
                 if fire and cfg.Callback then cfg.Callback(value) end
             end
             function sld:SetRange(mn, mx)
-                mn = finiteNumber(mn)
-                mx = finiteNumber(mx)
-                if mn == nil or mx == nil or mx <= mn or not finiteNumber(mx - mn) then return false end
-                min = mn
-                max = mx
-                value = snap(clamp(value, min, max))
-                sld.Value = value
+                mn, mx = ctx.meterRange(mn, mx)
+                if not mn then return false end
+                min, max = mn, mx
+                value = snap(value)
                 render()
                 return true
             end
@@ -8015,10 +8038,7 @@ Components.Slider = (function()
                 disabled = not v
                 if disabled then inputRouter.Cancel(row) end
                 setRowDim(row, face, disabled)
-                lblTop.TextTransparency = disabled and 0.5 or 0
-                val.TextTransparency = disabled and 0.5 or 0
-                rail.BackgroundTransparency = disabled and 0.6 or 0
-                fill.BackgroundTransparency = disabled and 0.6 or 0
+                ctx.dimMeter(disabled, label, display, rail, fill)
                 handle.BackgroundTransparency = disabled and 0.55 or 0
             end
             return finishElement("Slider", sld, cfg, row, { track }, nil, setEnabled)
@@ -9438,26 +9458,20 @@ Components.Input = (function()
 end)()
 Components.Button = (function()
     return function(ctx)
-        local rnd = ctx.rnd
-        local toWidth = ctx.toWidth
         local New = ctx.New
-        local corner = ctx.corner
         local tween = ctx.tween
         local killTween = ctx.killTween
-        local measureText = ctx.measureText
         local theme = ctx.theme
         local GEO = ctx.GEO
         local F = ctx.F
-        local registerSearch = ctx.registerSearch
-        local finishElement = ctx.finishElement
 
         local function addButton(section, cfg)
             cfg = cfg or {}
             local primary = cfg.Primary and true or false
             local btext = tostring(cfg.Text or "Button")
-            local wUD = toWidth(cfg.Width, UDim.new(1, 0))
+            local wUD = ctx.toWidth(cfg.Width, UDim.new(1, 0))
             if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
-                wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 14, F.Semibold)) + 28))
+                wUD = UDim.new(0, math.max(46, ctx.rnd(ctx.measureText(btext, 14, F.Semibold)) + 28))
             end
             local shell = New("Frame", {
                 Size = UDim2.new(wUD.Scale, wUD.Offset, 0, GEO.RowH),
@@ -9481,7 +9495,7 @@ Components.Button = (function()
                 ZIndex = 2,
                 Parent = shell,
             })
-            corner(btn, GEO.RowRadius)
+            ctx.corner(btn, GEO.RowRadius)
             ctx.padding(btn, 0, 14, 0, 14)
             local disabled, hovered, pressed = false, false, false
             local function render(immediate)
@@ -9537,11 +9551,11 @@ Components.Button = (function()
                 if disabled then return end
                 if cfg.Callback then cfg.Callback() end
             end)
-            registerSearch(shell, btext, section)
+            ctx.registerSearch(shell, btext, section)
             local b = { Button = btn }
             function b:Set(text)
                 btn.Text = tostring(text)
-                registerSearch(shell, btn.Text, section)
+                ctx.registerSearch(shell, btn.Text, section)
             end
             local function setEnabled(v)
                 disabled = not v
@@ -9551,7 +9565,7 @@ Components.Button = (function()
                 end
                 render(true)
             end
-            return finishElement("Button", b, cfg, shell, { btn }, nil, setEnabled)
+            return ctx.finishElement("Button", b, cfg, shell, { btn }, nil, setEnabled)
         end
 
         return addButton
@@ -9937,7 +9951,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.11.2",
+    Version = "0.11.3",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

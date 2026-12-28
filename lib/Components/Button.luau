@@ -1,24 +1,18 @@
 return function(ctx)
-    local rnd = ctx.rnd
-    local toWidth = ctx.toWidth
     local New = ctx.New
-    local corner = ctx.corner
     local tween = ctx.tween
     local killTween = ctx.killTween
-    local measureText = ctx.measureText
     local theme = ctx.theme
     local GEO = ctx.GEO
     local F = ctx.F
-    local registerSearch = ctx.registerSearch
-    local finishElement = ctx.finishElement
 
     local function addButton(section, cfg)
         cfg = cfg or {}
         local primary = cfg.Primary and true or false
         local btext = tostring(cfg.Text or "Button")
-        local wUD = toWidth(cfg.Width, UDim.new(1, 0))
+        local wUD = ctx.toWidth(cfg.Width, UDim.new(1, 0))
         if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
-            wUD = UDim.new(0, math.max(46, rnd(measureText(btext, 14, F.Semibold)) + 28))
+            wUD = UDim.new(0, math.max(46, ctx.rnd(ctx.measureText(btext, 14, F.Semibold)) + 28))
         end
         local shell = New("Frame", {
             Size = UDim2.new(wUD.Scale, wUD.Offset, 0, GEO.RowH),
@@ -42,7 +36,7 @@ return function(ctx)
             ZIndex = 2,
             Parent = shell,
         })
-        corner(btn, GEO.RowRadius)
+        ctx.corner(btn, GEO.RowRadius)
         ctx.padding(btn, 0, 14, 0, 14)
         local disabled, hovered, pressed = false, false, false
         local function render(immediate)
@@ -98,11 +92,11 @@ return function(ctx)
             if disabled then return end
             if cfg.Callback then cfg.Callback() end
         end)
-        registerSearch(shell, btext, section)
+        ctx.registerSearch(shell, btext, section)
         local b = { Button = btn }
         function b:Set(text)
             btn.Text = tostring(text)
-            registerSearch(shell, btn.Text, section)
+            ctx.registerSearch(shell, btn.Text, section)
         end
         local function setEnabled(v)
             disabled = not v
@@ -112,7 +106,7 @@ return function(ctx)
             end
             render(true)
         end
-        return finishElement("Button", b, cfg, shell, { btn }, nil, setEnabled)
+        return ctx.finishElement("Button", b, cfg, shell, { btn }, nil, setEnabled)
     end
 
     return addButton

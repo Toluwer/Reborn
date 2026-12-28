@@ -52,6 +52,13 @@ try {
         check(manifest.SourceBytes === (await fs.stat(file)).size, `${extension} source identity`);
         check((await importVideo(file, { ffmpeg })).skipped, `${extension} unchanged import reused`);
         const last = path.join(directory, manifest.Folder, manifest.Atlases.at(-1).File);
+        const original = await fs.readFile(last);
+        const damaged = Buffer.from(original);
+        damaged[damaged.length - 1] ^= 1;
+        await fs.writeFile(last, damaged);
+        check(!(await importVideo(file, { ffmpeg })).skipped, `${extension} damaged atlas repaired`);
+        assert.deepEqual(await fs.readFile(last), original);
+        checks++;
         await fs.unlink(last);
         check(!(await importVideo(file, { ffmpeg })).skipped, `${extension} missing atlas repaired`);
         const reduced = await importVideo(file, { ffmpeg, fps: 15 });
@@ -59,6 +66,18 @@ try {
         const disk = JSON.parse(await fs.readFile(file + '.reborn.json', 'utf8'));
         check(disk.FPS === 15 && disk.FrameCount === 33, `${extension} manifest published after import`);
     }
+    const run = (...args) => spawnSync(process.execPath, ['tools/import-videos.mjs', ...args], {
+        windowsHide: true, encoding: 'utf8', timeout: 30000,
+    });
+    const imported = run(directory, '--ffmpeg', ffmpeg, '--fps', '15');
+    check(imported.status === 0 && !imported.stdout, 'CLI should reuse both unchanged videos');
+    check(run(directory, '--width').status !== 0, 'Missing option value accepted');
+    check(run(directory, '--unknown').status !== 0, 'Unknown option accepted');
+    const lockPath = path.join(directory, '.reborn-video-importer.json.lock');
+    await fs.writeFile(lockPath, String(process.pid));
+    const concurrent = run(directory, '--watch');
+    check(concurrent.status === 1 && concurrent.stderr.includes('already watching'), 'Second watcher accepted');
+    check(await fs.readFile(lockPath, 'utf8') === String(process.pid), 'Existing watcher lock was changed');
     await assert.rejects(importVideo(path.join(directory, 'file.txt'), { ffmpeg }), /WebM or MP4/); checks++;
     console.log(`${checks} video import checks passed`);
 } finally {

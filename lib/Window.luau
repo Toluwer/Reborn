@@ -1844,6 +1844,44 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Gui = gui,
         }
 
+        local function fitWindow(viewport)
+            if state.deviceMode == "mobile" then
+                W, H = mobileDimensions(viewport)
+            else
+                local maxWidth = math.min(GEO.WindowMaxW, viewport.X * 0.96)
+                local maxHeight = math.min(GEO.WindowMaxH, viewport.Y * 0.88)
+                W = math.min(W, math.max(2, math.floor(maxWidth / 2) * 2))
+                H = math.min(H, math.max(2, math.floor(maxHeight / 2) * 2))
+            end
+            if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
+            resizeInterface()
+        end
+
+        local function repositionWindow(viewport, previous)
+            local saved = state.min and state.minPos
+            local x, y
+            if state.dragged then
+                x = saved and saved.x or windowFrame.Position.X.Offset
+                y = saved and saved.y or windowFrame.Position.Y.Offset
+            end
+            local position
+            if state.deviceMode == "mobile" then
+                position = mobilePosition(viewport, W, H, x, y)
+            else
+                local function place(coord, size, before, after)
+                    local fraction = coord and (coord + size / 2) / math.max(1, before) or 0.5
+                    return rnd(clamp(fraction * after - size / 2, 0, math.max(0, after - size)))
+                end
+                position = UDim2.fromOffset(place(x, W, previous.X, viewport.X), place(y, H, previous.Y, viewport.Y))
+            end
+            if saved then
+                saved.x, saved.y = position.X.Offset, position.Y.Offset
+            else
+                killTween(windowFrame, "Position")
+                windowFrame.Position = position
+            end
+        end
+
         local refreshPending = false
         refreshDisplay = function(force)
             if state.destroyed or state.deviceTransitioning then return end
@@ -1871,60 +1909,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             root.Size = UDim2.fromScale(1 / displayScale, 1 / displayScale)
             scaler.Scale = displayScale
             local viewport = physical / displayScale
+            fitWindow(viewport)
+            repositionWindow(viewport, previousViewport)
+            updateTabCanvas()
             if state.deviceMode == "mobile" then
-                W, H = mobileDimensions(physical)
-                if not state.min then
-                    windowFrame.Size = UDim2.fromOffset(W, H)
-                end
-                resizeInterface()
-                local saved = state.min and state.minPos or nil
-                local previous = saved or windowFrame.Position
-                local desiredX = state.dragged and (saved and saved.x or previous.X.Offset) or nil
-                local desiredY = state.dragged and (saved and saved.y or previous.Y.Offset) or nil
-                local position = mobilePosition(physical, W, H, desiredX, desiredY)
-                if state.min and saved then
-                    saved.x, saved.y = position.X.Offset, position.Y.Offset
-                else
-                    killTween(windowFrame, "Position")
-                    windowFrame.Position = position
-                end
-                updateTabCanvas()
                 for _, kb in ipairs(state.keybinds) do
                     if kb._refreshMobileButton then kb._refreshMobileButton() end
                 end
-                setPillWidth(logicalPillWidth)
-                if state.min then
-                    pillLayout.Refresh()
-                    applyPillTarget(physicalPillTarget)
-                end
-                return
             end
-            local maxWidth = math.max(2, math.floor(math.min(GEO.WindowMaxW, viewport.X * 0.96) / 2) * 2)
-            local maxHeight = math.max(2, math.floor(math.min(GEO.WindowMaxH, viewport.Y * 0.88) / 2) * 2)
-            if W > maxWidth or H > maxHeight then
-                W, H = math.min(W, maxWidth), math.min(H, maxHeight)
-                if not state.min then windowFrame.Size = UDim2.fromOffset(W, H) end
-            end
-            resizeInterface()
-
-            local function positionFor(x, y)
-                if state.dragged then
-                    x = (x + W / 2) / previousViewport.X * viewport.X - W / 2
-                    y = (y + H / 2) / previousViewport.Y * viewport.Y - H / 2
-                else
-                    x, y = (viewport.X - W) / 2, (viewport.Y - H) / 2
-                end
-                return rnd(clamp(x, 0, math.max(0, viewport.X - W))),
-                    rnd(clamp(y, 0, math.max(0, viewport.Y - H)))
-            end
-            if state.min and state.minPos then
-                state.minPos.x, state.minPos.y = positionFor(state.minPos.x, state.minPos.y)
-            else
-                local x, y = positionFor(windowFrame.Position.X.Offset, windowFrame.Position.Y.Offset)
-                killTween(windowFrame, "Position")
-                windowFrame.Position = UDim2.fromOffset(x, y)
-            end
-            updateTabCanvas()
             setPillWidth(logicalPillWidth)
             if state.min then
                 pillLayout.Refresh()

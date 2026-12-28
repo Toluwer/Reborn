@@ -6,47 +6,15 @@ return function(ctx)
     local killTween = ctx.killTween
     local theme = ctx.theme
     local GEO = ctx.GEO
-    local F = ctx.F
 
     local function addProgressBar(section, cfg)
         cfg = cfg or {}
-        local min = finiteNumber(cfg.Min) or 0
-        local max = finiteNumber(cfg.Max) or 100
-        if max <= min or not finiteNumber(max - min) then min, max = 0, 100 end
+        local min, max = ctx.initialRange(cfg, false)
         local value = math.clamp(finiteNumber(cfg.Value) or min, min, max)
         local showValue = cfg.ShowValue ~= false
         local duration = math.clamp(finiteNumber(cfg.Duration) or 0.20, 0, 2)
         local row, face = ctx.makeRow(section, GEO.ProgressH, ctx.toWidth(cfg.Width, nil))
-        local top = New("Frame", {
-            Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
-            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
-            BackgroundTransparency = 1,
-            Parent = row,
-        })
-        local label = New("TextLabel", {
-            Size = UDim2.new(showValue and 0.72 or 1, showValue and -GEO.MeterValueGap or 0, 1, 0),
-            BackgroundTransparency = 1,
-            FontFace = F.Medium,
-            TextSize = 14,
-            TextColor3 = theme.Text,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = tostring(cfg.Text or ""),
-            Parent = top,
-        })
-        local display = New("TextLabel", {
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.fromScale(1, 0),
-            Size = UDim2.fromScale(0.28, 1),
-            BackgroundTransparency = 1,
-            FontFace = F.Medium,
-            TextSize = 13,
-            TextColor3 = theme.TextMuted,
-            TextXAlignment = Enum.TextXAlignment.Right,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Visible = showValue,
-            Parent = top,
-        })
+        local label, display = ctx.meterHeader(row, cfg.Text, showValue and 0.28 or 0)
         local track = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad - 1),
@@ -110,8 +78,8 @@ return function(ctx)
 
         function bar:SetRange(mn, mx)
             if destroyed then return false end
-            mn, mx = finiteNumber(mn), finiteNumber(mx)
-            if not mn or not mx or mx <= mn or not finiteNumber(mx - mn) then return false end
+            mn, mx = ctx.meterRange(mn, mx)
+            if not mn then return false end
             min, max = mn, mx
             value = math.clamp(value, min, max)
             render(false)
@@ -141,10 +109,7 @@ return function(ctx)
         ctx.registerSearch(row, label.Text, section)
         local function setEnabled(enabled)
             ctx.setRowDim(row, face, not enabled)
-            label.TextTransparency = enabled and 0 or 0.5
-            display.TextTransparency = enabled and 0 or 0.5
-            track.BackgroundTransparency = enabled and 0 or 0.6
-            fill.BackgroundTransparency = enabled and 0 or 0.6
+            ctx.dimMeter(not enabled, label, display, track, fill)
         end
         return ctx.finishElement("ProgressBar", bar, cfg, row, { row }, nil, setEnabled)
     end

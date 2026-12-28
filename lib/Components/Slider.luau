@@ -9,7 +9,6 @@ return function(ctx)
     local fmtNum = ctx.fmtNum
     local theme = ctx.theme
     local GEO = ctx.GEO
-    local F = ctx.F
     local makeRow = ctx.makeRow
     local setRowDim = ctx.setRowDim
     local registerSearch = ctx.registerSearch
@@ -19,37 +18,7 @@ return function(ctx)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.SliderH, toWidth(cfg.Width, nil))
 
-        local top = New("Frame", {
-            Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
-            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
-            BackgroundTransparency = 1,
-            Parent = row,
-        })
-        local lblTop = New("TextLabel", {
-            Size = UDim2.new(0.65, -GEO.MeterValueGap, 1, 0),
-            BackgroundTransparency = 1,
-            FontFace = F.Medium,
-            TextSize = 14,
-            TextColor3 = theme.Text,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = tostring(cfg.Text or ""),
-            Parent = top,
-        })
-        local val = New("TextLabel", {
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0.35, 0, 1, 0),
-            BackgroundTransparency = 1,
-            FontFace = F.Medium,
-            TextSize = 13,
-            TextColor3 = theme.TextMuted,
-            TextXAlignment = Enum.TextXAlignment.Right,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Text = "",
-            Parent = top,
-        })
-
+        local label, display = ctx.meterHeader(row, cfg.Text, 0.35)
         local track = New("TextButton", {
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, GEO.RowPad, 1, -6),
@@ -86,10 +55,7 @@ return function(ctx)
         })
         corner(handle, GEO.HandleD / 2)
 
-        local min = finiteNumber(cfg.Min) or 0
-        local max = finiteNumber(cfg.Max) or 100
-        if max <= min then max = min + 1 end
-        if max <= min or not finiteNumber(max - min) then min, max = 0, 100 end
+        local min, max = ctx.initialRange(cfg, true)
         local step = finiteNumber(cfg.Step) or 1
         if step <= 0 then step = 1 end
 
@@ -109,9 +75,9 @@ return function(ctx)
             sld.Value = value
             if type(cfg.Format) == "function" then
                 local ok, formatted = pcall(cfg.Format, value)
-                val.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
+                display.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
             else
-                val.Text = fmtNum(value) .. suffix
+                display.Text = fmtNum(value) .. suffix
             end
 
             local progress = (value - min) / (max - min)
@@ -150,18 +116,14 @@ return function(ctx)
             local number = finiteNumber(v)
             if number == nil then return end
             value = snap(number)
-            sld.Value = value
             render()
             if fire and cfg.Callback then cfg.Callback(value) end
         end
         function sld:SetRange(mn, mx)
-            mn = finiteNumber(mn)
-            mx = finiteNumber(mx)
-            if mn == nil or mx == nil or mx <= mn or not finiteNumber(mx - mn) then return false end
-            min = mn
-            max = mx
-            value = snap(clamp(value, min, max))
-            sld.Value = value
+            mn, mx = ctx.meterRange(mn, mx)
+            if not mn then return false end
+            min, max = mn, mx
+            value = snap(value)
             render()
             return true
         end
@@ -169,10 +131,7 @@ return function(ctx)
             disabled = not v
             if disabled then inputRouter.Cancel(row) end
             setRowDim(row, face, disabled)
-            lblTop.TextTransparency = disabled and 0.5 or 0
-            val.TextTransparency = disabled and 0.5 or 0
-            rail.BackgroundTransparency = disabled and 0.6 or 0
-            fill.BackgroundTransparency = disabled and 0.6 or 0
+            ctx.dimMeter(disabled, label, display, rail, fill)
             handle.BackgroundTransparency = disabled and 0.55 or 0
         end
         return finishElement("Slider", sld, cfg, row, { track }, nil, setEnabled)

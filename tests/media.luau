@@ -117,4 +117,29 @@ loaded, reason = preload("sample")
 check(not loaded and type(reason) == "string", "Failed load returned no reason")
 loaded, reason = preload("sample", function() return false end)
 check(not loaded and reason == "Cancelled", "Cancellation was ignored")
+local memory = table.clone(fixtures)
+local runtime = {
+    readfile = function(path) return assert(memory[path]) end,
+    writefile = function(path, bytes) memory[path] = bytes end,
+    getcustomasset = function(path) return path end,
+}
+local loader = load("lib/Media.luau")
+loader.Runtime = function(name) return runtime[name] end
+loader.Preload = function() return true end
+local animation = assert(loader.Load("sample.gif", { DecodeGIF = GIF.Decode }))
+check(#animation.Frames == 2 and animation.Frames[2].Delay == 0.1, "GIF publication lost frame timing")
+local empty, emptyError = loader.Load("sample.gif", { DecodeGIF = function() return { Frames = {} } end })
+check(not empty and emptyError == "Image has no frames", "Empty animations must fail cleanly")
+local cancelled = loader.Load("sample.gif", { DecodeGIF = GIF.Decode }, function() return false end)
+check(not cancelled, "Cancelled load should not publish")
+
+local png = memory[animation.Frames[1].Uri]
+memory["bad.ico"] = string.char(0, 0, 1, 0, 1, 0)
+check(not loader.Load("bad.ico"), "Incomplete icon directory")
+local entry = string.char(1, 1, 0, 0, 1, 0, 32, 0) .. string.pack("<I4I4", #png, 22)
+memory["good.ico"] = memory["bad.ico"] .. entry .. png
+local icon = assert(loader.Load("good.ico"))
+check(memory[icon.Uri] == png, "Embedded PNG changed during icon loading")
+memory["sample.mp4"] = "abcdftypisom"
+check(not loader.Load("sample.mp4"), "Video accepted in a static image control")
 print(string.format("%d media checks passed", count))
