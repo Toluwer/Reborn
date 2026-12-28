@@ -1,8 +1,12 @@
 # Reborn
 
-A Luau UI library for tabbed windows and independent floating widgets. Both interfaces use the same components, theme, and configuration API.
+Reborn is a UI library for Roblox written in Luau. It provides tabbed windows and standalone widgets through a shared component API, with support for desktop and mobile input.
 
-## Quick start
+[Documentation](docs/README.md) · [Examples](examples)
+
+## Usage
+
+Create a window, add a tab and group controls into sections.
 
 ```lua
 local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
@@ -24,9 +28,7 @@ General:Toggle({
 })
 ```
 
-## Widgets
-
-Create compact panels without tabs or a sidebar. Widgets can run alongside a window or independently.
+For interfaces that do not need tabs or a sidebar, use a widget instead.
 
 ```lua
 local Widget = Reborn:CreateWidget({
@@ -45,27 +47,25 @@ Progress:Set(75)
 
 ## Documentation
 
-| Guide | Contents |
-| --- | --- |
-| [Getting started](docs/README.md) | Loading, API conventions, and choosing an interface |
-| [Windows](docs/windows.md) | Tabs, sections, search, visibility, and minimized pills |
-| [Widgets](docs/widgets.md) | Multiple panels, sizing, collapsing, and cleanup |
-| [Components](docs/components.md) | Options, methods, and callbacks for all 12 components |
-| [Configuration](docs/configuration.md) | Flags, profiles, persistence, and return values |
-| [Appearance and notifications](docs/appearance.md) | Theme colors, icons, and notification options |
+- [Windows](docs/windows.md) — tabs, sections, sizing and visibility.
+- [Widgets](docs/widgets.md) — standalone panels and their lifecycle.
+- [Components](docs/components.md) — controls, media, methods and callbacks.
+- [Configuration](docs/configuration.md) — flags and saved profiles.
+- [Appearance](docs/appearance.md) — themes, icons and notifications.
 
-## Examples
-
-- [Tabbed window](examples/basic.luau)
-- [Backgrounds](examples/backgrounds.luau)
-- [Multiple widgets](examples/widgets.luau)
+The [basic example](examples/basic.luau) demonstrates a two-column layout, configuration profiles and mobile action buttons. Separate examples cover [backgrounds](examples/backgrounds.luau) and [multiple widgets](examples/widgets.luau).
 
 ## Development
 
-Regenerate the standalone script with `node tools/build.mjs`. Run the media decoder and source validation checks from the repository root with `lune run tests/media.luau`.
+Build the standalone library and run the media validation tests from the repository root:
 
-Local MP4/WebM backgrounds use the [video importer](docs/components.md#local-video-import). With Node.js and FFmpeg installed, run `node tools/import-videos.mjs <background-folder> --watch`. Test conversion with `node tests/video-import.mjs` (or pass the FFmpeg executable path).
+```sh
+node tools/build.mjs
+lune run tests/media.luau
+```
+
+The optional [video importer](docs/components.md#local-video-import) requires Node.js and FFmpeg. Its tests can be run with `node tests/video-import.mjs`.
 
 ## Credits
 
-Icons are supplied by [Latte Softworks' lucide-roblox](https://github.com/latte-soft/lucide-roblox) (MIT) and [Lucide](https://lucide.dev) (ISC), not by an embedded sprite table. Reborn loads the installed Wally package or fetches a pinned upstream catalog for the standalone script. See [icon setup](docs/appearance.md#icons).
+Icons are provided by [lucide-roblox](https://github.com/latte-soft/lucide-roblox) (MIT) and [Lucide](https://lucide.dev) (ISC).
