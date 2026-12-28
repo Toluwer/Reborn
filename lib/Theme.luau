@@ -216,20 +216,35 @@ local function create(initial)
     end
 
     function methods:Bind(instance, property, key)
-        instance[property] = self[key]
+        local previous = self[key]
+        instance[property] = previous
         return self:Watch(instance, function(object)
-            object[property] = self[key]
+            if self[key] == previous then return end
+            previous = self[key]
+            object[property] = previous
         end)
     end
 
     local current
+    function methods:Slot(key)
+        return { Theme = self, Key = key }
+    end
     function methods:Set(value)
-        local nextColors = resolve(value, self.Overlay)
+        local overrides = type(value) == "table" and value
+        local overlay = overrides and overrides.Overlay or self.Overlay
+        local nextColors = resolve(overrides and overrides.Preset or value, overlay)
         if not nextColors then return false end
-        if current == nextColors then return true end
+        if not overrides and current == nextColors then return true end
+        if overrides then
+            for key, color in pairs(value) do
+                if DEFAULT_THEME[key] and typeof(color) == "Color3" then self[key] = color end
+            end
+            self.Selection = self.LineStrong
+        end
         current = nextColors
-        self.Preset = type(value) == "string" and presets[value] and value or nil
+        self.Preset = type(value) == "string" and presets[value] and value or overrides and overrides.Preset or nil
         for key, color in pairs(nextColors) do self[key] = color end
+        if overrides and overrides.AccentHover then self.AccentHover = overrides.AccentHover end
         for binding in pairs(listeners) do
             if binding.instance.Parent then binding.update(binding.instance) end
         end
@@ -243,5 +258,5 @@ end
 
 return {
     Default = DEFAULT_THEME, Fonts = F, Geometry = GEO, Create = create,
-    Names = table.freeze(names), Presets = table.freeze(presets), Foreground = foreground,
+    Names = table.freeze(names), Presets = table.freeze(presets), Foreground = foreground, Luminance = brightnessOf,
 }

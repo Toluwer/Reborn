@@ -26,6 +26,7 @@ return function(state, popovers, inputRouter)
         if not scope then
             scope = {}
             connections[row] = scope
+            table.insert(scope, row.Destroying:Once(function() task.defer(disconnect, row) end))
         end
         local connection = signal:Connect(callback)
         table.insert(scope, connection)
@@ -42,6 +43,13 @@ return function(state, popovers, inputRouter)
         local matches = {}
         local groups = {}
 
+        local function matchSection(section)
+            while section do
+                if section.Destroyed or section.Visible == false then return end
+                matches[section] = true
+                section = section._parent
+            end
+        end
         for _, record in ipairs(searchRows) do
             local frame = record.frame
             if frame.Parent then
@@ -50,12 +58,12 @@ return function(state, popovers, inputRouter)
                 if record.group then
                     local group = record.group
                     frame.Visible = visible
-                    if groups[group] == nil then groups[group] = false end
+                    if groups[group] == nil then groups[group] = group.Visible and not record.section._isRow and byRow[group] and byRow[group].kind ~= "Row" or false end
                     if match then groups[group] = true end
-                    if match and isVisible(group) then matches[record.section] = true end
+                    if match and isVisible(group) then matchSection(record.section) end
                 else
                     frame.Visible = match
-                    if match and record.section then matches[record.section] = true end
+                    if match and record.section then matchSection(record.section) end
                 end
             end
         end
@@ -67,7 +75,7 @@ return function(state, popovers, inputRouter)
         end
         for _, section in ipairs(state.sections) do
             if section.Frame.Parent then
-                section.Frame.Visible = query == "" or matches[section] == true
+                section.Frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
             end
         end
     end
@@ -127,6 +135,9 @@ return function(state, popovers, inputRouter)
     local function destroy(entry, external)
         if entry.destroyed then return end
         entry.destroyed = true
+        entry.el.Destroyed = true
+        if state.controls and state.controls[entry.el.Flag] == entry.el then state.controls[entry.el.Flag] = nil end
+        if state.toggles and state.toggles[entry.el.Flag] == entry.el then state.toggles[entry.el.Flag] = nil end
         entry.disabled = true
 
         local row = entry.row
@@ -180,21 +191,84 @@ return function(state, popovers, inputRouter)
         table.insert(entries, entry)
 
         local callback = cfg.Callback
-        if type(callback) == "function" then
-            cfg.Callback = function(...)
-                if entry.disabled or entry.destroyed or state.destroyed then return end
-                return callback(...)
+        local listeners, clicks, observers = {}, {}, {}
+        local function subscribe(listeners, fn)
+            assert(type(fn) == "function", "Expected a function")
+            listeners[fn] = true
+            return function() listeners[fn] = nil end
+        end
+        local function emit(listeners, ...)
+            for fn in pairs(listeners) do
+                local ok, why = pcall(fn, ...)
+                if not ok then warn(why) end
             end
-            if kind == "Keybind" then el.Callback = cfg.Callback end
-        else
-            cfg.Callback = nil
-            if kind == "Keybind" then el.Callback = nil end
+        end
+        local function changed(...)
+            if entry.destroyed or state.destroyed then return end
+            if kind == "Keybind" and state.refreshKeys then state.refreshKeys() end
+            if state.profileChanged then state.profileChanged(entry) end
+            emit(observers, el)
+            emit(listeners, ...)
+        end
+        function el:OnChanged(fn) return subscribe(listeners, fn) end
+        function el:OnClick(fn) return subscribe(clicks, fn) end
+        function el:Observe(fn) return subscribe(observers, fn) end
+        if type(cfg.Changed) == "function" then el:OnChanged(cfg.Changed) end
+        if type(cfg.Clicked) == "function" then el:OnClick(cfg.Clicked) end
+        el._changed = changed
+        cfg.Callback = function(...)
+            if entry.disabled or entry.destroyed or state.destroyed then return end
+            if kind == "Keybind" or kind == "Button" then
+                if state.refreshKeys and kind == "Keybind" then state.refreshKeys() end
+                emit(clicks, ...)
+            else
+                changed(...)
+            end
+            if callback then
+                local ok, why = pcall(callback, ...)
+                if not ok then
+                    if state.onError then state.onError(why) else warn(why) end
+                end
+            end
+        end
+        if kind == "Keybind" then el.Callback = cfg.Callback end
+        if el.Set and kind ~= "Paragraph" and kind ~= "Button" then
+            local set = el.Set
+            function el:Set(value, fire, ...)
+                if entry.destroyed then return end
+                local result = set(self, value, fire, ...)
+                if not fire or kind == "ProgressBar" or entry.disabled then
+                    emit(observers, self)
+                    if result ~= false and state.profileChanged then state.profileChanged(entry) end
+                end
+                return result
+            end
+            function el:SetValue(value, fire) return self:Set(value, fire ~= false) end
+        end
+        el.Visible, el.Disabled, el.Type = true, false, kind
+        function el:SetDisabled(value) self:SetEnabled(not value) end
+        if not el.SetText then
+            function el:SetText(value)
+                local label = self.Label or self.Button or row:FindFirstChild("RowLabel", true)
+                if not label then return end
+                label.Text = tostring(value or "")
+                local record = searchByRow[row]
+                if record then registerSearch(row, label.Text, record.section) end
+            end
+        end
+        local flag = el.Flag
+        if flag then
+            state.controls = state.controls or {}
+            state.controls[flag] = el
+            if kind == "Toggle" or kind == "Checkbox" then state.toggles[flag] = el end
+            if state.scheduleLoad then state.scheduleLoad() end
         end
 
         function el:SetEnabled(value)
             local disabled = not value
             if entry.destroyed or state.destroyed or entry.disabled == disabled then return end
             entry.disabled = disabled
+            self.Disabled, cfg.Disabled = disabled, disabled
             if disabled then inputRouter.Cancel(row) end
             if setEnabled then setEnabled(not disabled) end
         end
@@ -202,6 +276,7 @@ return function(state, popovers, inputRouter)
         function el:SetVisible(value)
             if entry.destroyed or state.destroyed then return end
             entry.hidden = not value
+            self.Visible = not entry.hidden
             if not value then
                 inputRouter.Cancel(row)
                 closeElementPopup(entry)
@@ -238,6 +313,9 @@ return function(state, popovers, inputRouter)
         if tipHover and hosts and #hosts > 0 then
             tipHover(row, cfg, hosts)
         end
+        if cfg.Disabled then el:SetEnabled(false) end
+        if cfg.Visible == false then el:SetVisible(false) end
+        if kind == "Keybind" and state.refreshKeys then task.defer(state.refreshKeys) end
         if query ~= "" then refreshSearch() end
         return el
     end

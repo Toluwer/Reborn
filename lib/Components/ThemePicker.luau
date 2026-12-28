@@ -111,6 +111,16 @@ return function(ctx, Theme, sampler, openLens)
             Callback = function() picker:Pick() end,
         })
 
+        if theme.Watch then
+            theme:Watch(button.Button, function()
+                if destroyed or current == "Auto" then return end
+                local value = theme.Preset or ctx.colorToHex(theme.Root)
+                if value == current then return end
+                current, fallback = value, value
+                if not Theme.Presets[value] then custom = value end
+                refresh()
+            end)
+        end
         local connection = host:GetAttributeChangedSignal("HasBackground"):Connect(function()
             if destroyed then return end
             failed = nil

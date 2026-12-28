@@ -16,7 +16,7 @@ return function(ctx)
 
     local function addSlider(section, cfg)
         cfg = cfg or {}
-        local row, face = makeRow(section, GEO.SliderH, toWidth(cfg.Width, nil))
+        local row, face = makeRow(section, cfg.Compact and GEO.SliderH - 6 or GEO.SliderH, toWidth(cfg.Width, nil))
 
         local label, display = ctx.meterHeader(row, cfg.Text, 0.35)
         local track = New("TextButton", {
@@ -32,7 +32,7 @@ return function(ctx)
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, GEO.HandleD / 2, 0.5, 0),
             Size = UDim2.new(1, -GEO.HandleD, 0, 6),
-            BackgroundColor3 = theme.LineStrong,
+            BackgroundColor3 = theme:Slot("LineStrong"),
             BorderSizePixel = 0,
             Parent = track,
         })
@@ -56,7 +56,8 @@ return function(ctx)
         corner(handle, GEO.HandleD / 2)
 
         local min, max = ctx.initialRange(cfg, true)
-        local step = finiteNumber(cfg.Step) or 1
+        local step = finiteNumber(cfg.Step) or 10 ^ -math.clamp(finiteNumber(cfg.Rounding) or 0, 0, 8)
+        cfg.Format = cfg.Format or cfg.FormatDisplayValue
         if step <= 0 then step = 1 end
 
         local function snap(raw)
@@ -77,7 +78,8 @@ return function(ctx)
                 local ok, formatted = pcall(cfg.Format, value)
                 display.Text = ok and tostring(formatted) or fmtNum(value) .. suffix
             else
-                display.Text = fmtNum(value) .. suffix
+                local maximum = cfg.HideMax == false and (" / " .. fmtNum(max)) or ""
+                display.Text = tostring(cfg.Prefix or "") .. fmtNum(value) .. maximum .. suffix
             end
 
             local progress = (value - min) / (max - min)
@@ -126,6 +128,28 @@ return function(ctx)
             value = snap(value)
             render()
             return true
+        end
+        function sld:SetMin(v) return self:SetRange(v, max) end
+        function sld:SetMax(v) return self:SetRange(min, v) end
+        function sld:SetPrefix(text) cfg.Prefix = text render() end
+        function sld:SetSuffix(text) suffix = tostring(text or "") render() end
+        if cfg.Editable ~= false and cfg.AllowRightClickInput ~= false then
+            local editor = New("TextBox", {
+                Position = display.Position, Size = display.Size, AnchorPoint = display.AnchorPoint,
+                FontFace = display.FontFace, TextSize = 13, BackgroundColor3 = theme.Surface,
+                TextColor3 = theme.Text, Text = "", ClearTextOnFocus = false, BorderSizePixel = 0,
+                Visible = false, ZIndex = 8, Parent = display.Parent,
+            })
+            corner(editor, GEO.ControlRadius)
+            row.InputBegan:Connect(function(input)
+                if disabled or input.UserInputType ~= Enum.UserInputType.MouseButton2 then return end
+                editor.Text, editor.Visible = fmtNum(value), true
+                editor:CaptureFocus()
+            end)
+            editor.FocusLost:Connect(function(enter)
+                editor.Visible = false
+                if enter and not disabled then sld:Set(editor.Text, true) end
+            end)
         end
         local function setEnabled(v)
             disabled = not v

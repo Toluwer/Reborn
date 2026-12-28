@@ -17,6 +17,19 @@ local createPillLayout = require(script.PillLayout)
 local createWindow = require(script.Window)
 
 local Components = {
+    ProfileStore = require(script.ProfileStore),
+    ProfilePanel = require(script.Components.ProfilePanel),
+    Appearance = require(script.Components.Appearance),
+    Controls = require(script.Components.Controls),
+    Groups = require(script.Components.Groups),
+    MediaControls = require(script.Components.MediaControls),
+    ThemeManager = require(script.ThemeManager),
+    Panels = require(script.Panels),
+    Dialogs = require(script.Dialogs),
+    WindowTools = require(script.WindowTools),
+    NavigationTools = require(script.NavigationTools),
+    Cursor = require(script.Cursor),
+    LibraryTools = require(script.LibraryTools),
     Media = require(script.Media),
     GifDecoder = require(script.GifDecoder),
     ImageDecoder = require(script.ImageDecoder),
@@ -38,7 +51,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.11.3",
+    Version = "0.12.0",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},
@@ -54,7 +67,11 @@ local Notifications = createNotifications(Reborn, Core, Theme, Icons)
 createWindow(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createNavigation, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip, createPillLayout)
 createWidget(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip)
 
+Components.LibraryTools(Reborn, Core, Icons)
+
 function Reborn:Unload()
+    for _, fn in ipairs(self._cleanup or {}) do pcall(fn) end
+    self._cleanup = nil
     for _, widget in ipairs(table.clone(self._widgets)) do
         pcall(function() widget:Destroy() end)
     end

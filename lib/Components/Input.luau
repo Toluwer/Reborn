@@ -17,6 +17,7 @@ return function(ctx)
 
     local function addInput(section, cfg)
         cfg = cfg or {}
+        cfg.Verify = cfg.Verify or cfg.VerifyValue
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
         local minWidth = GEO.FieldMinW
         local gap = GEO.ControlGap
@@ -35,17 +36,17 @@ return function(ctx)
         local box = New("TextBox", {
             Position = UDim2.fromOffset(0, 0),
             Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             Text = cfg.Value == nil and "" or tostring(cfg.Value),
             PlaceholderText = tostring(cfg.Placeholder or ""),
-            PlaceholderColor3 = theme.TextFaint,
+            PlaceholderColor3 = theme:Slot("TextFaint"),
             FontFace = F.Regular,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextWrapped = false,
-            ClearTextOnFocus = false,
+            ClearTextOnFocus = cfg.ClearTextOnFocus == true,
             ClipsDescendants = true,
             ZIndex = 2,
             Parent = field,
@@ -146,11 +147,46 @@ return function(ctx)
             focused = true
             renderField(false)
         end)
+        local inp = { Text = "", Value = "", Box = box }
+        local committed = ""
+        local function sanitize(text, editing)
+            local value = tostring(text or "")
+            if cfg.MaxLength and utf8.len(value) then
+                local stop = utf8.offset(value, math.max(0, math.floor(cfg.MaxLength)) + 1)
+                if stop then value = value:sub(1, stop - 1) end
+            end
+            if value == "" and (editing or cfg.AllowEmpty ~= false) then return value end
+            if value == "" then return cfg.EmptyReset and tostring(cfg.Value or "") or nil end
+            if cfg.Numeric and not ctx.finiteNumber(value) then
+                if editing and value:match("^%-?%.?$") then return value end
+                return nil
+            end
+            if cfg.Verify and not editing then
+                local ok, valid = pcall(cfg.Verify, value)
+                if not ok or not valid then return nil end
+            end
+            return value
+        end
+        function inp:Set(text, fire)
+            local value = sanitize(text, false)
+            if not value then return false end
+            dbGen += 1
+            committed, self.Text, self.Value, box.Text = value, value, value, value
+            if fire then cfg.Callback(value, false) end
+            return true
+        end
+        function inp:SetPlaceholder(text) box.PlaceholderText = tostring(text) end
+        if not inp:Set(box.Text) then box.Text = "" end
         box.FocusLost:Connect(function(enter)
             focused = false
             renderField(false)
             dbGen = dbGen + 1
-            if not disabled and cfg.Callback then cfg.Callback(box.Text, enter and true or false) end
+            if disabled or (cfg.Finished and not enter) or not inp:Set(box.Text) then
+                inp.Text, inp.Value, box.Text = committed, committed, committed
+                return
+            end
+            cfg.Callback(committed, enter == true)
+            if cfg.ClearOnBlur or cfg.ClearTextOnBlur then inp:Set("") end
         end)
         row:GetPropertyChangedSignal("Visible"):Connect(function()
             if row.Visible then return end
@@ -162,17 +198,13 @@ return function(ctx)
         box:GetPropertyChangedSignal("PlaceholderText"):Connect(queueMeasurement)
         registerSearch(row, cfg.Text, section)
 
-        local inp = { Text = box.Text }
-        function inp:Set(text)
-            dbGen = dbGen + 1
-            inp.Text = text == nil and "" or tostring(text)
-            box.Text = inp.Text
-        end
         box:GetPropertyChangedSignal("Text"):Connect(function()
             queueMeasurement()
             if inp.Text == box.Text then return end
-            inp.Text = box.Text
-            if cfg.Live and cfg.Callback then
+            local nextText = sanitize(box.Text, true)
+            if not nextText then box.Text = inp.Text return end
+            inp.Text, inp.Value, box.Text = nextText, nextText, nextText
+            if (cfg.Live or cfg.Finished == false) and sanitize(nextText, false) then
                 if debounce then
                     dbGen = dbGen + 1
                     local g = dbGen

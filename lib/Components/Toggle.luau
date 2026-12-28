@@ -16,20 +16,30 @@ return function(ctx)
     local function addToggle(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local lbl = rowLabel(row, cfg.Text, GEO.SwitchW + GEO.RowPad + 10)
+        local check = cfg.Checkbox
+        local width = check and GEO.SwitchH or GEO.SwitchW
+        local lbl = rowLabel(row, cfg.Text, width + GEO.RowPad + 10)
         local btn = overlayBtn(row)
 
         local track = New("Frame", {
             Name = "ToggleTrack",
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-            Size = UDim2.new(0, GEO.SwitchW, 0, GEO.SwitchH),
+            Size = UDim2.new(0, width, 0, GEO.SwitchH),
             BackgroundColor3 = theme.ToggleOff,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
         })
-        corner(track, GEO.SwitchH / 2)
+        corner(track, check and 5 or GEO.SwitchH / 2)
+        local tick
+        if check then
+            tick = New("TextLabel", {
+                Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                FontFace = ctx.F.Semibold, TextSize = 16, Text = utf8.char(10003),
+                ZIndex = 7, Parent = track,
+            })
+        end
         local inset = (GEO.SwitchH - GEO.Knob) / 2
         local knob = New("Frame", {
             Name = "ToggleKnob",
@@ -41,6 +51,7 @@ return function(ctx)
             ZIndex = 6,
             Parent = track,
         })
+        knob.Visible = not check
         corner(knob, GEO.Knob / 2)
 
         local value = cfg.Value and true or false
@@ -60,10 +71,15 @@ return function(ctx)
                 tween(knob, 0.18, { Position = position }, Enum.EasingStyle.Quart)
                 tween(track, 0.18, { BackgroundColor3 = color })
             end
+            if tick then
+                tick.Visible = value
+                tick.TextColor3 = theme.OnAccent
+            end
             tog.Value = value
             if fire and cfg.Callback then cfg.Callback(value) end
         end
         theme:Watch(track, function()
+            if tick then tick.TextColor3 = theme.OnAccent end
             if not value then return end
             killTween(track, "BackgroundColor3")
             track.BackgroundColor3 = theme.Accent
@@ -90,7 +106,7 @@ return function(ctx)
             track.BackgroundTransparency = disabled and 0.45 or 0
             render(false, true)
         end
-        return finishElement("Toggle", tog, cfg, row, { btn }, nil, setEnabled)
+        return finishElement(check and "Checkbox" or "Toggle", tog, cfg, row, { btn }, nil, setEnabled)
     end
 
     return addToggle

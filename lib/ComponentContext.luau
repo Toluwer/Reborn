@@ -38,7 +38,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         local face = New("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Overlay,
+            BackgroundColor3 = theme:Slot("Overlay"),
             BorderSizePixel = 0,
             Parent = row,
         })
@@ -64,13 +64,14 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
 
     local function rowLabel(row, text, clear)
         local lbl = New("TextLabel", {
+            Name = "RowLabel",
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, GEO.RowPad, 0.5, 0),
             Size = UDim2.new(1, -(GEO.RowPad + (clear or 60)), 0, 16),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(text or ""),
@@ -124,11 +125,12 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             Parent = row,
         })
         local label = New("TextLabel", {
+            Name = "RowLabel",
             Size = UDim2.new(1 - valueWidth, valueWidth > 0 and -GEO.MeterValueGap or 0, 1, 0),
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(text or ""),
@@ -141,7 +143,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = "",
@@ -195,6 +197,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         setRowDim = setRowDim,
         state = state,
         theme = theme,
+        themeModule = Theme,
         foreground = Theme.Foreground,
         toWidth = Core.toWidth,
         tween = tween,
@@ -230,5 +233,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     end
 
     context.addThemePicker = Components.ThemePicker(context, Theme, Components.BackgroundSampler, Components.ThemeLens)
+    Components.Controls(context, Components)
+    Components.NavigationTools(context)
     return context
 end

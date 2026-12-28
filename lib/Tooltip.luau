@@ -80,7 +80,8 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
     local function tipHover(row, cfg, hosts)
         for _, host in ipairs(hosts) do
             host.MouseEnter:Connect(function()
-                if cfg.Tooltip and tostring(cfg.Tooltip) ~= "" then
+                local text = cfg.Disabled and cfg.DisabledTooltip or cfg.Tooltip
+                if text and tostring(text) ~= "" then
                     tipState.gen = tipState.gen + 1
                     local gen = tipState.gen
                     task.delay(0.55, function()
@@ -92,7 +93,7 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
                         end
                         if ancestor ~= gui then return end
                         tipState.armed = true
-                        showTip(cfg.Tooltip, row)
+                        showTip(text, row)
                     end)
                 end
             end)

@@ -24,19 +24,23 @@ return function(ctx)
         local viewport = New("Frame", {
             Position = UDim2.fromOffset(6, 6),
             Size = UDim2.new(1, -12, 1, -12 - captionH),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = face,
         })
         corner(viewport, 5)
+        local alpha = math.clamp(ctx.finiteNumber(cfg.ImageTransparency or cfg.Transparency) or 0, 0, 1)
         local image = New("ImageLabel", {
+            ImageColor3 = cfg.ImageColor3 or cfg.Color or Color3.new(1, 1, 1),
+            ImageRectOffset = cfg.ImageRectOffset or cfg.RectOffset or Vector2.zero,
+            ImageRectSize = cfg.ImageRectSize or cfg.RectSize or Vector2.zero,
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Image = "",
             ImageTransparency = 1,
-            ScaleType = cfg.ScaleType == "Crop" and Enum.ScaleType.Crop
+            ScaleType = typeof(cfg.ScaleType) == "EnumItem" and cfg.ScaleType or cfg.ScaleType == "Crop" and Enum.ScaleType.Crop
                 or cfg.ScaleType == "Stretch" and Enum.ScaleType.Stretch or Enum.ScaleType.Fit,
             Parent = viewport,
         })
@@ -46,7 +50,7 @@ return function(ctx)
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 12,
-            TextColor3 = theme.TextFaint,
+            TextColor3 = theme:Slot("TextFaint"),
             TextWrapped = true,
             Text = "Loading image",
             Parent = viewport,
@@ -61,7 +65,7 @@ return function(ctx)
                     BackgroundTransparency = 1,
                     FontFace = F.Semibold,
                     TextSize = 13,
-                    TextColor3 = theme.Text,
+                    TextColor3 = theme:Slot("Text"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     Text = tostring(cfg.Title),
@@ -75,7 +79,7 @@ return function(ctx)
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
                     TextSize = 11,
-                    TextColor3 = theme.TextMuted,
+                    TextColor3 = theme:Slot("TextMuted"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     Text = tostring(cfg.Subtitle),
@@ -90,7 +94,7 @@ return function(ctx)
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
                     TextSize = 11,
-                    TextColor3 = theme.TextFaint,
+                    TextColor3 = theme:Slot("TextFaint"),
                     TextXAlignment = Enum.TextXAlignment.Right,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     Text = tostring(cfg.Meta),
@@ -116,7 +120,7 @@ return function(ctx)
             if element.Loaded then return end
             element.Loaded = true
             element.Error = nil
-            image.ImageTransparency = disabled and 0.5 or 0
+            image.ImageTransparency = disabled and math.max(alpha, 0.5) or alpha
             status.Visible = false
             if type(cfg.OnLoaded) == "function" then pcall(cfg.OnLoaded, element.Source) end
         end
@@ -192,7 +196,7 @@ return function(ctx)
         local function setEnabled(value)
             disabled = not value
             setRowDim(row, face, disabled)
-            image.ImageTransparency = not element.Loaded and 1 or disabled and 0.5 or 0
+            image.ImageTransparency = not element.Loaded and 1 or disabled and math.max(alpha, 0.5) or alpha
             if titleLabel then titleLabel.TextTransparency = disabled and 0.5 or 0 end
             if subtitleLabel then subtitleLabel.TextTransparency = disabled and 0.5 or 0 end
             if metaLabel then metaLabel.TextTransparency = disabled and 0.5 or 0 end
@@ -200,6 +204,19 @@ return function(ctx)
         row.Destroying:Connect(function() generation = generation + 1 end)
         registerSearch(row, tostring(cfg.Title or "") .. " " .. tostring(cfg.Subtitle or ""), section)
         local output = finishElement("Image", element, cfg, row, overlay and {overlay} or {viewport}, nil, setEnabled)
+        output.ImageLabel = image
+        function output:SetHeight(value)
+            row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, math.clamp(value, 64, GEO.ImageMaxH))
+        end
+        function output:SetRectOffset(value) image.ImageRectOffset = value end
+        function output:SetRectSize(value) image.ImageRectSize = value end
+        function output:SetScaleType(value) image.ScaleType = value end
+        function output:SetColor(value) image.ImageColor3 = value end
+        function output:SetTransparency(value)
+            alpha = math.clamp(value, 0, 1)
+            if self.Loaded then image.ImageTransparency = alpha end
+        end
+        function output:SetRect(offset, size) image.ImageRectOffset, image.ImageRectSize = offset, size end
         output:SetImage(cfg.Image or cfg.Text)
         return output
     end

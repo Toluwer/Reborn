@@ -12,22 +12,12 @@ return function(context, tabsHolder, content, popovers)
     local tween = context.tween
     local killTween = context.killTween
     local completed = context.completed
-    local normCfg = context.normCfg
-    local addToggle = context.addToggle
-    local addSlider = context.addSlider
-    local addProgressBar = context.addProgressBar
-    local addDropdown = context.addDropdown
-    local addKeybind = context.addKeybind
-    local addColorPicker = context.addColorPicker
-    local addInput = context.addInput
-    local addButton = context.addButton
-    local addParagraph = context.addParagraph
-    local addImage = context.addImage
-    local addBackground = context.addBackground
-    local addRowContainer = context.addRowContainer
+
     local closeAllPops = popovers.CloseAll
 
     local function newSection(tab, name, badge)
+        local options = type(name) == "table" and name or {}
+        if type(name) == "table" then name, badge = options.Name or options.Title or options.Text, options.Badge end
         local parent = tab.Page
         if tab.Columns then
             parent = tab.Columns[tab._nextCol]
@@ -60,7 +50,7 @@ return function(context, tabsHolder, content, popovers)
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = titleText,
@@ -73,7 +63,7 @@ return function(context, tabsHolder, content, popovers)
             local bd = New("TextLabel", {
                 AnchorPoint = Vector2.new(0, 0.5),
                 Size = UDim2.fromOffset(0, 16),
-                BackgroundColor3 = theme.Overlay,
+                BackgroundColor3 = theme:Slot("Overlay"),
                 BorderSizePixel = 0,
                 FontFace = F.Bold,
                 TextSize = 10,
@@ -103,18 +93,23 @@ return function(context, tabsHolder, content, popovers)
         local body = New("CanvasGroup", {
             LayoutOrder = 2,
             Size = UDim2.new(1, 0, 0, 0),
-            BackgroundColor3 = theme.SectionSurface,
+            BackgroundColor3 = theme:Slot("SectionSurface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = sec,
         })
         corner(body, GEO.RowRadius + 2)
+        local clip = New("ScrollingFrame", {
+            BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+            ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(),
+            Size = UDim2.fromScale(1, 1), ScrollingEnabled = false, Parent = body,
+        })
         local rows = New("Frame", {
             Position = UDim2.fromOffset(sectionInset, sectionInset),
             Size = UDim2.new(1, -sectionInset * 2, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            Parent = body,
+            Parent = clip,
         })
         local rowLayout = list(rows, GEO.RowGap)
 
@@ -129,7 +124,7 @@ return function(context, tabsHolder, content, popovers)
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 15,
-                TextColor3 = theme.TextMuted,
+                TextColor3 = theme:Slot("TextMuted"),
                 Text = "⌃",
                 Parent = head,
             })
@@ -141,7 +136,11 @@ return function(context, tabsHolder, content, popovers)
         local function contentHeight()
             local scale = math.max(0.01, state.scale or 1)
             local rowsHeight = math.ceil(rowLayout.AbsoluteContentSize.Y / scale)
-            return rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
+            local height = rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
+            clip.CanvasSize = UDim2.fromOffset(0, height)
+            clip.ScrollingEnabled = height > (section.MaxHeight or math.huge)
+            clip.ScrollBarThickness = clip.ScrollingEnabled and 3 or 0
+            return math.min(height, section.MaxHeight or math.huge)
         end
 
         local sectionAnimationGeneration = 0
@@ -182,6 +181,7 @@ return function(context, tabsHolder, content, popovers)
         end
 
         function section:SetCollapsed(value, immediate)
+            if state.motion == false or state.animations and state.animations.Groupbox == false then immediate = true end
             local collapsed = value == true
             if self.Collapsed == collapsed then return end
             self.Collapsed = collapsed
@@ -242,26 +242,31 @@ return function(context, tabsHolder, content, popovers)
             if body.Parent and not section.Collapsed and not sectionAnimating then resizeBody(false) end
         end)
 
-        function section:Toggle(a, b) return addToggle(section, normCfg(a, b)) end
-        function section:Slider(a, b) return addSlider(section, normCfg(a, b)) end
-        function section:ProgressBar(a, b) return addProgressBar(section, normCfg(a, b)) end
-        function section:Dropdown(a, b) return addDropdown(section, normCfg(a, b)) end
-        function section:Keybind(a, b) return addKeybind(section, normCfg(a, b)) end
-        function section:ColorPicker(a, b) return addColorPicker(section, normCfg(a, b)) end
-        function section:Input(a, b) return addInput(section, normCfg(a, b)) end
-        function section:Button(a, b) return addButton(section, normCfg(a, b)) end
-        function section:Paragraph(a, b) return addParagraph(section, normCfg(a, b)) end
-        function section:Image(a, b) return addImage(section, normCfg(a, b)) end
-        function section:ThemePicker(a, b) return context.addThemePicker(section, normCfg(a, b)) end
-        function section:Background(a, b) return addBackground(section, normCfg(a, b)) end
-        function section:Row(a, b) return addRowContainer(section, normCfg(a, b)) end
+        context.install(section)
+        section.Title = title
+        function section:SetText(value) title.Text = tostring(value) end
+        function section:SetVisible(value)
+            self.Hidden = not value
+            sec.Visible = not self.Hidden
+        end
+        function section:SetOrder(value) sec.LayoutOrder = value end
+        function section:Destroy() sec:Destroy() end
+        sec.Destroying:Once(function()
+            local index = table.find(state.sections, section)
+            if index then table.remove(state.sections, index) end
+        end)
+        function section:SetMaxHeight(height)
+            self.MaxHeight = height
+            resizeBody(false)
+        end
+        context.decorateSection(section, options)
         return section
     end
 
     local tabGeneration = 0
     local function switchTab(tab)
         local previous = state.activeTab
-        if tab == previous or state.closed or state.min or state.destroyed then return end
+        if tab.Destroyed or not tab.Button.Visible or tab == previous or state.closed or state.min or state.destroyed then return end
 
         context.input.Cancel()
         closeAllPops()
@@ -271,6 +276,8 @@ return function(context, tabsHolder, content, popovers)
         local incoming = tab._scroller
         local outgoing = previous and previous._scroller
         local direction = previous and (tab._index > previous._index and 1 or -1) or 1
+        if state.direction == "Left" then direction = -1 elseif state.direction == "Right" then direction = 1 end
+        direction *= state.swipe or 1
         local reversing = outgoing and incoming.Visible
 
         for _, other in ipairs(state.tabs) do
@@ -290,7 +297,8 @@ return function(context, tabsHolder, content, popovers)
         tab._setActive(true)
         if state.onTabSelected then state.onTabSelected(tab) end
 
-        if not outgoing then
+        if not outgoing or state.motion == false or state.animations and state.animations.TabSwitch == false then
+            if outgoing then outgoing.Visible = false previous.Page.Visible = false end
             tab.Page.Visible = true
             incoming.Position = UDim2.new(0, 0, 0, 0)
             incoming.Visible = true
@@ -308,7 +316,7 @@ return function(context, tabsHolder, content, popovers)
         incoming.Visible = true
         outgoing.Visible = true
 
-        local duration = math.clamp(0.28 * math.abs(incoming.Position.X.Scale), 0.12, 0.28)
+        local duration = state.tabTime or math.clamp(0.28 * math.abs(incoming.Position.X.Scale), 0.12, 0.28)
         tween(outgoing, duration, { Position = UDim2.new(-direction, 0, 0, 0) }, Enum.EasingStyle.Quart)
         local arrival = tween(incoming, duration, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quart)
         completed(arrival, function()
@@ -326,7 +334,7 @@ return function(context, tabsHolder, content, popovers)
             LayoutOrder = #state.tabs + 1,
             Size = UDim2.new(1, 0, 0, GEO.TabH),
             BackgroundTransparency = 1,
-            BackgroundColor3 = theme.Text,
+            BackgroundColor3 = theme:Slot("Text"),
             Text = tostring(name or "Tab"),
             FontFace = F.Medium,
             TextSize = 14,
@@ -354,7 +362,7 @@ return function(context, tabsHolder, content, popovers)
             BorderSizePixel = 0,
             ClipsDescendants = true,
             ScrollBarThickness = 4,
-            ScrollBarImageColor3 = theme.LineStrong,
+            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -376,6 +384,7 @@ return function(context, tabsHolder, content, popovers)
         local tab = {
             Name = name,
             Button = btn,
+            Icon = ic,
             Page = page,
             _scroller = scroller,
             _index = #state.tabs + 1,
@@ -404,6 +413,12 @@ return function(context, tabsHolder, content, popovers)
             if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
             btn.FontFace = selected and F.Semibold or F.Medium
         end
+        local lastText, lastMuted = theme.Text, theme.TextMuted
+        theme:Watch(btn, function()
+            if lastText == theme.Text and lastMuted == theme.TextMuted then return end
+            lastText, lastMuted = theme.Text, theme.TextMuted
+            render()
+        end)
         local function setActive(active)
             selected = active
             render()
@@ -448,7 +463,7 @@ return function(context, tabsHolder, content, popovers)
             end
             local nextColumn = 1
             for _, section in ipairs(state.sections) do
-                if section._tab == tab then
+                if section._tab == tab and not section.PoppedOut then
                     local frame = section.Frame
                     frame.Size = UDim2.new(1, 0, 0, 0)
                     frame.Position = UDim2.new(0, 0, 0, 0)
@@ -464,6 +479,7 @@ return function(context, tabsHolder, content, popovers)
             return newSection(tab, name2, badge2)
         end
 
+        context.decorateTab(tab)
         table.insert(state.tabs, tab)
         popovers.TrackScroll(tab)
         if #state.tabs == 1 then

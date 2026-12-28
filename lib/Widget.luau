@@ -65,7 +65,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local panel = New("Frame", {
             Position = UDim2.fromOffset(position.X, position.Y),
             Size = UDim2.fromOffset(width, HEADER + INSET * 2),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Active = true,
@@ -90,7 +90,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local separator = New("Frame", {
             Position = UDim2.new(0, 0, 1, -1),
             Size = UDim2.new(1, 0, 0, 1),
-            BackgroundColor3 = theme.Line,
+            BackgroundColor3 = theme:Slot("Line"),
             BorderSizePixel = 0,
             Parent = header,
         })
@@ -101,7 +101,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Text = tostring(config.Title or "Widget"),
             FontFace = F.Semibold,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = header,
@@ -161,7 +161,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 4,
-            ScrollBarImageColor3 = theme.LineStrong,
+            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             CanvasSize = UDim2.fromOffset(0, 0),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             ClipsDescendants = true,
@@ -360,6 +360,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local finalized = false
         local function finalize(external)
+            if state.flushConfig then state.flushConfig() end
             if finalized then return end
             finalized = true
             stop(external)
@@ -414,7 +415,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         function Widget:Notify(a, b)
             if state.destroyed or not Reborn.NotificationsEnabled then return end
             if not toastLayer then toastLayer = Notifications.Build(gui, theme) end
-            toastLayer.Notify(Notifications.Normalize(a, b))
+            return toastLayer.Notify(Notifications.Normalize(a, b))
         end
 
         function Widget:SetTitle(value)
@@ -446,31 +447,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             return context.background
         end
 
-        local componentMethods = {
-            Toggle = context.addToggle,
-            Slider = context.addSlider,
-            ProgressBar = context.addProgressBar,
-            Dropdown = context.addDropdown,
-            Keybind = context.addKeybind,
-            ColorPicker = context.addColorPicker,
-            Input = context.addInput,
-            Button = context.addButton,
-            Paragraph = context.addParagraph,
-            Image = context.addImage,
-            Background = context.addBackground,
-            ThemePicker = context.addThemePicker,
-            Row = context.addRowContainer,
-        }
-        for name, add in pairs(componentMethods) do
-            Widget[name] = function(_, a, b)
-                if state.destroyed then return end
-                return add(section, Core.normCfg(a, b))
-            end
-        end
+        context.install(section, Widget)
 
         local profile = table.clone(config)
         profile.Title = "Widget-" .. tostring(config.Id or Widget.Title)
-        attachConfig(Reborn, Core, Widget, state, profile)
+        profile.Id = nil
+        attachConfig(Reborn, Core, Widget, state, profile, context, Components)
         collapseButton.Activated:Connect(function() collapse(not state.min) end)
         closeButton.Activated:Connect(function() Widget:Close() end)
         gui.Destroying:Connect(function() finalize(true) end)

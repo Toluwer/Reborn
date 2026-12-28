@@ -362,7 +362,10 @@ return function(ctx)
             })
             controls[#controls + 1] = ctx.addSlider(section, {
                 Text = "Background blur", Min = 0, Max = 10, Step = 1, Value = blur,
-                Callback = function(value) controller:SetBlur(value) end,
+                Callback = function(value)
+                    controller:SetBlur(value)
+                    if config.OnBlur then config.OnBlur(blur) end
+                end,
             })
             controls[#controls + 1] = ctx.addButton(section, {
                 Text = "Refresh backgrounds", Callback = function() controller:Refresh() end,

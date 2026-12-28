@@ -1,14 +1,9 @@
 return function(ctx)
     local rnd = ctx.rnd
     local New = ctx.New
-    local normCfg = ctx.normCfg
     local GEO = ctx.GEO
     local finishElement = ctx.finishElement
-    local addToggle = ctx.addToggle
-    local addDropdown = ctx.addDropdown
-    local addKeybind = ctx.addKeybind
-    local addColorPicker = ctx.addColorPicker
-    local addButton = ctx.addButton
+
 
     local function addRowContainer(section, cfg)
         cfg = cfg or {}
@@ -80,36 +75,7 @@ return function(ctx)
         end
         container:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutCells)
 
-        function r:Button(a, b)
-            local c = normCfg(a, b)
-            local el = addButton(self, c)
-            addCell(el, c)
-            return el
-        end
-        function r:Toggle(a, b)
-            local c = normCfg(a, b)
-            local el = addToggle(self, c)
-            addCell(el, c)
-            return el
-        end
-        function r:Dropdown(a, b)
-            local c = normCfg(a, b)
-            local el = addDropdown(self, c)
-            addCell(el, c)
-            return el
-        end
-        function r:Keybind(a, b)
-            local c = normCfg(a, b)
-            local el = addKeybind(self, c)
-            addCell(el, c)
-            return el
-        end
-        function r:ColorPicker(a, b)
-            local c = normCfg(a, b)
-            local el = addColorPicker(self, c)
-            addCell(el, c)
-            return el
-        end
+        ctx.install(r, r, addCell)
         finishElement("Row", r, cfg, container, { container })
         local baseDestroy = r.Destroy
         function r:Destroy()

@@ -19,7 +19,7 @@ return function(ctx)
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad - 1),
             Size = UDim2.new(1, -GEO.RowPad * 2, 0, 6),
-            BackgroundColor3 = theme.LineStrong,
+            BackgroundColor3 = theme:Slot("LineStrong"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = row,

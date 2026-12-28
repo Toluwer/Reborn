@@ -1,6 +1,5 @@
 return function(ctx)
     local inputRouter = ctx.input
-    local rnd = ctx.rnd
     local clamp = ctx.clamp
     local toWidth = ctx.toWidth
     local New = ctx.New
@@ -25,7 +24,7 @@ return function(ctx)
     local function addColorPicker(section, cfg)
         cfg = cfg or {}
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local hexW = rnd(math.max(44, measureText(colorToHex(theme.Accent), 12, F.Mono)))
+        local hexW = math.ceil(math.max(60, measureText(colorToHex(theme.Accent), 13, F.Mono) + 6))
         local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + GEO.RowPad + GEO.ControlGap)
 
         local trigger = New("TextButton", {
@@ -43,7 +42,7 @@ return function(ctx)
             BackgroundTransparency = 1,
             FontFace = F.Mono,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = colorToHex(theme.Accent),
@@ -62,6 +61,10 @@ return function(ctx)
         corner(swatch, GEO.ControlRadius)
         local function layoutTrigger()
             local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
+            if cfg.Inline then
+                lbl.Visible = false
+                available = GEO.Swatch
+            end
             local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
             local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
             trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
@@ -72,12 +75,14 @@ return function(ctx)
         row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
         layoutTrigger()
 
-        local popH = 22 + GEO.SVH + 10 + GEO.Swatch
+        local extra = cfg.Transparency ~= nil and 22 or 0
+        local popH = extra + 22 + GEO.SVH + 10 + GEO.Swatch
+        local popW = GEO.PopW
         local pop = New("Frame", {
             ClipsDescendants = true,
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH + 6),
-            Size = UDim2.new(0, GEO.PopW, 0, popH),
+            Size = UDim2.new(0, popW, 0, popH),
             BackgroundColor3 = Color3.fromRGB(43, 43, 43),
             BorderSizePixel = 0,
             Visible = false,
@@ -94,7 +99,7 @@ return function(ctx)
         })
 
         local sv = New("Frame", {
-            Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10),
+            Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10 - extra),
             Active = true,
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
@@ -149,7 +154,7 @@ return function(ctx)
         local hue = New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10),
+            Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10 - extra),
             Active = true,
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
@@ -212,19 +217,20 @@ return function(ctx)
             BackgroundTransparency = 1,
             FontFace = F.Mono,
             TextSize = 11,
-            TextColor3 = theme.TextFaint,
+            TextColor3 = theme:Slot("TextFaint"),
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "HEX",
             Parent = popFace,
         })
-        local hexVal = New("TextLabel", {
+        local hexVal = New("TextBox", {
+            ClearTextOnFocus = false,
             AnchorPoint = Vector2.new(1, 1),
             Position = UDim2.fromScale(1, 1),
-            Size = UDim2.new(0, rnd(math.max(52, measureText(colorToHex(theme.Accent), 12, F.Mono))), 0, GEO.Swatch),
+            Size = UDim2.new(0, hexW, 0, GEO.Swatch),
             BackgroundTransparency = 1,
             FontFace = F.Mono,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Right,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = colorToHex(theme.Accent),
@@ -233,7 +239,20 @@ return function(ctx)
 
         local startColor = hexToColor(cfg.Value) or theme.Accent
         local h, s, v = Color3.toHSV(startColor)
-        local cp = { Hex = colorToHex(startColor) }
+        local cp = { Hex = colorToHex(startColor), Transparency = clamp(ctx.finiteNumber(cfg.Transparency) or 0, 0, 1) }
+        local alpha, indicator
+        if extra > 0 then
+            alpha = New("Frame", {
+                Position = UDim2.new(0, 0, 1, -GEO.Swatch - 22), Size = UDim2.new(1, 0, 0, 12),
+                Active = true, BorderSizePixel = 0, Parent = popFace,
+            })
+            corner(alpha, 5)
+            New("UIGradient", { Transparency = NumberSequence.new(0, 1), Parent = alpha })
+            indicator = New("Frame", {
+                BackgroundColor3 = theme.Text, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0),
+                Size = UDim2.fromOffset(3, 12), Parent = alpha,
+            })
+        end
 
         local renderedHue
         local function render(fire)
@@ -252,9 +271,15 @@ return function(ctx)
                 hexLbl.Text = hex
                 hexVal.Text = hex
             end
+            if alpha then
+                alpha.BackgroundColor3 = color
+                indicator.Position = UDim2.fromScale(cp.Transparency, 0)
+                swatch.BackgroundTransparency = cp.Transparency
+            end
+            cp.Value = color
             cp.Hex = hex
             cp.Color = color
-            if fire and cfg.Callback then cfg.Callback(hex, color) end
+            if fire and cfg.Callback then cfg.Callback(hex, color, cp.Transparency) end
         end
 
         local open = false
@@ -285,6 +310,20 @@ return function(ctx)
         end
         bindPad(sv, applySV)
         bindPad(hue, applyHue)
+        if alpha then
+            bindPad(alpha, function(input)
+                cp:SetTransparency((input.Position.X - alpha.AbsolutePosition.X) / math.max(1, alpha.AbsoluteSize.X), true)
+            end)
+        end
+        hexVal.FocusLost:Connect(function(enter)
+            if enter then cp:Set(hexVal.Text, true) end
+            hexVal.Text = cp.Hex
+        end)
+        preview.Active = true
+        preview.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then cp:Copy()
+            elseif input.UserInputType == Enum.UserInputType.MouseButton2 then cp:Paste() end
+        end)
 
         local transition = 0
         local popFade = ctx.fade(pop)
@@ -294,9 +333,10 @@ return function(ctx)
             open = o
             transition = transition + 1
             local generation = transition
+            local animate = ctx.state.motion ~= false and (not ctx.state.animations or ctx.state.animations.ColorPicker ~= false)
             if o then
                 closeAllPops(pop)
-                local x, y, cappedH = mountPop(row, pop, popH, GEO.PopW, true)
+                local x, y, cappedH = mountPop(row, pop, popH, popW, true)
                 direction = y < row.AbsolutePosition.Y / (ctx.state.rootScale or ctx.state.scale or 1) and 1 or -1
                 if not pop.Visible then
                     pop.Position = UDim2.new(0, x, 0, y + direction * 6)
@@ -304,12 +344,13 @@ return function(ctx)
                 end
                 pop.Visible = true
                 pop.Interactable = true
-                popFade.Play(0, 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-                tween(pop, 0.22, { Position = UDim2.new(0, x, 0, y) }, Enum.EasingStyle.Quart)
-                registerPop(row, pop, setOpen, cappedH, GEO.PopW, true)
+                popFade.Play(0, animate and 0.18 or 0, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+                tween(pop, animate and 0.22 or 0, { Position = UDim2.new(0, x, 0, y) }, Enum.EasingStyle.Quart)
+                registerPop(row, pop, setOpen, cappedH, popW, true)
             else
                 inputRouter.Cancel(row)
                 unregisterPop(pop)
+                if not animate then pop.Visible = false return end
                 local pos = pop.Position
                 pop.Interactable = false
                 tween(pop, 0.15, { Position = UDim2.new(0, pos.X.Offset, 0, pos.Y.Offset + direction * 4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -334,13 +375,69 @@ return function(ctx)
             h, s, v = Color3.toHSV(color)
             render(fire and true or false)
         end
+        function cp:SetTransparency(value, fire)
+            self.Transparency = clamp(ctx.finiteNumber(value) or 0, 0, 1)
+            render(fire)
+        end
+        function cp:SetValueRGB(color, transparency)
+            if transparency then self:SetTransparency(transparency) end
+            self:Set(color, true)
+        end
+        function cp:SetHSV(hueValue, saturation, brightness, fire)
+            self:Set(Color3.fromHSV(hueValue, saturation, brightness), fire)
+        end
+        function cp:GetConfigValue()
+            if not alpha then return self.Hex end
+            return { Hex = self.Hex, Transparency = self.Transparency }
+        end
+        function cp:SetConfigValue(data, fire)
+            if type(data) == "table" then
+                if not hexToColor(data.Hex) then return end
+                self:SetTransparency(data.Transparency)
+                data = data.Hex
+            end
+            self:Set(data, fire)
+        end
+        function cp:Copy()
+            ctx.state.clipColor = self:GetConfigValue()
+            local copy = ctx.Media.Runtime("setclipboard")
+            if copy then pcall(copy, self.Hex) end
+            return self.Hex
+        end
+        function cp:Paste(value)
+            self:SetConfigValue(value or ctx.state.clipColor, true)
+        end
+        function cp:SetSize(width, height)
+            popW, popH = math.clamp(width, 170, 500), math.clamp(height, 145 + extra, 500)
+            if open then
+                unregisterPop(pop)
+                local x, y, capped = mountPop(row, pop, popH, popW, true)
+                pop.Position = UDim2.fromOffset(x, y)
+                registerPop(row, pop, setOpen, capped, popW, true)
+            end
+        end
+        if cfg.Resizable then
+            local handle = New("TextButton", {
+                AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(12, 12),
+                BackgroundTransparency = 1, TextColor3 = theme.TextMuted, Text = utf8.char(8599), TextSize = 11, Parent = pop,
+            })
+            handle.InputBegan:Connect(function(input)
+                local origin, width, height = input.Position, popW, popH
+                inputRouter.Begin(row, input, function(moved)
+                    local delta = (moved.Position - origin) / (ctx.state.scale or 1)
+                    cp:SetSize(width + delta.X, height - delta.Y)
+                end)
+            end)
+        end
+        function cp:Open() if not disabled then setOpen(true) end end
+        function cp:Close() setOpen(false) end
         local function setEnabled(v)
             disabled = not v
             setRowDim(row, face, disabled)
             if disabled and open then setOpen(false) end
             lbl.TextTransparency = disabled and 0.5 or 0
             hexLbl.TextTransparency = disabled and 0.5 or 0
-            swatch.BackgroundTransparency = disabled and 0.45 or 0
+            swatch.BackgroundTransparency = disabled and 0.45 or cp.Transparency
         end
         return finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
     end

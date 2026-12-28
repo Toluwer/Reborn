@@ -39,7 +39,7 @@ return function(ctx)
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, GEO.ChipMinW, 0, GEO.ChipH),
-            BackgroundColor3 = theme.Chip,
+            BackgroundColor3 = theme:Slot("Chip"),
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
@@ -50,12 +50,12 @@ return function(ctx)
         local mobileToggle = New("TextButton", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-            Size = UDim2.fromOffset(100, 36),
-            BackgroundColor3 = theme.Chip,
+            Size = UDim2.fromOffset(cfg.Inline and 42 or 100, 36),
+            BackgroundColor3 = theme:Slot("Chip"),
             BorderSizePixel = 0,
             FontFace = F.Semibold,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             Text = "On screen",
             AutoButtonColor = false,
             Visible = false,
@@ -69,7 +69,7 @@ return function(ctx)
             BackgroundTransparency = 1,
             FontFace = F.Medium,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(cfg.Value or "None"),
@@ -81,6 +81,7 @@ return function(ctx)
         local destroyed = false
         local function fitChip()
             if destroyed or not row.Parent then return end
+            if cfg.Inline then lbl.Visible = false end
             if state.deviceMode == "mobile" and state.mobileGui then
                 chip.Visible = false
                 lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 114), 0, 18)
@@ -89,7 +90,7 @@ return function(ctx)
             end
             local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
-            local width = math.min(desiredWidth, limit)
+            local width = cfg.Inline and available or math.min(desiredWidth, limit)
             chip.Size = UDim2.fromOffset(width, GEO.ChipH)
             chip.Visible = width > 0
             lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
@@ -110,11 +111,40 @@ return function(ctx)
         fitChip()
         measureChip()
 
+        cfg.Whitelist = cfg.Whitelist or cfg.Whitelisted
+        cfg.Blacklist = cfg.Blacklist or cfg.Blacklisted
+        if cfg.DefaultModifiers and #cfg.DefaultModifiers > 0 then
+            local names = {}
+            for _, key in ipairs(cfg.DefaultModifiers) do table.insert(names, typeof(key) == "EnumItem" and key.Name or key) end
+            local value = cfg.Value
+            table.insert(names, typeof(value) == "EnumItem" and value.Name or value)
+            cfg.Value, cfg.Modifiers = table.concat(names, "+"), true
+        end
         local mode = tostring(cfg.Mode or "Always")
         if mode ~= "Toggle" and mode ~= "Hold" then mode = "Always" end
-        local initial = type(cfg.Value) == "string" and cfg.Value or "None"
-        local initialCode, initialInput = bindFromString(initial)
-        if not initialCode and not initialInput then initial = "None" end
+        local function parse(value)
+            if typeof(value) == "EnumItem" then value = value.Name end
+            if type(value) ~= "string" then return end
+            local parts = string.split(value, "+")
+            local key = table.remove(parts)
+            local code, mouse = bindFromString(key)
+            if not code and not mouse and key ~= "None" then return end
+            if key ~= "None" then
+                if cfg.Whitelist and not table.find(cfg.Whitelist, key) and not table.find(cfg.Whitelist, code or mouse) then return end
+                if cfg.Blacklist and (table.find(cfg.Blacklist, key) or table.find(cfg.Blacklist, code or mouse)) then return end
+            end
+            local modifiers = {}
+            for _, part in ipairs(parts) do
+                local modifier = bindFromString(part)
+                if not modifier then return end
+                if cfg.WhitelistedModifiers and not table.find(cfg.WhitelistedModifiers, modifier) then return end
+                if cfg.BlacklistedModifiers and table.find(cfg.BlacklistedModifiers, modifier) then return end
+                table.insert(modifiers, modifier)
+            end
+            return value, code, mouse, modifiers
+        end
+        local initial, code, mouse, modifiers = parse(cfg.Value)
+        initial = initial or "None"
         txt.Text = initial
         local kb = {
             Name = initial,
@@ -124,11 +154,8 @@ return function(ctx)
             Mode = mode,
             Active = false,
         }
-        do
-            local code, uit = bindFromString(kb.Name)
-            kb.KeyCode = code
-            kb.UserInputType = uit
-        end
+        kb.Value, kb.Text, kb.NoUI = initial, cfg.Text, cfg.NoUI
+        kb.KeyCode, kb.UserInputType, kb.Modifiers = code, mouse, modifiers or {}
         local disabled, hovered = false, false
         row.Destroying:Connect(function()
             destroyed = true
@@ -140,7 +167,7 @@ return function(ctx)
             local listening = state.listening == kb and not disabled
             local color = not disabled and (listening and theme.RowHover or hovered and theme.Overlay) or theme.Chip
             local foreground = listening and theme.Text or not disabled and hovered and theme.Text or theme.TextMuted
-            if immediate then
+            if immediate or state.motion == false or state.animations and state.animations.KeyPicker == false then
                 killTween(chip, "BackgroundColor3")
                 killTween(txt, "TextColor3")
                 chip.BackgroundColor3 = color
@@ -160,13 +187,18 @@ return function(ctx)
             txt.Text = kb._prev or kb.Name
             stopListen()
         end
-        local function commitBind(name, keyCode, uit)
-            kb.Name = name
-            kb.KeyCode = keyCode
-            kb.UserInputType = uit
-            kb.Active = false
-            txt.Text = name
-            stopListen()
+        local function commitBind(name, keyCode)
+            if cfg.Modifiers and keyCode then
+                local held = {}
+                for _, modifier in ipairs({ Enum.KeyCode.LeftControl, Enum.KeyCode.LeftAlt, Enum.KeyCode.LeftShift,
+                    Enum.KeyCode.RightControl, Enum.KeyCode.RightAlt, Enum.KeyCode.RightShift }) do
+                    if keyCode == modifier then return end
+                    if ctx.UserInputService:IsKeyDown(modifier) then table.insert(held, modifier.Name) end
+                end
+                table.insert(held, name)
+                name = table.concat(held, "+")
+            end
+            if kb:Set(name, true) == false then cancelListen() end
         end
         local function startListen()
             if state.listening then
@@ -198,6 +230,10 @@ return function(ctx)
         chip.InputBegan:Connect(function(input)
             if disabled then return end
             local it = input.UserInputType
+            if it == Enum.UserInputType.MouseButton2 and cfg.Modes and state.listening ~= kb and ctx.owner then
+                kb:SetMenuVisibility(true)
+                return
+            end
             if it == Enum.UserInputType.MouseButton1 or it == Enum.UserInputType.MouseButton2 or it == Enum.UserInputType.MouseButton3 then
                 if state.listening == kb then
                     commitBind(MOUSE_NAMES[it] or "Mouse", nil, it)
@@ -300,7 +336,7 @@ return function(ctx)
                 state.mobileControlSerial = (state.mobileControlSerial or 0) + 1
                 local index = state.mobileControlSerial - 1
                 mobilePosition = Vector2.new(
-                    viewport.X * 0.82 - (index % 3) * 64,
+                    viewport.X - 54 - (index % 3) * 64,
                     viewport.Y * 0.68 + math.floor(index / 3) * 64
                 )
             end
@@ -311,7 +347,7 @@ return function(ctx)
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y),
                 Size = UDim2.fromOffset(56, 56),
-                BackgroundColor3 = theme.Surface,
+                BackgroundColor3 = theme:Slot("Surface"),
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
                 FontFace = F.Semibold,
@@ -319,7 +355,7 @@ return function(ctx)
                 TextScaled = true,
                 TextWrapped = false,
                 TextTruncate = Enum.TextTruncate.AtEnd,
-                TextColor3 = theme.Text,
+                TextColor3 = theme:Slot("Text"),
                 Text = label,
                 ZIndex = 60,
                 Parent = state.mobileGui,
@@ -339,7 +375,7 @@ return function(ctx)
                 Parent = circle,
             })
             mobileOutline = New("UIStroke", {
-                Color = theme.LineStrong,
+                Color = theme:Slot("LineStrong"),
                 Thickness = 1,
                 Transparency = 0.12,
                 Parent = circle,
@@ -401,7 +437,11 @@ return function(ctx)
             local mobile = state.deviceMode == "mobile" and state.mobileGui ~= nil
             mobileToggle.Visible = mobile
             mobileToggle.Interactable = mobile and not disabled
-            mobileToggle.Text = mobileRequested and "Remove" or "On screen"
+            if cfg.Inline then
+                mobileToggle.Text = mobileRequested and "Off" or "On"
+            else
+                mobileToggle.Text = mobileRequested and "Remove" or "On screen"
+            end
             mobileToggle.TextColor3 = mobileRequested and not disabled
                 and theme.Text or theme.TextMuted
             mobileToggle.BackgroundColor3 = mobileRequested and not disabled
@@ -418,6 +458,7 @@ return function(ctx)
             if disabled or state.deviceMode ~= "mobile" then return end
             mobileRequested = not mobileRequested
             syncMobileMode()
+            kb._changed(kb.Name, kb.Mode)
         end)
 
         function kb:SetMobileButton(visible)
@@ -444,17 +485,61 @@ return function(ctx)
         registerSearch(row, cfg.Text, section)
         syncMobileMode()
 
-        function kb:Set(name)
-            if type(name) ~= "string" then return end
-            local code, uit = bindFromString(name)
-            if name ~= "None" and not code and not uit then return end
+        local function changed()
+            kb._changed(kb.Name, kb.Mode)
+            if cfg.ChangedCallback then cfg.ChangedCallback(kb.Name, kb.Mode) end
+        end
+        function kb:Set(name, fire)
+            local value, nextCode, nextMouse, held = parse(name)
+            if not value then return false end
             if state.listening == kb then cancelListen() end
-            kb.Name = name
-            kb.KeyCode = code
-            kb.UserInputType = uit
-            kb.Active = false
-            txt.Text = tostring(name)
+            self.Name, self.Value, txt.Text = value, value, value
+            self.KeyCode, self.UserInputType, self.Modifiers = nextCode, nextMouse, held
+            self.Active = false
             renderMobileButton()
+            if fire then changed() end
+            return true
+        end
+        function kb:SetMode(value, fire)
+            if value ~= "Toggle" and value ~= "Hold" and value ~= "Always" then return false end
+            if cfg.Modes and not table.find(cfg.Modes, value) then return false end
+            self.Mode, self.Active = value, false
+            mode = value
+            renderMobileButton()
+            if fire then changed() end
+            return true
+        end
+        function kb:SetMenuVisibility(visible)
+            if not visible then
+                if self.Menu then self.Menu:Close() end
+                return
+            end
+            if not ctx.owner then return end
+            if not self.Menu then
+                local menu = ctx.owner:ContextMenu(nil, { Width = 144 })
+                self.Menu = menu
+                for _, name in ipairs(cfg.Modes or { "Always", "Toggle", "Hold" }) do
+                    menu:Button(name, function()
+                        self:SetMode(name, true)
+                        menu:Close()
+                    end)
+                end
+                row.Destroying:Once(function() menu:Destroy() end)
+            end
+            self.Menu:Open()
+        end
+        function kb:GetState() return not self.Disabled and (self.Mode == "Always" or self.Active) end
+        function kb:GetConfigValue()
+            return { Key = self.Name, Mode = self.Mode, MobileButton = mobileRequested }
+        end
+        function kb:SetConfigValue(data, fire)
+            if type(data) == "table" then
+                if not parse(data.Key) then return end
+                self:SetMode(data.Mode)
+                if type(data.MobileButton) == "boolean" then self:SetMobileButton(data.MobileButton) end
+                data = data.Key
+            end
+            self:Set(data, fire)
         end
         local function setEnabled(v)
             disabled = not v

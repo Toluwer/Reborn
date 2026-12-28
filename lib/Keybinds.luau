@@ -1,6 +1,13 @@
 return function(Core, state, inputRouter, popovers, onEscape)
     local keyDisplayName = Core.keyDisplayName
 
+    local function held(kb)
+        for _, modifier in ipairs(kb.Modifiers) do
+            if not Core.UserInputService:IsKeyDown(modifier) then return false end
+        end
+        return true
+    end
+
     local function matchesKeybind(keybind, input)
         return (keybind.KeyCode ~= nil and keybind.KeyCode ~= Enum.KeyCode.None and input.KeyCode == keybind.KeyCode)
             or (keybind.UserInputType ~= nil and input.UserInputType == keybind.UserInputType)
@@ -21,7 +28,7 @@ return function(Core, state, inputRouter, popovers, onEscape)
         if not gameProcessed then
             for _, kb in ipairs(table.clone(state.keybinds)) do
                 if state.destroyed then return end
-                if matchesKeybind(kb, input) and kb.Callback then
+                if matchesKeybind(kb, input) and kb.Callback and held(kb) then
                     if kb.Mode == "Toggle" then
                         kb.Active = not kb.Active
                         kb.Callback(kb.Active, kb.Name, input, gameProcessed)
@@ -55,7 +62,7 @@ return function(Core, state, inputRouter, popovers, onEscape)
     inputRouter.OnEnded(function(input, gameProcessed)
         for _, kb in ipairs(table.clone(state.keybinds)) do
             if state.destroyed then return end
-            if kb.Mode == "Hold" and kb.Active and kb.Callback and matchesKeybind(kb, input) then
+            if kb.Mode == "Hold" and kb.Active and kb.Callback and (matchesKeybind(kb, input) or table.find(kb.Modifiers, input.KeyCode)) then
                 kb.Active = false
                 kb.Callback(false, kb.Name, input, gameProcessed)
                 if kb._renderMobileButton then kb._renderMobileButton() end

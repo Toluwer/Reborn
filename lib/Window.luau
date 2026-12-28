@@ -34,7 +34,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromOffset(432, 292),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             Active = true,
             ClipsDescendants = true,
@@ -43,7 +43,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local cardCorner = corner(card, 12)
         local cardOutline = New("UIStroke", {
-            Color = theme.LineStrong,
+            Color = theme:Slot("LineStrong"),
             Thickness = 1,
             Transparency = 0.28,
             Parent = card,
@@ -63,7 +63,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 19,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "Choose your device",
             ZIndex = 102,
@@ -75,7 +75,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Regular,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "Select the device you're using.",
             ZIndex = 102,
@@ -86,7 +86,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local button = New("TextButton", {
                 Position = UDim2.fromOffset(offset, 104),
                 Size = UDim2.fromOffset(182, 152),
-                BackgroundColor3 = theme.Overlay,
+                BackgroundColor3 = theme:Slot("Overlay"),
                 BorderSizePixel = 0,
                 Text = "",
                 AutoButtonColor = false,
@@ -96,7 +96,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             })
             corner(button, 9)
             local border = New("UIStroke", {
-                Color = theme.LineStrong,
+                Color = theme:Slot("LineStrong"),
                 Thickness = 1,
                 Transparency = 0.35,
                 Parent = button,
@@ -156,6 +156,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     function Reborn:CreateWindow(config)
         config = table.clone(config or {})
 
+        if typeof(config.Size) == "UDim2" then config.Size = Vector2.new(config.Size.X.Offset, config.Size.Y.Offset) end
         local theme = Theme.Create(config.Theme)
 
         local parent, viaHidden = resolveParent(config)
@@ -301,7 +302,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local windowFrame = New("Frame", {
             Name = randomName(),
             Size = UDim2.new(0, W, 0, H),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = root,
@@ -311,7 +312,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local winCorner = corner(windowFrame, GEO.WindowRadius)
         local windowFace = New("Frame", {
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = windowFrame,
@@ -370,7 +371,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 Name = name,
                 Position = position,
                 Size = size,
-                BackgroundColor3 = theme.Line,
+                BackgroundColor3 = theme:Slot("Line"),
                 BackgroundTransparency = 0.78,
                 BorderSizePixel = 0,
                 Parent = parent,
@@ -413,7 +414,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = tostring(config.Title or "Reborn"),
             Parent = dragZone,
@@ -496,7 +497,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 16,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(config.Title or "Reborn"),
@@ -521,7 +522,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Name = "SidebarSurface",
             Position = UDim2.fromOffset(0, -sidebarExtension),
             Size = UDim2.new(1, sidebarExtension, 1, sidebarExtension),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             Parent = sidebar,
         })
@@ -541,7 +542,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BorderSizePixel = 0,
             ClipsDescendants = true,
             ScrollBarThickness = 3,
-            ScrollBarImageColor3 = theme.LineStrong,
+            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.fromOffset(0, 0),
             Parent = sidebar,
@@ -559,7 +560,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Name = "MobileSelection",
             Position = UDim2.fromOffset(4, 4),
             Size = UDim2.fromOffset(0, 40),
-            BackgroundColor3 = theme.LineStrong,
+            BackgroundColor3 = theme:Slot("LineStrong"),
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 2,
@@ -567,7 +568,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         corner(segmentIndicator, 20)
         New("UIStroke", {
-            Color = theme.Text,
+            Color = theme:Slot("Text"),
             Thickness = 1,
             Transparency = 0.93,
             Parent = segmentIndicator,
@@ -755,7 +756,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             AnchorPoint = Vector2.new(0.5, 0),
             Position = UDim2.new(0.5, 0, 0, 14),
             Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
-            BackgroundColor3 = theme.Surface,
+            BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             Text = "",
             AutoButtonColor = false,
@@ -780,7 +781,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Center,
             Text = pillTitleText,
             Parent = pillContent,
@@ -793,7 +794,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Semibold,
             TextSize = 14,
-            TextColor3 = theme.Text,
+            TextColor3 = theme:Slot("Text"),
             TextTransparency = 1,
             TextXAlignment = Enum.TextXAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -811,7 +812,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             FontFace = F.Regular,
             TextSize = 13,
-            TextColor3 = theme.TextMuted,
+            TextColor3 = theme:Slot("TextMuted"),
             TextTransparency = 1,
             TextXAlignment = Enum.TextXAlignment.Center,
             Text = "Click to open",
@@ -976,6 +977,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 else
                     local x = clamp(origin.X.Offset + delta.X, -W + 140, viewport.X - 140)
                     local y = clamp(origin.Y.Offset + delta.Y, 0, viewport.Y - GEO.Header)
+                    if state.snap then x, y = state.snap(x, y, viewport) end
                     windowFrame.Position = UDim2.new(0, rnd(x), 0, rnd(y))
                 end
             end) then return end
@@ -1095,6 +1097,24 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local wasRestoring = state.restoring
             state.restoring = not m
             state.min = m
+            if state.motion == false or state.animations.ToggleWindow == false then
+                inputRouter.Cancel()
+                closeAllPops()
+                if state.listening then state.listening._cancel() end
+                if m then
+                    state.minPos = { x = windowFrame.Position.X.Offset, y = windowFrame.Position.Y.Offset }
+                    snapPillRest()
+                    pill.Position = pillTarget
+                else
+                    resetMorphContent()
+                    windowFrame.Size = UDim2.fromOffset(W, H)
+                    if state.minPos then windowFrame.Position = UDim2.fromOffset(state.minPos.x, state.minPos.y) end
+                end
+                state.restoring = false
+                windowFrame.Visible, windowFrame.Interactable = not m, not m
+                pill.Visible = m
+                return
+            end
             if m then
                 windowFade.Reset()
                 windowFrame.Interactable = false
@@ -1240,7 +1260,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                             if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                             state.restoring = false
                             resetMorphContent()
-                            grip.Visible = true
+                            grip.Visible = config.Resizable ~= false
                             windowFrame.Interactable = true
                             refreshDisplay()
                         end)
@@ -1263,7 +1283,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 state.min = false
                 state.restoring = false
                 pill.Visible = false
-                grip.Visible = state.deviceMode ~= "mobile"
+                grip.Visible = config.Resizable ~= false and state.deviceMode ~= "mobile"
                 resetMorphContent()
                 minIcon.Visible = true
                 plusIcon.Visible = false
@@ -1478,7 +1498,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 local cardFace = New("Frame", {
                     Position = UDim2.new(0, 0, 0, 0),
                     Size = UDim2.new(1, 0, 1, 0),
-                    BackgroundColor3 = theme.Overlay,
+                    BackgroundColor3 = theme:Slot("Overlay"),
                     BorderSizePixel = 0,
                     Parent = card,
                 })
@@ -1489,7 +1509,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     BackgroundTransparency = 1,
                     FontFace = F.Semibold,
                     TextSize = 14,
-                    TextColor3 = theme.Text,
+                    TextColor3 = theme:Slot("Text"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = "Close UI",
                     Parent = cardFace,
@@ -1500,7 +1520,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
                     TextSize = 14,
-                    TextColor3 = theme.TextMuted,
+                    TextColor3 = theme:Slot("TextMuted"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextYAlignment = Enum.TextYAlignment.Top,
                     TextWrapped = true,
@@ -1518,12 +1538,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 local cancelB = New("TextButton", {
                     Position = UDim2.new(0, 0, 0, 0),
                     Size = UDim2.new(1, 0, 1, 0),
-                    BackgroundColor3 = theme.Surface,
+                    BackgroundColor3 = theme:Slot("Surface"),
                     BackgroundTransparency = 0,
                     Text = "Cancel",
                     FontFace = F.Semibold,
                     TextSize = 14,
-                    TextColor3 = theme.TextMuted,
+                    TextColor3 = theme:Slot("TextMuted"),
                     AutoButtonColor = false,
                     BorderSizePixel = 0,
                     Parent = cancelWrap,
@@ -1842,6 +1862,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Title = tostring(config.Title or "Reborn"),
             Theme = theme,
             Gui = gui,
+            MainFrame = windowFrame,
+            Tabs = state.tabs,
         }
 
         local function fitWindow(viewport)
@@ -1897,7 +1919,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
             local physical = physicalViewportSize()
             local nextScale = state.deviceMode == "mobile" and 1
-                or (autoScale and fitScale(physical, designWidth, designHeight) or 1)
+                or state.dpi or (autoScale and fitScale(physical, designWidth, designHeight) or 1)
             if not force and physical == lastViewport and nextScale == displayScale then return end
             local previousViewport = lastViewport / displayScale
             lastViewport = physical
@@ -1924,8 +1946,23 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
         end
 
+        function Window:Appearance(profile)
+            local storage = Components.ProfileStore.Open(Reborn._configs, "reborn-backgrounds", Components.Media.Runtime)
+            return Components.Appearance(self, profile, storage, Core.HttpService, context)
+        end
+
+        function Window:AddCleanup(fn)
+            assert(type(fn) == "function", "Expected a cleanup function")
+            state.cleanups = state.cleanups or {}
+            table.insert(state.cleanups, fn)
+        end
+
         function Window:Tab(name, iconName)
-            local tab = addTab(name, iconName)
+            local info = type(name) == "table" and name or {}
+            local tab = addTab(info.Name or info.Title or info.Text or name, info.Icon or iconName)
+            if info.Order then tab:SetOrder(info.Order) end
+            if info.Description then tab:SetTooltip(info.Description) end
+            if self.IsSidebarCompacted then self:SetCompact(true) end
             if state.deviceMode == "mobile" then
                 styleMobileTab(tab)
                 tab._setActive(tab == state.activeTab)
@@ -1934,6 +1971,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             return tab
         end
 
+        function Window:SetDPIScale(value)
+            local scale = tonumber(value)
+            state.dpi = scale and math.clamp(scale > 5 and scale / 100 or scale, 0.5, 2.5)
+            refreshDisplay(true)
+        end
+        function Window:IsVisible()
+            return not state.destroyed and not state.closed and not state.min and not state.deviceSelectionPending
+        end
         function Window:SetAutoScale(enabled)
             local nextEnabled = enabled == true
             if autoScale == nextEnabled then return end
@@ -1947,11 +1992,29 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if not toastLayer then
                 toastLayer = buildToastLayer(root, theme, function() return displayScale end)
             end
-            toastLayer.Notify(cfg)
+            toastLayer.SetSide(self.NotifySide or Reborn.NotifySide)
+            return toastLayer.Notify(cfg)
+        end
+
+        function Window:SetNotifySide(side)
+            self.NotifySide = side
+            if toastLayer then toastLayer.SetSide(side) end
         end
 
         function Window:Search(q)
+            self.SearchText = tostring(q or "")
             applyFilter(q)
+            if config.GlobalSearch then
+                if self.SearchText == "" then
+                    if state.beforeSearch and not state.beforeSearch.Destroyed then state.beforeSearch:Select() end
+                    state.beforeSearch = nil
+                else
+                    state.beforeSearch = state.beforeSearch or state.activeTab
+                    for _, section in ipairs(state.sections) do
+                        if section.Frame.Visible and section._tab then section._tab:Select() break end
+                    end
+                end
+            end
         end
 
         function Window:SetTheme(value) return theme:Set(value) end
@@ -1972,7 +2035,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if state.deviceMode == "mobile" then updateTabCanvas() end
         end
 
-        attachConfig(Reborn, Core, Window, state, config)
+        attachConfig(Reborn, Core, Window, state, config, context, Components)
 
         function Window:SetVisible(v)
             if v then
@@ -1998,7 +2061,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function cleanup()
             if state.destroyed then return end
+            if state.flushConfig then state.flushConfig() end
             state.destroyed = true
+            for _, fn in ipairs(state.cleanups or {}) do pcall(fn) end
             state.closed = true
             state.min = false
             morphingToPill = false
@@ -2016,6 +2081,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             table.clear(state.sections)
             table.clear(state.tabs)
             state.activeTab = nil
+            state.refreshKeys = nil
             state.onMobileSegmentPress = nil
             state.onTabSelected = nil
             segmentDragInput = nil
@@ -2076,6 +2142,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     if kb._setMobileMode then kb._setMobileMode() end
                 end
                 refreshDisplay(true)
+                grip.Visible = config.Resizable ~= false and mode ~= "mobile"
+                if mode == "desktop" and config.Position and not config.Center then
+                    local p = config.Position
+                    local size = viewportSize()
+                    windowFrame.Position = UDim2.fromOffset(p.X.Scale * size.X + p.X.Offset, p.Y.Scale * size.Y + p.Y.Offset)
+                    state.dragged = true
+                end
+                if config.AutoShow == false then setMinimized(true) end
             end
 
             task.delay(1.65, function()
@@ -2154,6 +2228,33 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             selectDevice("mobile")
         end)
 
+        context.root, context.owner, context.tipHover = root, Window, tipHover
+        Components.Cursor(Window, context, config)
+        Components.Panels(Window, context, root)
+        Components.Dialogs(Window, context, root)
+        Components.WindowTools(Window, context, {
+            root = root, sidebar = sidebar, tabs = tabScroller, content = content, title = titleLbl,
+            divider = sidebarDivider, order = gui.DisplayOrder, corners = { winCorner, faceCorner },
+        }, config)
+        Window.AddTab, Window.AddCustomTab, Window.AddKeyTab = Window.Tab, Window.Tab, Window.Tab
+        Window.ChangeTitle = Window.SetTitle
+        Window.OnUnload = Window.AddCleanup
+        self.Window, self.Toggles, self.Options, self.Cursor = Window, state.toggles, Window.Controls, Window.Cursor
+        Window:AddCleanup(function()
+            if self.Window ~= Window then return end
+            local previous = self._windows[#self._windows - 1]
+            self.Window = previous
+            self.Options = previous and previous.Controls
+            self.Toggles = previous and previous.Toggles
+            self.Cursor = previous and previous.Cursor
+        end)
+        function Window:Tooltip(host, text)
+            local options = { Tooltip = text }
+            tipHover(host, options, { host })
+            function options:Set(value) self.Tooltip = value end
+            function options:Destroy() self.Tooltip = nil hideTip() end
+            return options
+        end
         gui.Destroying:Connect(cleanup)
         table.insert(Reborn._windows, Window)
         return Window

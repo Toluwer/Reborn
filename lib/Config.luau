@@ -1,217 +1,316 @@
-return function(Reborn, Core, Window, state, config)
-    local HttpService = Core.HttpService
+return function(Reborn, Core, owner, state, config, context, modules)
+    local http, Storage = Core.HttpService, modules.ProfileStore
+    local settings = type(config.Config) == "table" and config.Config or {}
+    local title = tostring(settings.Id or config.Id or config.Title or "Reborn"):gsub("[^%w_%-]", "-")
+    if title == "" then title = "Reborn" end
+    title = title:sub(1, 96)
+    local folder, subfolder = settings.Folder or "reborn", settings.SubFolder or title
+    local profile, metadata, themes
+    local ignored, order = {}, {}
+    local active, pending, restoring = nil, nil, false
+    local manager = { AutoSave = settings.AutoSave == true, IncludeTheme = settings.IncludeTheme ~= false }
+    owner.Config = manager
+    state.controls = state.controls or {}
+    state.toggles = {}
+    owner.Toggles, owner.Controls = state.toggles, state.controls
+    function owner:GetControl(flag) return self.Controls[flag] end
 
-    local function sanitizeName(value)
-        local name = tostring(value):gsub("[^%w%-_]", "-")
-        return name ~= "" and name or "default"
+    local function location(root, sub)
+        local parts = {}
+        for part in tostring(root):gmatch("[^/\\]+") do
+            if not Storage.Name(part) then error("Invalid profile folder", 0) end
+            table.insert(parts, part)
+        end
+        if #parts == 0 then error("Missing profile folder", 0) end
+        if sub and sub ~= "" then
+            if not Storage.Name(sub) then error("Invalid profile subfolder", 0) end
+            table.insert(parts, sub)
+        end
+        local dir = table.concat(parts, "/")
+        local function open(path)
+            return Storage.Open(Reborn._configs, path, modules.Media.Runtime)
+        end
+        profile, metadata, themes = open(dir), open(dir .. "/settings"), open(dir .. "/themes")
+        folder, subfolder = root, sub
+        manager.Directory, manager.Persistent = dir, profile.Persistent
+        active, pending = nil, nil
     end
+    location(folder, subfolder)
 
-    local directory = "reborn/" .. sanitizeName(config.Title or "Reborn")
-
-    local function pathFor(name)
-        return directory .. "/" .. sanitizeName(name or "default") .. ".json"
+    function manager:SetFolder(value) location(value, subfolder) end
+    function manager:SetSubFolder(value) location(folder, value) end
+    function manager:SetIgnoreIndexes(flags)
+        table.clear(ignored)
+        for key, value in pairs(flags or {}) do
+            if type(key) == "number" then ignored[value] = true else ignored[key] = value end
+        end
     end
-
-    local function canRead()
-        return type(readfile) == "function" and type(isfile) == "function"
+    function manager:SetLoadingOrder(flags, sequence)
+        table.clear(order)
+        if flags == false then return end
+        if flags == true then flags = sequence end
+        for i, flag in ipairs(flags or {}) do order[flag] = i end
     end
-
-    local function canWrite()
-        return canRead() and type(writefile) == "function"
-    end
+    function manager:IgnoreThemeSettings() self.IncludeTheme = false end
+    function manager:Current() return active end
+    manager:SetIgnoreIndexes(settings.Ignore)
+    manager:SetLoadingOrder(settings.Order)
 
     local function finite(value)
-        return type(value) == "number" and value == value and math.abs(value) < math.huge
+        return type(value) == "number" and math.abs(value) < math.huge
     end
-
     local function scalar(value)
         return type(value) == "string" or type(value) == "boolean" or finite(value)
     end
+    local function array(values)
+        if type(values) ~= "table" then return nil end
+        local result = {}
+        for i, value in ipairs(values) do
+            if not scalar(value) then return nil end
+            result[i] = value
+        end
+        return result
+    end
 
     local function snapshot(entry)
-        local element = entry.el
-        local kind = entry.kind
-
-        if kind == "Toggle" then
-            return element.Value == true
-        elseif kind == "Slider" or kind == "ProgressBar" then
-            if finite(element.Value) then return element.Value end
-        elseif kind == "Dropdown" then
-            if entry.cfg.Multi then
-                local values = {}
-                for _, value in ipairs(element.Value) do
-                    if scalar(value) then table.insert(values, value) end
-                end
-                return values
-            end
-            if scalar(element.Value) then return element.Value end
-        elseif kind == "Keybind" then
-            return element.Name
-        elseif kind == "ColorPicker" then
-            return element.Hex
-        elseif kind == "Input" then
-            return element.Text
-        elseif kind == "Image" then
-            if type(element.Source) == "string" then return element.Source end
-        end
+        local el, kind = entry.el, entry.kind
+        if el.GetConfigValue then return el:GetConfigValue() end
+        if kind == "Keybind" then return el.Name end
+        if kind == "ColorPicker" then return el.Hex end
+        if kind == "Input" then return el.Text end
+        if kind == "Image" then return el.Source end
+        if kind == "Dropdown" and entry.cfg.Multi then return array(el.Value) end
+        if scalar(el.Value) then return el.Value end
         return nil
     end
 
-    local function restore(entry, value)
-        local element = entry.el
-        local kind = entry.kind
-
-        if kind == "Toggle" then
-            if type(value) == "boolean" then element:Set(value, false) end
-        elseif kind == "Slider" or kind == "ProgressBar" then
-            local number = tonumber(value)
-            if finite(number) then element:Set(number, false) end
-        elseif kind == "Dropdown" then
-            if entry.cfg.Multi then
-                if type(value) ~= "table" then return end
-                local values = {}
-                for _, option in ipairs(value) do
-                    if not scalar(option) then return end
-                    table.insert(values, option)
-                end
-                element:Set(values, false)
-            elseif scalar(value) then
-                element:Set(value, false)
-            end
-        elseif kind == "Keybind" or kind == "Input" then
-            if type(value) == "string" then element:Set(value) end
-        elseif kind == "ColorPicker" then
-            if type(value) == "string" then element:Set(value, false) end
-        elseif kind == "Image" then
-            if type(value) == "string" or finite(value) then element:SetImage(value) end
+    local function restore(entry, value, fire)
+        local el, kind = entry.el, entry.kind
+        if el.SetConfigValue then el:SetConfigValue(value, fire) return end
+        if kind == "Image" then
+            if type(value) == "string" or finite(value) then el:SetImage(value) end
+            return
         end
+        if kind == "Dropdown" and entry.cfg.Multi then
+            value = array(value)
+        elseif kind == "Slider" or kind == "ProgressBar" then
+            value = Core.finiteNumber(value)
+        elseif kind == "Toggle" or kind == "Checkbox" then
+            if type(value) ~= "boolean" then return end
+        elseif kind == "Dropdown" then
+            if not scalar(value) then return end
+        elseif type(value) ~= "string" then
+            return
+        end
+        if value ~= nil and el.Set then el:Set(value, fire) end
     end
 
     local function flagOf(entry)
-        local flag = entry.cfg.Flag
-        if not entry.destroyed and type(flag) == "string" and flag ~= "" then
-            return flag
+        local flag = entry.el.Flag
+        if entry.destroyed or entry.cfg.IgnoreConfig or type(flag) ~= "string" or flag == "" or ignored[flag] then
+            return nil
         end
-        return nil
+        return flag
     end
 
-    function Window:GetConfig()
+    function owner:GetConfig()
         local values = {}
         for _, entry in ipairs(state.elements) do
             local flag = flagOf(entry)
-            if flag then
-                local value = snapshot(entry)
-                if value ~= nil then values[flag] = value end
-            end
+            if flag then values[flag] = snapshot(entry) end
         end
         return values
     end
 
-    function Window:SetConfig(vals)
-        if state.destroyed or type(vals) ~= "table" then return end
-        for _, entry in ipairs(table.clone(state.elements)) do
+    function owner:SetConfig(values, fire)
+        if state.destroyed or restoring or type(values) ~= "table" then return false end
+        local queue = {}
+        for index, entry in ipairs(state.elements) do
             local flag = flagOf(entry)
-            if flag and vals[flag] ~= nil then
-                pcall(restore, entry, vals[flag])
+            if flag and values[flag] ~= nil then
+                table.insert(queue, { entry = entry, flag = flag, index = index, rank = order[flag] or math.huge })
             end
         end
-    end
-
-    function Window:SaveConfig(name)
-        if state.destroyed then return false end
-        local ok, json = pcall(function()
-            return HttpService:JSONEncode(self:GetConfig())
+        table.sort(queue, function(a, b)
+            if a.rank == b.rank then return a.index < b.index end
+            return a.rank < b.rank
         end)
-        if not ok or type(json) ~= "string" then return false end
-
-        local path = pathFor(name)
-        if not canWrite() then
-            Reborn._configs[path] = json
-            return true
-        end
-
-        local written = pcall(function()
-            if type(isfolder) == "function" and type(makefolder) == "function" then
-                if not isfolder("reborn") then makefolder("reborn") end
-                if not isfolder(directory) then makefolder(directory) end
-            end
-            writefile(path, json)
-        end)
-        if written then Reborn._configs[path] = nil end
-        return written
-    end
-
-    function Window:LoadConfig(name)
-        if state.destroyed then return nil end
-        local path = pathFor(name)
-        local json = Reborn._configs[path]
-
-        if json == nil and canRead() then
-            local ok, content = pcall(function()
-                if isfile(path) then return readfile(path) end
-                return nil
-            end)
-            if not ok then return nil end
-            json = content
-        end
-        if type(json) ~= "string" then return nil end
-
-        local ok, values = pcall(function()
-            return HttpService:JSONDecode(json)
-        end)
-        if not ok or type(values) ~= "table" then return nil end
-
-        self:SetConfig(values)
-        return values
-    end
-
-    function Window:DeleteConfig(name)
-        local path = pathFor(name)
-        local existed = Reborn._configs[path] ~= nil
-
-        if type(isfile) == "function" then
-            local checked, onDisk = pcall(isfile, path)
-            if not checked then return false end
-            if onDisk then
-                if type(delfile) ~= "function" then return false end
-                local deleted = pcall(delfile, path)
-                if not deleted then return false end
-                local verified, remains = pcall(isfile, path)
-                if not verified or remains then return false end
-                existed = true
+        restoring, pending = true, nil
+        for _, item in ipairs(queue) do
+            if item.entry.destroyed then continue end
+            local ok, why = pcall(restore, item.entry, values[item.flag], fire == true)
+            if not ok then
+                restoring = false
+                return false, item.flag .. " - " .. tostring(why)
             end
         end
-
-        Reborn._configs[path] = nil
-        return existed
+        restoring = false
+        return true
     end
 
-    function Window:ListConfigs()
-        local names, seen = {}, {}
-        local function add(name)
-            if name and not seen[name] then
-                seen[name] = true
-                table.insert(names, name)
-            end
+    local function encode()
+        local record = { Version = 1, Values = owner:GetConfig() }
+        if manager.IncludeTheme then
+            record.Theme = owner.Theme.Preset or Core.colorToHex(owner.Theme.Root)
+            if owner.ThemeManager then record.Palette = http:JSONDecode(owner.ThemeManager:Export()) end
         end
+        return http:JSONEncode(record)
+    end
 
-        if type(listfiles) == "function" then
-            local ok, files = pcall(listfiles, directory)
-            if ok and type(files) == "table" then
-                for _, file in ipairs(files) do
-                    add(tostring(file):match("([^/\\]+)%.json$"))
+    function manager:SaveJSON()
+        local ok, json = pcall(encode)
+        if not ok then return nil, json end
+        return json
+    end
+
+    function manager:LoadJSON(json, fire)
+        local ok, decoded = pcall(http.JSONDecode, http, json)
+        if not ok or type(decoded) ~= "table" then return nil, "Invalid profile JSON" end
+        local values = decoded
+        if type(decoded.Values) == "table" and decoded.Version ~= nil then
+            if decoded.Version ~= 1 then return nil, "Unsupported profile version" end
+            values = decoded.Values
+            if self.IncludeTheme then
+                if type(decoded.Palette) == "table" and owner.ThemeManager then
+                    local applied, why = owner.ThemeManager:Import(http:JSONEncode(decoded.Palette))
+                    if not applied then return nil, why end
+                elseif type(decoded.Theme) == "string" then
+                    owner:SetTheme(decoded.Theme)
                 end
             end
         end
+        local applied, why = owner:SetConfig(values, fire)
+        if not applied then return nil, why or "Could not apply profile" end
+        return values
+    end
 
-        local prefix = directory .. "/"
-        for path in pairs(Reborn._configs) do
-            if path:sub(1, #prefix) == prefix then
-                add(path:sub(#prefix + 1):match("^([^/]+)%.json$"))
+    function manager:Save(name)
+        if state.destroyed then return false, "Window closed" end
+        name = name or active or "default"
+        local json, why = self:SaveJSON()
+        if not json then return false, why end
+        local ok, result = pcall(profile.Write, profile, name, json)
+        if ok then active, pending = Storage.Name(name), nil end
+        return ok, result
+    end
+
+    function manager:Load(name, fire)
+        name = name or active or "default"
+        local ok, json = pcall(profile.Read, profile, name)
+        if not ok then return nil, json end
+        if not json then return nil, "Profile not found" end
+        local values, why = self:LoadJSON(json, fire)
+        if values then active = Storage.Name(name) end
+        return values, why
+    end
+
+    function manager:RefreshConfigList()
+        local ok, names = pcall(profile.List, profile)
+        if ok then return names end
+        return {}, names
+    end
+
+    function manager:GetAutoloadConfig()
+        local ok, value = pcall(metadata.Read, metadata, "autoload")
+        if not ok or not value then return nil end
+        local parsed, name = pcall(http.JSONDecode, http, value)
+        if parsed and type(name) == "string" then return Storage.Name(name) end
+        return nil
+    end
+    function manager:SaveAutoloadConfig(name)
+        local found, data = pcall(profile.Read, profile, name)
+        if not found or not data then return false, "Choose an existing profile" end
+        return pcall(metadata.Write, metadata, "autoload", http:JSONEncode(Storage.Name(name)))
+    end
+    function manager:DeleteAutoLoadConfig()
+        local ok, result = pcall(metadata.Delete, metadata, "autoload")
+        if not ok then return false, result end
+        return result
+    end
+    function manager:LoadAutoloadConfig(fire)
+        local name = self:GetAutoloadConfig()
+        if not name then return nil, "No startup profile" end
+        return self:Load(name, fire ~= false)
+    end
+
+    function manager:Delete(name)
+        name = name or active or "default"
+        local ok, result = pcall(profile.Delete, profile, name)
+        if not ok then return false, result end
+        if not result then return false, "Profile not found" end
+        if active == name then active, pending = nil, nil end
+        if self:GetAutoloadConfig() == name then self:DeleteAutoLoadConfig() end
+        return true
+    end
+
+    function manager:SetAutoSave(enabled)
+        self.AutoSave = enabled == true
+        pending = nil
+    end
+
+    state.profileChanged = function(entry)
+        if not manager.AutoSave or restoring or not active then return end
+        if entry and not flagOf(entry) then return end
+        local ticket = {}
+        pending = ticket
+        task.delay(0.4, function()
+            if pending ~= ticket or state.destroyed then return end
+            pending = nil
+            local ok, why = manager:Save(active)
+            if not ok then warn(why) end
+        end)
+    end
+
+    owner.Theme:Watch(context.backgroundHost, function()
+        if manager.IncludeTheme then state.profileChanged() end
+    end)
+
+    state.flushConfig = function()
+        if pending and active then manager:Save(active) end
+        pending = nil
+    end
+
+    function manager:BuildConfigSection(target)
+        target = target or owner
+        local group = target.Section and target:Section("Profiles") or target
+        return modules.ProfilePanel(group, self, modules.Media.Runtime)
+    end
+
+    function owner:SaveConfig(name) return manager:Save(name) end
+    function owner:LoadConfig(name, fire) return manager:Load(name, fire) end
+    function owner:DeleteConfig(name) return manager:Delete(name) end
+    function owner:ListConfigs() return manager:RefreshConfigList() end
+    function owner:ExportConfig() return manager:SaveJSON() end
+    function owner:ImportConfig(json, fire) return manager:LoadJSON(json, fire) end
+    function owner:LoadAutoloadConfig(fire) return manager:LoadAutoloadConfig(fire) end
+    function owner:ConfigSection(target) return manager:BuildConfigSection(target) end
+    function manager:ThemeStore() return themes end
+    function manager:SetDefaultTheme(name)
+        if not name then return pcall(metadata.Delete, metadata, "default-theme") end
+        return pcall(metadata.Write, metadata, "default-theme", http:JSONEncode(name))
+    end
+    function manager:GetDefaultTheme()
+        local ok, json = pcall(metadata.Read, metadata, "default-theme")
+        if not ok or not json then return nil end
+        local valid, value = pcall(http.JSONDecode, http, json)
+        if valid and type(value) == "string" then return Storage.Name(value) end
+        return nil
+    end
+    local editor = modules.ThemeManager(owner, context, context.themeModule, http)
+    if settings.LoadDefaultTheme ~= false then editor:LoadDefault() end
+    if settings.Autoload then
+        local startup = manager:GetAutoloadConfig()
+        if startup then
+            state.scheduleLoad = function()
+                local marker = {}
+                state.loadMarker = marker
+                task.delay(0.15, function()
+                    if state.destroyed or active or state.loadMarker ~= marker then return end
+                    state.scheduleLoad = nil
+                    manager:Load(startup, true)
+                end)
             end
+            state.scheduleLoad()
         end
-
-        table.sort(names)
-        return names
     end
 end

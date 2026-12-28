@@ -62,7 +62,10 @@ return function(Core)
 
     local resolved = {}
     local function getAsset(name, size)
+        if type(name) == "table" and type(name.Url) == "string" then return name end
+        if type(name) == "number" then return { Url = "rbxassetid://" .. name } end
         if type(name) ~= "string" then return nil end
+        if name:match("^rbxasset") then return { Url = name } end
         name = name:lower():match("^%s*(.-)%s*$")
         local iconSize = size and size > 48 and 256 or 48
         local cacheKey = name .. ":" .. iconSize
@@ -113,6 +116,11 @@ return function(Core)
     return {
         Create = create,
         GetAsset = getAsset,
+        SetProvider = function(value)
+            assert(type(value) == "table" and type(value.GetAsset) == "function", "Expected an icon provider")
+            table.clear(resolved)
+            provider = value
+        end,
         Provider = provider,
         Available = provider ~= nil or catalog ~= nil,
     }

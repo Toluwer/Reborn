@@ -32,7 +32,13 @@ return function(Theme, createAnimation, createFade)
         local parent = nil
         if props then
             for k, v in pairs(props) do
-                if k == "Parent" then parent = v else inst[k] = v end
+                if k == "Parent" then
+                    parent = v
+                elseif type(v) == "table" and v.Theme and v.Key then
+                    v.Theme:Bind(inst, k, v.Key)
+                else
+                    inst[k] = v
+                end
             end
         end
         if parent then inst.Parent = parent end
@@ -212,6 +218,10 @@ return function(Theme, createAnimation, createFade)
         if type(b) == "function" and config.Callback == nil then
             config.Callback = b
         end
+        if config.Value == nil then config.Value = config.Default end
+        config.Flag = config.Flag or config.Idx
+        config.Callback = config.Callback or config.Func
+        config.Options = config.Options or config.Values
         return config
     end
 

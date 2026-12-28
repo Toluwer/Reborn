@@ -49,6 +49,7 @@ return function(ctx)
             end
             local foreground = primary and ctx.foreground(background)
                 or ((active or pressed) and not disabled and theme.Text or theme.TextMuted)
+            if cfg.Risky then foreground = theme.Error end
             local properties = {
                 BackgroundColor3 = background,
                 TextColor3 = foreground,
@@ -88,14 +89,28 @@ return function(ctx)
             hovered, pressed = false, false
             render(true)
         end)
+        local armed = false
         btn.Activated:Connect(function()
             if disabled then return end
+            if cfg.DoubleClick and not armed then
+                armed = true
+                btn.Text = cfg.ConfirmText or "Confirm?"
+                task.delay(2, function()
+                    if armed and btn.Parent then btn.Text = btext end
+                    armed = false
+                end)
+                return
+            end
+            if armed then btn.Text = btext end
+            armed = false
             if cfg.Callback then cfg.Callback() end
         end)
         ctx.registerSearch(shell, btext, section)
         local b = { Button = btn }
+        function b:SetText(text) self:Set(text) end
         function b:Set(text)
-            btn.Text = tostring(text)
+            btext = tostring(text)
+            btn.Text = btext
             ctx.registerSearch(shell, btn.Text, section)
         end
         local function setEnabled(v)
