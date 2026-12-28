@@ -238,11 +238,11 @@ return function(ctx)
             if not mobileButton then return end
             local active = (kb.Mode == "Toggle" or kb.Mode == "Hold") and kb.Active
             local highlighted = active or mobileFlashing
-            local background = highlighted and theme.Accent
+            local background = highlighted and theme.Selection
                 or mobilePressed and theme.Overlay or theme.Surface
             tween(mobileButton, mobilePressed and 0.08 or 0.16, {
                 BackgroundColor3 = background,
-                TextColor3 = highlighted and theme.OnAccent or theme.Text,
+                TextColor3 = theme.Text,
             }, Enum.EasingStyle.Quint)
             if mobileScale then
                 tween(mobileScale, mobilePressed and 0.08 or 0.18, {
@@ -251,7 +251,7 @@ return function(ctx)
             end
             if mobileOutline then
                 tween(mobileOutline, 0.16, {
-                    Color = highlighted and theme.AccentHover or theme.LineStrong,
+                    Color = highlighted and theme.TextMuted or theme.LineStrong,
                     Transparency = highlighted and 0.02 or 0.12,
                     Thickness = highlighted and 1.6 or 1,
                 }, Enum.EasingStyle.Quint)
@@ -338,7 +338,6 @@ return function(ctx)
                 MaxTextSize = 13,
                 Parent = circle,
             })
-            theme:Watch(circle, renderMobileButton)
             mobileOutline = New("UIStroke", {
                 Color = theme.LineStrong,
                 Thickness = 1,

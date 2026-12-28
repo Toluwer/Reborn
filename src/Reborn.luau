@@ -7406,19 +7406,15 @@ Components.ThemeLens = (function()
         local sample, step, picked
         local point = Vector2.new(0.5, 0.5)
         local function paint(position)
-            local color = sample(position.X, position.Y)
-            if not color then
-                apply.Interactable = false
-                hex.Text = "—"
-                picked = nil
-                return
-            end
-            point, picked = position, color
-            apply.Interactable = true
+            point = position
+            picked = sample(point.X, point.Y)
+            local color = picked or ctx.theme.Surface
+            apply.Interactable = picked ~= nil
+            apply.TextTransparency = picked and 0 or 0.5
             bar.Position = point.Y > 0.66 and UDim2.fromOffset(0, 12) or UDim2.new(0, 0, 1, -44)
             hex.TextColor3 = ctx.foreground(color)
             hex.BackgroundColor3 = color
-            hex.Text = ctx.colorToHex(color)
+            hex.Text = picked and ctx.colorToHex(picked) or "-"
             drawGrid(point, color, hex.TextColor3, sample, step)
         end
 
@@ -8639,11 +8635,11 @@ Components.Keybind = (function()
                 if not mobileButton then return end
                 local active = (kb.Mode == "Toggle" or kb.Mode == "Hold") and kb.Active
                 local highlighted = active or mobileFlashing
-                local background = highlighted and theme.Accent
+                local background = highlighted and theme.Selection
                     or mobilePressed and theme.Overlay or theme.Surface
                 tween(mobileButton, mobilePressed and 0.08 or 0.16, {
                     BackgroundColor3 = background,
-                    TextColor3 = highlighted and theme.OnAccent or theme.Text,
+                    TextColor3 = theme.Text,
                 }, Enum.EasingStyle.Quint)
                 if mobileScale then
                     tween(mobileScale, mobilePressed and 0.08 or 0.18, {
@@ -8652,7 +8648,7 @@ Components.Keybind = (function()
                 end
                 if mobileOutline then
                     tween(mobileOutline, 0.16, {
-                        Color = highlighted and theme.AccentHover or theme.LineStrong,
+                        Color = highlighted and theme.TextMuted or theme.LineStrong,
                         Transparency = highlighted and 0.02 or 0.12,
                         Thickness = highlighted and 1.6 or 1,
                     }, Enum.EasingStyle.Quint)
@@ -8739,7 +8735,6 @@ Components.Keybind = (function()
                     MaxTextSize = 13,
                     Parent = circle,
                 })
-                theme:Watch(circle, renderMobileButton)
                 mobileOutline = New("UIStroke", {
                     Color = theme.LineStrong,
                     Thickness = 1,
@@ -9942,7 +9937,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.11.1",
+    Version = "0.11.2",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

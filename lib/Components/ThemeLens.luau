@@ -116,19 +116,15 @@ return function(ctx, sampler, source, data, accept)
     local sample, step, picked
     local point = Vector2.new(0.5, 0.5)
     local function paint(position)
-        local color = sample(position.X, position.Y)
-        if not color then
-            apply.Interactable = false
-            hex.Text = "—"
-            picked = nil
-            return
-        end
-        point, picked = position, color
-        apply.Interactable = true
+        point = position
+        picked = sample(point.X, point.Y)
+        local color = picked or ctx.theme.Surface
+        apply.Interactable = picked ~= nil
+        apply.TextTransparency = picked and 0 or 0.5
         bar.Position = point.Y > 0.66 and UDim2.fromOffset(0, 12) or UDim2.new(0, 0, 1, -44)
         hex.TextColor3 = ctx.foreground(color)
         hex.BackgroundColor3 = color
-        hex.Text = ctx.colorToHex(color)
+        hex.Text = picked and ctx.colorToHex(picked) or "-"
         drawGrid(point, color, hex.TextColor3, sample, step)
     end
 
