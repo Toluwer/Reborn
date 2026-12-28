@@ -38,17 +38,6 @@ Section:Toggle({
 - [Standalone widgets](examples/widgets.luau)
 - [Custom backgrounds](examples/backgrounds.luau)
 
-## Development
-
-Build with Node.js and run the media tests with Lune.
-
-```sh
-node tools/build.mjs
-lune run tests/media.luau
-```
-
-See the [video importer](docs/components.md#local-video-import) for local video backgrounds.
-
 ## Credits
 
 Icons: [lucide-roblox](https://github.com/latte-soft/lucide-roblox) (MIT) and [Lucide](https://lucide.dev) (ISC).
