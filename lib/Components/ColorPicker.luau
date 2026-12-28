@@ -60,11 +60,18 @@ return function(ctx)
         })
         corner(swatch, GEO.ControlRadius)
         local function layoutTrigger()
-            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             if cfg.Inline then
-                lbl.Visible = false
-                available = GEO.Swatch
+                lbl.Visible, hexLbl.Visible = false, false
+                trigger.Size = UDim2.fromScale(1, 1)
+                trigger.Position = UDim2.fromScale(1, 0.5)
+                trigger.BackgroundTransparency = 0
+                trigger.BackgroundColor3 = theme.Overlay
+                swatch.AnchorPoint = Vector2.new(0.5, 0.5)
+                swatch.Position = UDim2.fromScale(0.5, 0.5)
+                swatch.Size = UDim2.fromOffset(20, 20)
+                return
             end
+            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
             local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
             trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
@@ -72,7 +79,12 @@ return function(ctx)
             hexLbl.Visible = showHex
             lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
         end
-        row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+        if cfg.Inline then
+            corner(trigger, 7)
+            theme:Bind(trigger, "BackgroundColor3", "Overlay")
+        else
+            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+        end
         layoutTrigger()
 
         local extra = cfg.Transparency ~= nil and 22 or 0
@@ -336,8 +348,8 @@ return function(ctx)
             local animate = ctx.state.motion ~= false and (not ctx.state.animations or ctx.state.animations.ColorPicker ~= false)
             if o then
                 closeAllPops(pop)
-                local x, y, cappedH = mountPop(row, pop, popH, popW, true)
-                direction = y < row.AbsolutePosition.Y / (ctx.state.rootScale or ctx.state.scale or 1) and 1 or -1
+                local x, y, cappedH, opensUp = mountPop(row, pop, popH, popW, true)
+                direction = opensUp and 1 or -1
                 if not pop.Visible then
                     pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                     popFade.Set(1)

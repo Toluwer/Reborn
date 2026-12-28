@@ -73,10 +73,16 @@ return function(state, popovers, inputRouter)
                 group.Visible = isVisible(group) and (query == "" or matched)
             end
         end
+        local columns = {}
         for _, section in ipairs(state.sections) do
-            if section.Frame.Parent then
-                section.Frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
+            local frame = section.Frame
+            if frame.Parent then
+                frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
+                if frame.Visible then columns[frame.Parent] = true end
             end
+        end
+        for _, tab in ipairs(state.tabs or {}) do
+            if tab._searchLayout then tab._searchLayout(query, columns) end
         end
     end
 

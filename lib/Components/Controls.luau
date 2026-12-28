@@ -14,31 +14,27 @@ return function(ctx, modules)
         return ctx.addToggle(section, cfg)
     end
     function factories.Divider(section, cfg)
-        local height = cfg.Text and 20 or 1
-        local margin = tonumber(cfg.Margin) or 3
+        local caption = cfg.Text and cfg.Text ~= ""
+        local margin = math.max(0, tonumber(cfg.Margin) or 3)
+        local left = math.max(0, tonumber(cfg.LeftMargin) or geo.RowPad)
+        local right = math.max(0, tonumber(cfg.RightMargin) or geo.RowPad)
+        local lineY = margin + (caption and 24 or 0)
         local frame = ctx.New("Frame", {
-            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height + margin * 2), Parent = section.Rows,
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, lineY + 1 + margin), Parent = section.Rows,
         })
-        local left = tonumber(cfg.LeftMargin) or 0
-        local right = tonumber(cfg.RightMargin) or 0
         local line = ctx.New("Frame", {
-            Position = UDim2.new(0, left, 0.5, 0), Size = UDim2.new(1, -left - right, 0, 1),
-            BorderSizePixel = 0, BackgroundColor3 = theme.LineStrong, Parent = frame,
+            Name = "Rule", Position = UDim2.fromOffset(left, lineY), Size = UDim2.new(1, -left - right, 0, 1),
+            BorderSizePixel = 0, BackgroundColor3 = theme:Slot("LineStrong"), Parent = frame,
         })
         local label
-        if cfg.Text then
+        if caption then
             label = ctx.rowLabel(frame, cfg.Text, right)
-            label.Position = UDim2.new(0, left, 0.5, 0)
-            label.TextColor3 = theme.TextMuted
-            local function resize()
-                local inset = left + math.ceil(ctx.measureText(label.Text, 14, ctx.F.Medium)) + 8
-                line.Position, line.Size = UDim2.new(0, inset, 0.5, 0), UDim2.new(1, -inset - right, 0, 1)
-            end
-            label:GetPropertyChangedSignal("Text"):Connect(resize)
-            resize()
+            label.Position = UDim2.fromOffset(left, margin + 8)
+            label.Size = UDim2.new(1, -left - right, 0, 16)
+            theme:Bind(label, "TextColor3", "TextMuted")
         end
         ctx.registerSearch(frame, cfg.Text or "", section)
-        return ctx.finishElement("Divider", { Label = label }, cfg, frame)
+        return ctx.finishElement("Divider", { Label = label, Line = line }, cfg, frame)
     end
 
     local function arguments(a, b)
@@ -59,7 +55,12 @@ return function(ctx, modules)
         if label and cfg.Icon then
             local icon = ctx.icon(row, cfg.Icon, 16, theme.TextMuted)
             if icon then
-                icon.Position = UDim2.new(0, geo.RowPad, 0.5, -8)
+                if cfg.Inline and el.Button and el.Button.Text == "" then
+                    icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                    icon.Position = UDim2.fromScale(0.5, 0.5)
+                else
+                    icon.Position = UDim2.new(0, geo.RowPad, 0.5, -8)
+                end
                 icon.ZIndex = 8
                 if label ~= el.Button and label ~= row then
                     label.Position += UDim2.fromOffset(22, 0)
@@ -68,10 +69,59 @@ return function(ctx, modules)
             end
         end
         if section._isRow or el.Type == "Row" then return end
+        local slots = {}
+        local labelSize = label and label.Size
+        local labelWidth = 0
+        local function align()
+            if not row.Parent then return end
+            local offset = geo.RowPad
+            local available = row.AbsoluteSize.X / math.max(0.01, state.scale or 1)
+            local secondLine = false
+            if el.Track then
+                local space = 0
+                for _, frame in ipairs(slots) do
+                    if frame.Visible then space += frame.Size.X.Offset + 8 end
+                end
+                local inset = offset + el.Track.Size.X.Offset + geo.ControlGap
+                local minimum = math.min(labelWidth, 90) + label.Position.X.Offset
+                secondLine = space > 0 and available > 0 and available < inset + space + minimum
+                local height = geo.RowH + (secondLine and geo.ChipH + 5 or 0)
+                if row.Size.Y.Offset ~= height then
+                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, height)
+                end
+                el.Track.Position = UDim2.new(1, -geo.RowPad, 0, geo.RowH / 2)
+                label.Position = UDim2.fromOffset(label.Position.X.Offset, geo.RowH / 2)
+                el.HitTarget.Size = UDim2.new(1, 0, 0, geo.RowH)
+                if not secondLine then offset = inset end
+            elseif label == row then
+                offset = 0
+            end
+            for _, frame in ipairs(slots) do
+                if not frame.Visible then continue end
+                frame.Position = secondLine and UDim2.new(1, -offset, 0, geo.RowH + 11)
+                    or UDim2.new(1, -offset, 0.5, 0)
+                offset += frame.Size.X.Offset + 8
+            end
+            if el.Button then
+                el.Button.Size = UDim2.new(1, -math.max(0, offset - geo.RowPad), 1, 0)
+            elseif label == row then
+                local pad = row:FindFirstChildOfClass("UIPadding")
+                if pad then
+                    pad.PaddingTop, pad.PaddingBottom = UDim.new(), UDim.new()
+                end
+                row.Size = UDim2.new(1, 0, 0, 36)
+                row.AutomaticSize = Enum.AutomaticSize.None
+                row.TextYAlignment = Enum.TextYAlignment.Center
+                row.TextTruncate = Enum.TextTruncate.AtEnd
+            elseif label then
+                local reserve = secondLine and labelSize.X.Offset or math.min(labelSize.X.Offset, -offset - label.Position.X.Offset)
+                label.Size = UDim2.new(labelSize.X.Scale, reserve, labelSize.Y.Scale, labelSize.Y.Offset)
+            end
+        end
         local function attach(kind, a, b)
             local options = arguments(a, b)
-            local slot = { Rows = row, _parent = section, _isRow = true, Frame = row }
-            local width = options.Width or (kind == "ColorPicker" and 48 or kind == "Keybind" and 64 or 92)
+            local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
+            local width = options.Width or (kind == "ColorPicker" and 30 or kind == "Keybind" and 40 or 92)
             options.Text, options.Width, options.Inline = options.Text or "", width, true
             if kind == "Keybind" and options.SyncToggleState then
                 options.Mode = "Toggle"
@@ -84,19 +134,28 @@ return function(ctx, modules)
             local child = factories[kind](slot, options)
             extend(slot, child, options)
             local frame = child._row
-            local offset = el._space or (el.Type == "Toggle" and geo.SwitchW + 16 or el.Type == "Checkbox" and geo.SwitchH + 16 or 0)
-            frame.AnchorPoint, frame.Position = Vector2.new(1, 0.5), UDim2.new(1, -offset, 0.5, 0)
+            frame.AnchorPoint = Vector2.new(1, 0.5)
+            frame.Size = UDim2.fromOffset(width, kind == "ColorPicker" and 30 or geo.ChipH)
             frame.ZIndex = 15
-            el._space = offset + width + 4
-            if el.Button then
-                el.Button.Size = UDim2.new(1, -el._space, 1, 0)
-            elseif label and label ~= row then
-                label.Size -= UDim2.fromOffset(width + 4, 0)
-            elseif label then
-                row.Size = UDim2.new(1, 0, 0, geo.RowH)
-                row.AutomaticSize = Enum.AutomaticSize.None
-                row.TextYAlignment = Enum.TextYAlignment.Center
+            if el.Track and #slots == 0 then
+                local function measure()
+                    labelWidth = ctx.measureText(label.Text, label.TextSize, label.FontFace)
+                    align()
+                end
+                row:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
+                label:GetPropertyChangedSignal("Text"):Connect(measure)
+                measure()
             end
+            table.insert(slots, frame)
+            frame:GetPropertyChangedSignal("Visible"):Connect(align)
+            frame:GetPropertyChangedSignal("Size"):Connect(align)
+            frame.Destroying:Once(function()
+                local index = table.find(slots, frame)
+                if index then table.remove(slots, index) end
+                align()
+            end)
+            ctx.disableRowHover(row)
+            align()
             if options.SyncToggleState then
                 local function sync()
                     child.Active = el.Value == true
@@ -115,7 +174,7 @@ return function(ctx, modules)
             options = options or {}
             if ctx.panel then
                 local menu = ctx.owner:ContextMenu(nil, { Width = options.Width or 252 })
-                local gear = attach("Button", { Text = "", Width = 40, Icon = "settings", Callback = function()
+                local gear = attach("Button", { Text = "", Width = 28, Icon = "settings", Callback = function()
                     menu:Toggle()
                 end })
                 menu.Gear = gear
@@ -127,7 +186,7 @@ return function(ctx, modules)
             function group:Close() self:SetVisible(false) end
             function group:ToggleOpen() self:SetVisible(not self.Visible) end
             group:SetVisible(false)
-            attach("Button", { Text = "", Icon = "settings", Width = 40, Callback = function()
+            attach("Button", { Text = "", Icon = "settings", Width = 28, Callback = function()
                 group:SetVisible(not group.Visible)
             end })
             row.Destroying:Once(function() group:Destroy() end)

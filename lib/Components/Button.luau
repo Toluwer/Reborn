@@ -10,6 +10,7 @@ return function(ctx)
         cfg = cfg or {}
         local primary = cfg.Primary and true or false
         local btext = tostring(cfg.Text or "Button")
+        local plain = cfg.Inline and cfg.Icon and btext == ""
         local wUD = ctx.toWidth(cfg.Width, UDim.new(1, 0))
         if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
             wUD = UDim.new(0, math.max(46, ctx.rnd(ctx.measureText(btext, 14, F.Semibold)) + 28))
@@ -25,7 +26,7 @@ return function(ctx)
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundColor3 = primary and theme.Accent or theme.Overlay,
-            BackgroundTransparency = 0,
+            BackgroundTransparency = plain and 1 or 0,
             Text = btext,
             FontFace = F.Semibold,
             TextSize = 14,
@@ -37,9 +38,10 @@ return function(ctx)
             Parent = shell,
         })
         ctx.corner(btn, GEO.RowRadius)
-        ctx.padding(btn, 0, 14, 0, 14)
-        local disabled, hovered, pressed = false, false, false
+        if not plain then ctx.padding(btn, 0, 14, 0, 14) end
+        local disabled, hovered, pressed, selected = false, false, false, false
         local function render(immediate)
+            if plain then return end
             local base = primary and theme.Accent or theme.Overlay
             local hover = primary and theme.AccentHover or theme.RowHover
             local active = not disabled and hovered
@@ -49,6 +51,7 @@ return function(ctx)
             end
             local foreground = primary and ctx.foreground(background)
                 or ((active or pressed) and not disabled and theme.Text or theme.TextMuted)
+            if selected then foreground = theme.AccentText end
             if cfg.Risky then foreground = theme.Error end
             local properties = {
                 BackgroundColor3 = background,
@@ -65,7 +68,7 @@ return function(ctx)
                 tween(btn, pressed and 0.07 or 0.13, properties)
             end
         end
-        if primary then theme:Watch(btn, function() render(true) end) end
+        theme:Watch(btn, function() render(true) end)
         btn.MouseEnter:Connect(function()
             hovered = true
             render(false)
@@ -107,6 +110,10 @@ return function(ctx)
         end)
         ctx.registerSearch(shell, btext, section)
         local b = { Button = btn }
+        function b:SetSelected(value)
+            selected = value == true
+            render(true)
+        end
         function b:SetText(text) self:Set(text) end
         function b:Set(text)
             btext = tostring(text)

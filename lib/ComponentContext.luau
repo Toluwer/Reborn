@@ -10,14 +10,14 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     local rowStates = setmetatable({}, { __mode = "k" })
 
     local function renderRow(face, state, immediate)
-        local color = state.hovered and not state.disabled and theme.RowHover or theme.Overlay
+        local color = state.hovered and not state.still and not state.disabled and theme.RowHover or theme.Overlay
         if immediate then
             killTween(face, "BackgroundColor3")
             face.BackgroundColor3 = color
         else
             tween(face, 0.12, { BackgroundColor3 = color })
         end
-        face.BackgroundTransparency = state.disabled and 0.3 or 0
+        face.BackgroundTransparency = state.inline and 1 or state.disabled and 0.3 or 0
     end
 
     local function setRowDim(row, face, disabled)
@@ -43,13 +43,17 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             Parent = row,
         })
         corner(face, GEO.RowRadius)
-        local rowState = { hovered = false, disabled = false }
+        local rowState = { hovered = false, disabled = false, inline = section.Inline, face = face }
+        if section.Inline then face.BackgroundTransparency = 1 end
         rowStates[row] = rowState
+        if section.Inline then return row, face end
         row.MouseEnter:Connect(function()
+            if rowState.still then return end
             rowState.hovered = true
             renderRow(face, rowState, false)
         end)
         row.MouseLeave:Connect(function()
+            if rowState.still then return end
             rowState.hovered = false
             renderRow(face, rowState, false)
         end)
@@ -184,6 +188,12 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         fade = Core.fade,
         list = Core.list,
         makeRow = makeRow,
+        disableRowHover = function(row)
+            local style = rowStates[row]
+            if not style then return end
+            style.still = true
+            renderRow(style.face, style, true)
+        end,
         measureText = Core.measureText,
         mountPop = popovers.Mount,
         nextOrder = Core.nextOrder,

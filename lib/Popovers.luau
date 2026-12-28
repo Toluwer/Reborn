@@ -62,32 +62,22 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
     local function mountPop(row, pop, popH, popW, alignRight)
         local scale = state.rootScale or state.scale or 1
         local innerScale = math.max(0.01, state.contentScale or 1)
-        local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
-        local wp = windowFrame.AbsolutePosition / scale
-        local wb = wp.Y + windowFrame.AbsoluteSize.Y / scale
-        local topMin = wp.Y + GEO.Header * innerScale + 8
-        local viewport = viewportBounds and viewportBounds()
-        if viewport then
-            topMin = 8
-            wb = viewport.Y
-            popW = math.min(popW, math.max(1, (viewport.X - 16) / innerScale))
-        end
-        local drawnWidth = popW * innerScale
-        local drawnHeight = popH * innerScale
-        local capH = wb - 8 - topMin
-        if capH > 0 and drawnHeight > capH then
-            drawnHeight = capH
-            popH = drawnHeight / innerScale
-        end
-        local x = alignRight and (rp.X + rs.X - GEO.RowPad * innerScale - drawnWidth) or rp.X
-        local y = rp.Y + rs.Y + 6 * innerScale
-        if y + drawnHeight > wb - 8 then
-            y = math.max(topMin, rp.Y - drawnHeight - 6 * innerScale)
-        end
-        if viewport then
-            x = math.clamp(x, 8, math.max(8, viewport.X - drawnWidth - 8))
-            y = math.clamp(y, topMin, math.max(topMin, wb - drawnHeight - 8))
-        end
+        local origin = gui.AbsolutePosition
+        local rp = (row.AbsolutePosition - origin) / scale
+        local rs = row.AbsoluteSize / scale
+        local bounds = viewportBounds and viewportBounds() or gui.AbsoluteSize / scale
+        local gap = 6 * innerScale
+        local above = rp.Y - gap - 8
+        local below = bounds.Y - 8 - rp.Y - rs.Y - gap
+        local opensUp = below < popH * innerScale and above > below
+        popW = math.min(popW, math.max(1, (bounds.X - 16) / innerScale))
+        popH = math.min(popH, math.max(1, math.max(above, below) / innerScale))
+        local drawnWidth, drawnHeight = popW * innerScale, popH * innerScale
+        local inset = rs.X > GEO.RowH * innerScale and GEO.RowPad * innerScale or 0
+        local x = alignRight and rp.X + rs.X - inset - drawnWidth or rp.X
+        local y = opensUp and rp.Y - gap - drawnHeight or rp.Y + rs.Y + gap
+        x = math.clamp(x, 8, math.max(8, bounds.X - drawnWidth - 8))
+        y = math.clamp(y, 8, math.max(8, bounds.Y - drawnHeight - 8))
         pop.Parent = gui
         pop.ZIndex = 45
         pop.AnchorPoint = Vector2.new(0, 0)
@@ -99,7 +89,7 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
             popupScale.Parent = pop
         end
         popupScale.Scale = innerScale
-        return x, y, drawnHeight
+        return x, y, drawnHeight, opensUp
     end
 
     local function trackTabScroll(tab)
@@ -115,11 +105,12 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
                 closeAll()
                 return
             end
-            local wp = windowFrame.AbsolutePosition
+            local wp = windowFrame.AbsolutePosition - gui.AbsolutePosition
             local wb = wp.Y + windowFrame.AbsoluteSize.Y
             local topMin = wp.Y + GEO.Header + 8
             for i = #open, 1, -1 do
                 local p = open[i]
+                if not p.row:IsDescendantOf(scroller) then continue end
                 local pos = p.pop.Position
                 local ny = pos.Y.Offset - d
                 local pb = ny + (p.popH or 0)

@@ -56,9 +56,10 @@ return function(context, tabsHolder, content, popovers)
             Text = titleText,
             Parent = head,
         })
+        local headingIcon = options.Icon and icon(head, options.Icon, 16, theme.TextMuted)
+        local updateBadge
         if badge then
             local btext = tostring(badge)
-            local titleW = math.ceil(measureText(titleText, 13, F.Semibold))
             local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
             local bd = New("TextLabel", {
                 AnchorPoint = Vector2.new(0, 0.5),
@@ -74,19 +75,20 @@ return function(context, tabsHolder, content, popovers)
             corner(bd, 4)
             theme:Bind(bd, "TextColor3", "AccentText")
             padding(bd, 0, 5, 0, 5)
-            local function layoutHeading()
-                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
+            updateBadge = function()
+                local left = title.Position.X.Offset
+                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - 30)
                 local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                 local gap = badgeWidth >= 16 and 8 or 0
                 bd.Visible = gap > 0
                 local available = math.max(0, width - (gap > 0 and badgeWidth + gap or 0))
-                local titleWidth = math.min(titleW, available)
+                local titleWidth = math.min(math.ceil(title.TextBounds.X / (state.scale or 1)), available)
                 title.Size = UDim2.new(0, available, 1, 0)
                 bd.Size = UDim2.fromOffset(badgeWidth, 16)
-                bd.Position = UDim2.new(0, 2 + titleWidth + gap, 0.5, 0)
+                bd.Position = UDim2.new(0, left + titleWidth + gap, 0.5, 0)
             end
-            head:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeading)
-            layoutHeading()
+            head:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateBadge)
+            title:GetPropertyChangedSignal("TextBounds"):Connect(updateBadge)
         end
 
         local sectionInset = 8
@@ -131,6 +133,28 @@ return function(context, tabsHolder, content, popovers)
         end
 
         local section = { Frame = sec, Rows = rows, Body = body, Header = head, _tab = tab, Collapsed = false }
+        function section:_layoutHeader(floating)
+            local inset = floating and 0 or 2
+            local size = floating and 20 or 16
+            local arrow = floating and 22 or 16
+            head.Size = UDim2.new(1, 0, 0, floating and 26 or GEO.SectionHeadH)
+            if headingIcon then
+                headingIcon.Size = UDim2.fromOffset(size, size)
+                headingIcon.AnchorPoint = Vector2.new(0, 0.5)
+                headingIcon.Position = UDim2.new(0, inset, 0.5, 0)
+                inset += size + (floating and 9 or 6)
+            end
+            title.Position = UDim2.fromOffset(inset, 0)
+            title.Size = UDim2.new(1, -inset - arrow - 8, 1, 0)
+            title.TextSize = floating and 16 or 13
+            local indicator = chevron or chevronFallback
+            indicator.AnchorPoint = Vector2.new(1, 0.5)
+            indicator.Size = UDim2.fromOffset(arrow, arrow)
+            indicator.Position = UDim2.fromScale(1, 0.5)
+            if chevronFallback then chevronFallback.TextSize = arrow end
+            if updateBadge then updateBadge() end
+        end
+        section:_layoutHeader(false)
         table.insert(state.sections, section)
 
         local function contentHeight()
@@ -164,6 +188,7 @@ return function(context, tabsHolder, content, popovers)
                 completed(animation, function()
                     if generation ~= sectionAnimationGeneration or not body.Parent then return end
                     sectionAnimating = false
+                    body.Visible = not section.Collapsed
                     local finalHeight = section.Collapsed and 0 or contentHeight()
                     local finalTarget = UDim2.new(1, 0, 0, finalHeight)
                     if body.Size ~= finalTarget then
@@ -175,6 +200,7 @@ return function(context, tabsHolder, content, popovers)
                 sectionAnimating = false
                 killTween(body, "Size")
                 killTween(body, "GroupTransparency")
+                body.Visible = not section.Collapsed
                 body.GroupTransparency = section.Collapsed and 1 or 0
                 body.Size = target
             end
@@ -187,6 +213,7 @@ return function(context, tabsHolder, content, popovers)
             self.Collapsed = collapsed
             closeAllPops()
             context.input.Cancel()
+            if not collapsed then body.Visible = true end
             rows.Interactable = not collapsed
             if chevron then
                 if immediate then
@@ -219,6 +246,7 @@ return function(context, tabsHolder, content, popovers)
         end
 
         head.Activated:Connect(function()
+            if section._dragged then return end
             section:ToggleCollapsed()
         end)
         head.MouseEnter:Connect(function()
@@ -347,14 +375,26 @@ return function(context, tabsHolder, content, popovers)
         })
         corner(btn, 6)
         local ic = iconName and icon(btn, iconName, 16, theme.TextMuted)
-        if ic then
-            ic.AnchorPoint = Vector2.new(0, 0.5)
-            ic.Position = UDim2.new(0, -26, 0.5, 0)
-            ic.ZIndex = 2
-            padding(btn, 0, 12, 0, 38)
-        else
-            padding(btn, 0, 12, 0, 12)
+        if ic then ic.ZIndex = 2 end
+        local inset = padding(btn, 0, 12, 0, ic and 38 or 12)
+        local function layoutTab(compact)
+            local text = tostring(name or "Tab")
+            if compact then
+                local stop = utf8.offset(text, 2)
+                text = ic and "" or text:sub(1, stop and stop - 1 or -1)
+            end
+            btn.Text = text
+            btn.TextXAlignment = compact and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+            inset.PaddingLeft = UDim.new(0, compact and 0 or ic and 38 or 12)
+            inset.PaddingRight = UDim.new(0, compact and 0 or 12)
+            if ic then
+                ic.AnchorPoint = Vector2.new(0.5, 0.5)
+                ic.Position = compact and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, -18, 0.5, 0)
+                local size = compact and 18 or 16
+                ic.Size = UDim2.fromOffset(size, size)
+            end
         end
+        layoutTab(false)
 
         local scroller = New("ScrollingFrame", {
             Size = UDim2.new(1, 0, 1, 0),
@@ -385,6 +425,7 @@ return function(context, tabsHolder, content, popovers)
             Name = name,
             Button = btn,
             Icon = ic,
+            _layoutTab = layoutTab,
             Page = page,
             _scroller = scroller,
             _index = #state.tabs + 1,
@@ -445,6 +486,25 @@ return function(context, tabsHolder, content, popovers)
             switchTab(tab)
         end
 
+        local empty
+        function tab._searchLayout(query, matches)
+            local any = matches[page]
+            if tab.Columns then
+                local left, right = tab.Columns[1], tab.Columns[2]
+                any = matches[left] or matches[right]
+                local center = query ~= "" and any and not (matches[left] and matches[right])
+                left.Position = center and UDim2.new(0.25, GEO.GridGap / 4, 0, 0) or UDim2.new()
+                right.Position = center and left.Position or UDim2.new(0.5, GEO.GridGap / 2, 0, 0)
+            end
+            if query ~= "" and not any and not empty then
+                empty = New("TextLabel", {
+                    Name = "NoResults", Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1,
+                    Text = "No matches in this tab", TextSize = 14, FontFace = F.Medium,
+                    TextColor3 = theme:Slot("TextMuted"), Parent = page,
+                })
+            end
+            if empty then empty.Visible = query ~= "" and not any end
+        end
         function tab:SetColumns(n)
             if n ~= 2 then return end
             if tab.Columns then return end

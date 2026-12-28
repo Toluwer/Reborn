@@ -21,7 +21,7 @@ return function(window, ctx, ui, config)
         local maximum = frame.Size.X.Offset - (config.MinContainerWidth or 275)
         local minimum = config.MinSidebarWidth or 112
         if compact then
-            width = config.SidebarCompactWidth or 60
+            width = math.max(54, config.SidebarCompactWidth or 60)
         else
             width = math.clamp(value, minimum, math.max(minimum, maximum))
             full = width
@@ -36,7 +36,9 @@ return function(window, ctx, ui, config)
         self.IsSidebarCompacted = value == true
         self:SetSidebarWidth(full)
         for _, tab in ipairs(state.tabs) do
-            tab.Button.Text = value and (tab.Icon and "" or tab.Name:sub(1, 1)) or tab.Name
+            tab.Compact = self.IsSidebarCompacted
+            tab:SetTooltip(tab.Description)
+            tab._layoutTab(tab.Compact)
         end
         self:SetFooter(footer.Text)
     end
@@ -105,14 +107,62 @@ return function(window, ctx, ui, config)
         end
     end
     if config.GlobalSearch and not config.DisableSearch then
-        local field = ctx.New("TextBox", {
-            Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-            Size = UDim2.new(0, config.SearchbarSize or 142, 0, 24), BackgroundColor3 = theme:Slot("Overlay"),
-            Text = "", TextSize = 13, FontFace = ctx.F.Regular, PlaceholderText = "Search", ClearTextOnFocus = false,
-            TextColor3 = theme:Slot("Text"), BorderSizePixel = 0, Parent = ui.title.Parent,
+        local title, zone = ui.title, ui.title.Parent
+        local container = ctx.New("Frame", {
+            Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),
+            BorderSizePixel = 0, ZIndex = 3, Active = true, Parent = zone.Parent,
         })
-        ctx.corner(field, geo.ControlRadius)
-        field:GetPropertyChangedSignal("Text"):Connect(function() window:Search(field.Text) end)
+        ctx.corner(container, 7)
+        local outline = ctx.New("UIStroke", { Transparency = 0.86, Parent = container })
+        local glyph = ctx.icon(container, "search", 14, theme.Text)
+        if glyph then glyph.Position = UDim2.new(0, 9, 0.5, -7) end
+        local field = ctx.New("TextBox", {
+            Name = "Query", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            Text = "", TextSize = 13, FontFace = ctx.F.Medium, TextXAlignment = Enum.TextXAlignment.Left,
+            PlaceholderText = "Search", ClearTextOnFocus = false, ClipsDescendants = true, ZIndex = 2, Parent = container,
+        })
+        local pad = ctx.padding(field, 0, 9, 0, glyph and 30 or 10)
+        local reset = ctx.New("TextButton", {
+            Name = "Clear", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5),
+            Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, AutoButtonColor = false,
+            Text = "", Visible = false, ZIndex = 3, Parent = container,
+        })
+        local x = ctx.icon(reset, "x", 14, theme.Text)
+        if x then x.Position = UDim2.fromOffset(6, 6) else reset.Text = "x" end
+        local function palette()
+            local ink = ctx.foreground(theme.Surface)
+            local base = ink == Color3.new(1, 1, 1) and Color3.fromRGB(31, 31, 31) or Color3.fromRGB(238, 238, 238)
+            container.BackgroundColor3 = base
+            container.BackgroundTransparency = ctx.backgroundHost:GetAttribute("HasBackground") and 0.22 or 0
+            outline.Color = ink
+            field.TextColor3 = ink
+            field.PlaceholderColor3 = base:Lerp(ink, 0.79)
+            if glyph then glyph.ImageColor3 = field.PlaceholderColor3 end
+            if x then x.ImageColor3 = field.PlaceholderColor3 else reset.TextColor3 = ink end
+        end
+        theme:Watch(container, palette)
+        ctx.backgroundHost:GetAttributeChangedSignal("HasBackground"):Connect(palette)
+        palette()
+        title.AutomaticSize = Enum.AutomaticSize.None
+        title.TextTruncate = Enum.TextTruncate.AtEnd
+        local function resize()
+            local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1)) - title.Position.X.Offset
+            local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
+            container.Visible = available >= 165
+            container.Size = UDim2.fromOffset(width, 26)
+            title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
+        end
+        zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+        resize()
+        field.Focused:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.52 }) end)
+        field.FocusLost:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.86 }) end)
+        reset.Activated:Connect(function() field.Text = "" end)
+        field:GetPropertyChangedSignal("Text"):Connect(function()
+            reset.Visible = field.Text ~= ""
+            pad.PaddingRight = UDim.new(0, reset.Visible and 26 or 9)
+            if window.SearchText ~= field.Text then window:Search(field.Text) end
+        end)
         window.SearchBox = field
     end
     window:SetFooter(config.Footer)

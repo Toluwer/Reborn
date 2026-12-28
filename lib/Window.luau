@@ -443,7 +443,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local highlight = New("Frame", {
                 Position = UDim2.fromOffset(-extension, 0),
                 Size = UDim2.new(1, extension, 1, extension),
-                BackgroundColor3 = isClose and theme.Error or theme.RowHover,
+                BackgroundColor3 = theme:Slot(isClose and "Error" or "Text"),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 Parent = b,
@@ -459,7 +459,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             ic.ZIndex = 2
             b.MouseEnter:Connect(function()
                 tween(ic, 0.1, { ImageColor3 = isClose and Color3.new(1, 1, 1) or theme.Text })
-                tween(highlight, 0.1, { BackgroundTransparency = 0 })
+                tween(highlight, 0.1, { BackgroundTransparency = isClose and 0 or 0.88 })
             end)
             b.MouseLeave:Connect(function()
                 tween(ic, 0.1, { ImageColor3 = theme.TextFaint })
@@ -701,6 +701,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local button = tab.Button
             local width = math.max(84, math.min(220,
                 math.ceil(measureText(tostring(tab.Name or "Tab"), 16, F.Semibold)) + 36))
+            tab.Compact = false
+            tab:SetTooltip(tab.Description)
+            button.Text = tostring(tab.Name or "Tab")
             button.Size = UDim2.fromOffset(width, 40)
             button.TextSize = 16
             button.ZIndex = 4
@@ -724,6 +727,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function applyMobileLayout()
+            Window.IsSidebarCompacted = false
             header.Visible = false
             mobileHeader.Visible = true
             bodyGroup.Position = UDim2.fromOffset(0, 60)
@@ -2003,6 +2007,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         function Window:Search(q)
             self.SearchText = tostring(q or "")
+            if self.SearchBox and self.SearchBox.Text ~= self.SearchText then
+                self.SearchBox.Text = self.SearchText
+            end
             applyFilter(q)
             if config.GlobalSearch then
                 if self.SearchText == "" then
@@ -2011,7 +2018,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 else
                     state.beforeSearch = state.beforeSearch or state.activeTab
                     for _, section in ipairs(state.sections) do
-                        if section.Frame.Visible and section._tab then section._tab:Select() break end
+                        if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
+                            section._tab:Select()
+                            section._tab._scroller.CanvasPosition = Vector2.zero
+                            break
+                        end
                     end
                 end
             end
@@ -2236,7 +2247,25 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             root = root, sidebar = sidebar, tabs = tabScroller, content = content, title = titleLbl,
             divider = sidebarDivider, order = gui.DisplayOrder, corners = { winCorner, faceCorner },
         }, config)
-        Window.AddTab, Window.AddCustomTab, Window.AddKeyTab = Window.Tab, Window.Tab, Window.Tab
+        Window.AddTab, Window.AddCustomTab = Window.Tab, Window.Tab
+        function Window:AddKeyTab(name, icon)
+            local tab = self:Tab(name, icon)
+            local width = type(name) == "table" and tonumber(name.MaxWidth) or 300
+            tab.Page.AnchorPoint = Vector2.new(0.5, 0)
+            local function center()
+                local free = tab._scroller.AbsoluteSize.Y - tab.Page.AbsoluteSize.Y
+                local y = math.max(0, math.floor(free / (2 * state.scale)))
+                tab.Page.Position = UDim2.new(0.5, 0, 0, y)
+            end
+            tab.Page:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
+            tab._scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
+            center()
+            tab._pageList.Padding = UDim.new(0, 14)
+            New("UISizeConstraint", {
+                MaxSize = Vector2.new(width + GEO.ContentPadS * 2, math.huge), Parent = tab.Page,
+            })
+            return tab
+        end
         Window.ChangeTitle = Window.SetTitle
         Window.OnUnload = Window.AddCleanup
         self.Window, self.Toggles, self.Options, self.Cursor = Window, state.toggles, Window.Controls, Window.Cursor

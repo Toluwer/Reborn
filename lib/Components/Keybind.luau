@@ -76,12 +76,27 @@ return function(ctx)
             ZIndex = 2,
             Parent = chip,
         })
+        if cfg.Inline then
+            chip.Position = UDim2.fromScale(1, 0.5)
+            mobileToggle.Size = UDim2.fromScale(1, 1)
+            mobileToggle.Position = chip.Position
+        end
+        local function displayName(name)
+            return (name:gsub("Left%s*Control", "Ctrl"):gsub("Right%s*Control", "RCtrl")
+                :gsub("Left%s*Shift", "Shift"):gsub("Right%s*Shift", "RShift")
+                :gsub("Left%s*Alt", "Alt"):gsub("Right%s*Alt", "RAlt"))
+        end
         local desiredWidth = GEO.ChipMinW
         local measureVersion = 0
         local destroyed = false
         local function fitChip()
             if destroyed or not row.Parent then return end
-            if cfg.Inline then lbl.Visible = false end
+            if cfg.Inline then
+                lbl.Visible = false
+                local width = state.deviceMode == "mobile" and 40 or math.min(desiredWidth, 96)
+                local size = UDim2.fromOffset(math.max(cfg.Width, width), GEO.ChipH)
+                if row.Size ~= size then row.Size = size end
+            end
             if state.deviceMode == "mobile" and state.mobileGui then
                 chip.Visible = false
                 lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 114), 0, 18)
@@ -90,7 +105,7 @@ return function(ctx)
             end
             local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
             local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
-            local width = cfg.Inline and available or math.min(desiredWidth, limit)
+            local width = cfg.Inline and row.Size.X.Offset or math.min(desiredWidth, limit)
             chip.Size = UDim2.fromOffset(width, GEO.ChipH)
             chip.Visible = width > 0
             lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
@@ -145,7 +160,7 @@ return function(ctx)
         end
         local initial, code, mouse, modifiers = parse(cfg.Value)
         initial = initial or "None"
-        txt.Text = initial
+        txt.Text = displayName(initial)
         local kb = {
             Name = initial,
             KeyCode = nil,
@@ -165,8 +180,8 @@ return function(ctx)
         end)
         local function renderChip(immediate)
             local listening = state.listening == kb and not disabled
-            local color = not disabled and (listening and theme.RowHover or hovered and theme.Overlay) or theme.Chip
-            local foreground = listening and theme.Text or not disabled and hovered and theme.Text or theme.TextMuted
+            local color = not disabled and (listening and theme.RowHover or hovered and not cfg.Inline and theme.Overlay) or theme.Chip
+            local foreground = (listening or hovered and not disabled and not cfg.Inline) and theme.Text or theme.TextMuted
             if immediate or state.motion == false or state.animations and state.animations.KeyPicker == false then
                 killTween(chip, "BackgroundColor3")
                 killTween(txt, "TextColor3")
@@ -209,7 +224,7 @@ return function(ctx)
             kb._commit = commitBind
             kb._chip = chip
             kb._prev = txt.Text
-            txt.Text = "Press key"
+            txt.Text = cfg.Inline and "..." or "Press key"
             renderChip(false)
         end
 
@@ -493,7 +508,7 @@ return function(ctx)
             local value, nextCode, nextMouse, held = parse(name)
             if not value then return false end
             if state.listening == kb then cancelListen() end
-            self.Name, self.Value, txt.Text = value, value, value
+            self.Name, self.Value, txt.Text = value, value, displayName(value)
             self.KeyCode, self.UserInputType, self.Modifiers = nextCode, nextMouse, held
             self.Active = false
             renderMobileButton()

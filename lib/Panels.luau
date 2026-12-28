@@ -46,17 +46,22 @@ return function(window, ctx, root)
     end
     ctx.panel = panel
 
-    local function draggable(frame, handle)
+    local function draggable(frame, handle, section)
         handle.Active = true
-        handle.InputBegan:Connect(function(input)
+        return handle.InputBegan:Connect(function(input)
+            if section then section._dragged = false end
             local origin, start = frame.Position, input.Position
             ctx.input.Begin(frame, input, function(movement)
                 local delta = (movement.Position - start) / (ctx.state.rootScale or 1)
+                if section then
+                    if not section._dragged and delta.Magnitude < 4 then return end
+                    section._dragged = true
+                end
                 frame.Position = origin + UDim2.fromOffset(delta.X, delta.Y)
             end)
         end)
     end
-    function window:MakeDraggable(frame, handle) draggable(frame, handle or frame) end
+    function window:MakeDraggable(frame, handle, section) return draggable(frame, handle or frame, section) end
     function window:DraggableMenu(title, options)
         local menu = panel(options or {})
         menu.Header = menu:Label({ Text = title, Size = 15 })
@@ -136,6 +141,13 @@ return function(window, ctx, root)
             local scale = ctx.state.rootScale or 1
             local pos = (point or ctx.UserInputService:GetMouseLocation()) / scale
             local size = root.AbsoluteSize / scale
+            if self.Gear then
+                local gear = self.Gear._row
+                local at = (gear.AbsolutePosition - root.AbsolutePosition) / scale
+                local bottom = at.Y + gear.AbsoluteSize.Y / scale + 6
+                local y = bottom + self.Frame.Size.Y.Offset <= size.Y and bottom or at.Y - self.Frame.Size.Y.Offset - 6
+                pos = Vector2.new(at.X + gear.AbsoluteSize.X / scale - self.Width, y)
+            end
             self.Frame.Position = UDim2.fromOffset(math.clamp(pos.X, 0, math.max(0, size.X - self.Width)),
                 math.clamp(pos.Y, 0, math.max(0, size.Y - self.Frame.Size.Y.Offset)))
             self:SetVisible(true)

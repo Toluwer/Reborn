@@ -2,7 +2,7 @@ return function(ctx)
     local state = ctx.state
     function ctx.decorateSection(section, options)
         local original = section.Frame.Parent
-        local panel, dock
+        local panel, dock, drag
         function section:SetDescription(text)
             if not self.Description then
                 self.Description = self:Label("")
@@ -22,12 +22,13 @@ return function(ctx)
         function section:SetPoppedOut(value)
             if self.PoppedOut == value or not ctx.panel then return end
             self.PoppedOut = value
+            self:_layoutHeader(value)
             if value then
                 original = self.Frame.Parent
                 panel = ctx.panel({ Width = self.PopOutWidth or 300 })
                 panel.MaxHeight = self.PopOutHeight
                 self.Frame.Parent = panel.Rows
-                ctx.owner:MakeDraggable(panel.Frame, self.Header)
+                drag = ctx.owner:MakeDraggable(panel.Frame, self.Header, self)
                 dock = ctx.New("TextButton", {
                     Size = UDim2.new(1, 0, 0, 32), Text = "Dock " .. self.Title.Text, TextSize = 13,
                     BackgroundColor3 = ctx.theme.Overlay, TextColor3 = ctx.theme.TextMuted, BorderSizePixel = 0,
@@ -36,6 +37,8 @@ return function(ctx)
                 ctx.corner(dock, ctx.GEO.RowRadius)
                 dock.Activated:Connect(function() self:SetPoppedOut(false) end)
             elseif panel then
+                drag:Disconnect()
+                self._dragged = false
                 self.Frame.Parent = original
                 dock:Destroy()
                 panel:Destroy()
@@ -52,13 +55,7 @@ return function(ctx)
         if options.Collapsed then section:SetCollapsed(true, true) end
         if options.MaxHeight then section:SetMaxHeight(options.MaxHeight) end
         if options.Visible == false then section:SetVisible(false) end
-        if options.Icon then
-            local image = ctx.icon(section.Header, options.Icon, 14, ctx.theme.TextMuted)
-            if image then
-                image.Position = UDim2.new(0, 0, 0.5, -7)
-                section.Title.Position += UDim2.fromOffset(18, 0)
-            end
-        end
+
         section.AddDependencyGroupbox = section.DependencyBox
         function section:Show() self:SetVisible(true) end
         function section:Hide() self:SetVisible(false) end
@@ -66,7 +63,10 @@ return function(ctx)
 
     function ctx.decorateTab(tab)
         local tooltip = {}
-        function tab:SetTooltip(text) tooltip.Tooltip = text end
+        function tab:SetTooltip(text)
+            self.Description = text
+            tooltip.Tooltip = text or (self.Compact and self.Name or nil)
+        end
         if ctx.tipHover then ctx.tipHover(tab.Button, tooltip, { tab.Button }) end
         function tab:SetOrder(value) self.Button.LayoutOrder = value end
         function tab:SetVisible(value)
@@ -124,15 +124,18 @@ return function(ctx)
             if not self.Warning then
                 self.Warning = self:Section(info.Title or "Notice")
                 self.Warning:SetOrder(-100)
-                self.Warning.Label = self.Warning:Label({ Text = "", Risky = true })
+                self.Warning.Label = self.Warning:Label({ Text = "", Risky = info.Risky ~= false })
             end
             self.Warning.Label:Set(info.Text or info.Description or "")
             self.Warning:SetVisible(value ~= nil and value ~= false and info.Visible ~= false)
             return self.Warning
         end
         function tab:AddKeyBox(cfg)
-            local group = self:Section(cfg.Title or "Key")
-            if cfg.Description then group:Label(cfg.Description) end
+            local group = self:Section({ Name = cfg.Title or "Key", Icon = cfg.Icon or "key" })
+            if cfg.Description then
+                local description = group:Label(cfg.Description)
+                description.Label.TextColor3 = ctx.theme.Text
+            end
             local field = group:Input({ Text = cfg.Text or "Key", Placeholder = cfg.Placeholder, Value = cfg.Default })
             group:Button(cfg.ButtonText or "Submit", function()
                 if cfg.Callback then cfg.Callback(field.Text, field) end

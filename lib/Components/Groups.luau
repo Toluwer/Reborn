@@ -52,7 +52,7 @@ return function(ctx, factories)
             function page:Select()
                 for _, tab in ipairs(box.Tabs) do
                     tab:SetVisible(tab == self)
-                    tab.Button.Button.TextColor3 = tab == self and ctx.theme.AccentText or ctx.theme.TextMuted
+                    tab.Button:SetSelected(tab == self)
                 end
                 box.ActiveTab = self
             end

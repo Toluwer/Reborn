@@ -55,7 +55,7 @@ return function(ctx)
         corner(knob, GEO.Knob / 2)
 
         local value = cfg.Value and true or false
-        local tog = { Value = value }
+        local tog = { Value = value, Track = track, HitTarget = btn }
 
         local function render(fire, instant)
             local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset

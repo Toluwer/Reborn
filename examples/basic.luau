@@ -1,9 +1,9 @@
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
+local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau?t=" .. DateTime.now().UnixTimestampMillis))()
 
 local window = Reborn:CreateWindow({
     Title = "Reborn",
-    Size = Vector2.new(700, 490),
-    Footer = "Controls",
+    Size = Vector2.new(710, 530),
+    Footer = Reborn.Version,
     ToggleKeybind = "RightShift",
     AutoScale = true,
     GlobalSearch = true,
@@ -15,18 +15,18 @@ local window = Reborn:CreateWindow({
 
 local main = window:Tab("Controls", "sliders-horizontal")
 main:SetColumns(2)
-local general = main:Section("General")
-local enabled = general:Toggle("enabled", { Text = "Enabled", Value = true, Tooltip = "Show display options" })
+local general = main:Section({ Name = "General", Icon = "settings-2" })
+local enabled = general:Toggle("enabled", { Text = "Enabled", Value = true, Tooltip = "Show display controls" })
 enabled:AddKeyPicker("shortcut", { Text = "Enabled", Value = "E", SyncToggleState = true })
 local settings = enabled:AddSettings()
 settings:Checkbox("notify", { Text = "Notifications", Value = true, Callback = function(value)
     Reborn.NotificationsEnabled = value
 end })
 general:Input("nickname", { Text = "Name", MaxLength = 24, Placeholder = "Nickname" })
-general:Input("count", { Text = "Count", Numeric = true, AllowEmpty = false, Value = "10" })
+general:Input("count", { Text = "Count", Numeric = true, MaxLength = 5, AllowEmpty = false, Value = "10" })
 general:Divider("Selection")
 general:Dropdown("mode", {
-    Text = "Mode", Options = { "Standard", "Precise", "Automatic" },
+    Text = "Mode", Value = "Standard", Options = { "Standard", "Precise", "Automatic" },
     DisabledValues = { "Automatic" }, AllowNull = true,
 })
 general:Dropdown("days", {
@@ -39,33 +39,53 @@ general:Dropdown({ Text = "Team", SpecialType = "Team", AllowNull = true })
 
 local display = main:Section({ Name = "Display", Icon = "sun" })
 local controls = display:DependencyBox():SetupDependencies({ { enabled, true } })
-local meter = controls:ProgressBar({ Text = "Brightness", Value = 65 })
+local meter = controls:ProgressBar({ Text = "Level", Value = 65 })
 local brightness = controls:Slider("brightness", {
     Text = "Brightness", Value = 65, Rounding = 1, Suffix = "%", Tooltip = "Right-click to type a value",
     Callback = function(value) meter:Set(value) end,
 })
-controls:ColorPicker("highlight", { Text = "Highlight", Value = "#2C67C5", Transparency = 0.2 })
+local tint = controls:ColorPicker("highlight", {
+    Text = "Bar color", Value = window.Theme.Accent, Transparency = 0,
+    Callback = function(_, color, transparency)
+        meter:SetColor(color:Lerp(window.Theme.Overlay, transparency))
+    end,
+})
 local status = controls:Label("Preview")
-status:AddColorPicker("caption", { Value = "#FFFFFF", Callback = function(_, color)
+local caption = status:AddColorPicker("caption", { Value = status.Label.TextColor3, Callback = function(_, color)
     status.Label.TextColor3 = color
 end })
 local action = display:Keybind("action", {
-    Text = "Preview", Value = "LeftControl+K", Modifiers = true, Modes = { "Always", "Hold", "Toggle" },
-    MobileButton = true, MobileLabel = "Preview", Callback = function() window:Notify("Preview", "Action triggered") end,
+    Text = "Test shortcut", Value = "LeftControl+K", Modifiers = true, Modes = { "Always", "Hold", "Toggle" },
+    MobileButton = true, MobileLabel = "Test",
+    Callback = function(active)
+        if active ~= false then window:Notify("Shortcut pressed") end
+    end,
 })
 local actions = display:Row()
 actions:Button("Reset", function()
     enabled:Set(true)
     brightness:Set(65, true)
+    caption:Set(window.Theme.TextMuted, true)
+    tint:SetValueRGB(window.Theme.Accent, 0)
+    action:SetMode("Always")
     action:Set("LeftControl+K", true)
 end)
 actions:Button("Save", function()
     local ok, why = window:SaveConfig()
     window:Notify(ok and "Saved" or "Save failed", ok and window.Config:Current() or tostring(why))
 end)
-display:Button("Pop out", function() display:TogglePoppedOut() end)
+local detach
+detach = display:Button("Pop out", function()
+    display:TogglePoppedOut()
+end)
+display.Frame:GetPropertyChangedSignal("Parent"):Connect(function()
+    if display.Frame.Parent then detach:Set(display.PoppedOut and "Dock" or "Pop out") end
+end)
 local menu = window:ContextMenu(status.Label)
-menu:Button("Reset color", function() window:GetControl("caption"):Set("#FFFFFF", true) menu:Close() end)
+menu:Button("Reset color", function()
+    caption:Set(window.Theme.TextMuted, true)
+    menu:Close()
+end)
 
 local media = window:Tab("Media", "image")
 local scene = media:AddLeftGroupbox("3D preview")
@@ -151,9 +171,14 @@ view:Toggle({ Text = "Compact sidebar", Callback = function(v) window:SetCompact
 view:Slider({ Text = "Scale", Min = 75, Max = 125, Value = 100, Suffix = "%", Callback = function(v) window:SetDPIScale(v) end })
 view:Dropdown({ Text = "Alerts", Options = { "Right", "Left" }, Callback = function(v) window:SetNotifySide(v) end })
 
-local extras = window:AddKeyTab("Access", "key")
-extras:UpdateWarningBox({ Title = "Demo", Text = "Use 1234 to test the key box." })
-extras:AddKeyBox({ Title = "Access", Callback = function(value) window:Notify(value == "1234" and "Accepted" or "Invalid key") end })
+local access = window:AddKeyTab({ Name = "Access", Icon = "key", MaxWidth = 288 })
+access:AddKeyBox({
+    Title = "Access", Description = "Enter 1234 to try the key check.",
+    Text = "Key", Placeholder = "4 digits", ButtonText = "Check key",
+    Callback = function(value)
+        window:Notify(value == "1234" and "Key accepted" or "Invalid key")
+    end,
+})
 window:Appearance("Controls")
 local preferences = window:Tab("Settings", "settings")
 preferences:SetColumns(2)

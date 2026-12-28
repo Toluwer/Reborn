@@ -1476,9 +1476,10 @@ local createNavigation = (function()
                 Text = titleText,
                 Parent = head,
             })
+            local headingIcon = options.Icon and icon(head, options.Icon, 16, theme.TextMuted)
+            local updateBadge
             if badge then
                 local btext = tostring(badge)
-                local titleW = math.ceil(measureText(titleText, 13, F.Semibold))
                 local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
                 local bd = New("TextLabel", {
                     AnchorPoint = Vector2.new(0, 0.5),
@@ -1494,19 +1495,20 @@ local createNavigation = (function()
                 corner(bd, 4)
                 theme:Bind(bd, "TextColor3", "AccentText")
                 padding(bd, 0, 5, 0, 5)
-                local function layoutHeading()
-                    local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
+                updateBadge = function()
+                    local left = title.Position.X.Offset
+                    local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - 30)
                     local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                     local gap = badgeWidth >= 16 and 8 or 0
                     bd.Visible = gap > 0
                     local available = math.max(0, width - (gap > 0 and badgeWidth + gap or 0))
-                    local titleWidth = math.min(titleW, available)
+                    local titleWidth = math.min(math.ceil(title.TextBounds.X / (state.scale or 1)), available)
                     title.Size = UDim2.new(0, available, 1, 0)
                     bd.Size = UDim2.fromOffset(badgeWidth, 16)
-                    bd.Position = UDim2.new(0, 2 + titleWidth + gap, 0.5, 0)
+                    bd.Position = UDim2.new(0, left + titleWidth + gap, 0.5, 0)
                 end
-                head:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutHeading)
-                layoutHeading()
+                head:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateBadge)
+                title:GetPropertyChangedSignal("TextBounds"):Connect(updateBadge)
             end
 
             local sectionInset = 8
@@ -1551,6 +1553,28 @@ local createNavigation = (function()
             end
 
             local section = { Frame = sec, Rows = rows, Body = body, Header = head, _tab = tab, Collapsed = false }
+            function section:_layoutHeader(floating)
+                local inset = floating and 0 or 2
+                local size = floating and 20 or 16
+                local arrow = floating and 22 or 16
+                head.Size = UDim2.new(1, 0, 0, floating and 26 or GEO.SectionHeadH)
+                if headingIcon then
+                    headingIcon.Size = UDim2.fromOffset(size, size)
+                    headingIcon.AnchorPoint = Vector2.new(0, 0.5)
+                    headingIcon.Position = UDim2.new(0, inset, 0.5, 0)
+                    inset += size + (floating and 9 or 6)
+                end
+                title.Position = UDim2.fromOffset(inset, 0)
+                title.Size = UDim2.new(1, -inset - arrow - 8, 1, 0)
+                title.TextSize = floating and 16 or 13
+                local indicator = chevron or chevronFallback
+                indicator.AnchorPoint = Vector2.new(1, 0.5)
+                indicator.Size = UDim2.fromOffset(arrow, arrow)
+                indicator.Position = UDim2.fromScale(1, 0.5)
+                if chevronFallback then chevronFallback.TextSize = arrow end
+                if updateBadge then updateBadge() end
+            end
+            section:_layoutHeader(false)
             table.insert(state.sections, section)
 
             local function contentHeight()
@@ -1584,6 +1608,7 @@ local createNavigation = (function()
                     completed(animation, function()
                         if generation ~= sectionAnimationGeneration or not body.Parent then return end
                         sectionAnimating = false
+                        body.Visible = not section.Collapsed
                         local finalHeight = section.Collapsed and 0 or contentHeight()
                         local finalTarget = UDim2.new(1, 0, 0, finalHeight)
                         if body.Size ~= finalTarget then
@@ -1595,6 +1620,7 @@ local createNavigation = (function()
                     sectionAnimating = false
                     killTween(body, "Size")
                     killTween(body, "GroupTransparency")
+                    body.Visible = not section.Collapsed
                     body.GroupTransparency = section.Collapsed and 1 or 0
                     body.Size = target
                 end
@@ -1607,6 +1633,7 @@ local createNavigation = (function()
                 self.Collapsed = collapsed
                 closeAllPops()
                 context.input.Cancel()
+                if not collapsed then body.Visible = true end
                 rows.Interactable = not collapsed
                 if chevron then
                     if immediate then
@@ -1639,6 +1666,7 @@ local createNavigation = (function()
             end
 
             head.Activated:Connect(function()
+                if section._dragged then return end
                 section:ToggleCollapsed()
             end)
             head.MouseEnter:Connect(function()
@@ -1767,14 +1795,26 @@ local createNavigation = (function()
             })
             corner(btn, 6)
             local ic = iconName and icon(btn, iconName, 16, theme.TextMuted)
-            if ic then
-                ic.AnchorPoint = Vector2.new(0, 0.5)
-                ic.Position = UDim2.new(0, -26, 0.5, 0)
-                ic.ZIndex = 2
-                padding(btn, 0, 12, 0, 38)
-            else
-                padding(btn, 0, 12, 0, 12)
+            if ic then ic.ZIndex = 2 end
+            local inset = padding(btn, 0, 12, 0, ic and 38 or 12)
+            local function layoutTab(compact)
+                local text = tostring(name or "Tab")
+                if compact then
+                    local stop = utf8.offset(text, 2)
+                    text = ic and "" or text:sub(1, stop and stop - 1 or -1)
+                end
+                btn.Text = text
+                btn.TextXAlignment = compact and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+                inset.PaddingLeft = UDim.new(0, compact and 0 or ic and 38 or 12)
+                inset.PaddingRight = UDim.new(0, compact and 0 or 12)
+                if ic then
+                    ic.AnchorPoint = Vector2.new(0.5, 0.5)
+                    ic.Position = compact and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, -18, 0.5, 0)
+                    local size = compact and 18 or 16
+                    ic.Size = UDim2.fromOffset(size, size)
+                end
             end
+            layoutTab(false)
 
             local scroller = New("ScrollingFrame", {
                 Size = UDim2.new(1, 0, 1, 0),
@@ -1805,6 +1845,7 @@ local createNavigation = (function()
                 Name = name,
                 Button = btn,
                 Icon = ic,
+                _layoutTab = layoutTab,
                 Page = page,
                 _scroller = scroller,
                 _index = #state.tabs + 1,
@@ -1865,6 +1906,25 @@ local createNavigation = (function()
                 switchTab(tab)
             end
 
+            local empty
+            function tab._searchLayout(query, matches)
+                local any = matches[page]
+                if tab.Columns then
+                    local left, right = tab.Columns[1], tab.Columns[2]
+                    any = matches[left] or matches[right]
+                    local center = query ~= "" and any and not (matches[left] and matches[right])
+                    left.Position = center and UDim2.new(0.25, GEO.GridGap / 4, 0, 0) or UDim2.new()
+                    right.Position = center and left.Position or UDim2.new(0.5, GEO.GridGap / 2, 0, 0)
+                end
+                if query ~= "" and not any and not empty then
+                    empty = New("TextLabel", {
+                        Name = "NoResults", Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1,
+                        Text = "No matches in this tab", TextSize = 14, FontFace = F.Medium,
+                        TextColor3 = theme:Slot("TextMuted"), Parent = page,
+                    })
+                end
+                if empty then empty.Visible = query ~= "" and not any end
+            end
             function tab:SetColumns(n)
                 if n ~= 2 then return end
                 if tab.Columns then return end
@@ -1981,32 +2041,22 @@ local createPopovers = (function()
         local function mountPop(row, pop, popH, popW, alignRight)
             local scale = state.rootScale or state.scale or 1
             local innerScale = math.max(0.01, state.contentScale or 1)
-            local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
-            local wp = windowFrame.AbsolutePosition / scale
-            local wb = wp.Y + windowFrame.AbsoluteSize.Y / scale
-            local topMin = wp.Y + GEO.Header * innerScale + 8
-            local viewport = viewportBounds and viewportBounds()
-            if viewport then
-                topMin = 8
-                wb = viewport.Y
-                popW = math.min(popW, math.max(1, (viewport.X - 16) / innerScale))
-            end
-            local drawnWidth = popW * innerScale
-            local drawnHeight = popH * innerScale
-            local capH = wb - 8 - topMin
-            if capH > 0 and drawnHeight > capH then
-                drawnHeight = capH
-                popH = drawnHeight / innerScale
-            end
-            local x = alignRight and (rp.X + rs.X - GEO.RowPad * innerScale - drawnWidth) or rp.X
-            local y = rp.Y + rs.Y + 6 * innerScale
-            if y + drawnHeight > wb - 8 then
-                y = math.max(topMin, rp.Y - drawnHeight - 6 * innerScale)
-            end
-            if viewport then
-                x = math.clamp(x, 8, math.max(8, viewport.X - drawnWidth - 8))
-                y = math.clamp(y, topMin, math.max(topMin, wb - drawnHeight - 8))
-            end
+            local origin = gui.AbsolutePosition
+            local rp = (row.AbsolutePosition - origin) / scale
+            local rs = row.AbsoluteSize / scale
+            local bounds = viewportBounds and viewportBounds() or gui.AbsoluteSize / scale
+            local gap = 6 * innerScale
+            local above = rp.Y - gap - 8
+            local below = bounds.Y - 8 - rp.Y - rs.Y - gap
+            local opensUp = below < popH * innerScale and above > below
+            popW = math.min(popW, math.max(1, (bounds.X - 16) / innerScale))
+            popH = math.min(popH, math.max(1, math.max(above, below) / innerScale))
+            local drawnWidth, drawnHeight = popW * innerScale, popH * innerScale
+            local inset = rs.X > GEO.RowH * innerScale and GEO.RowPad * innerScale or 0
+            local x = alignRight and rp.X + rs.X - inset - drawnWidth or rp.X
+            local y = opensUp and rp.Y - gap - drawnHeight or rp.Y + rs.Y + gap
+            x = math.clamp(x, 8, math.max(8, bounds.X - drawnWidth - 8))
+            y = math.clamp(y, 8, math.max(8, bounds.Y - drawnHeight - 8))
             pop.Parent = gui
             pop.ZIndex = 45
             pop.AnchorPoint = Vector2.new(0, 0)
@@ -2018,7 +2068,7 @@ local createPopovers = (function()
                 popupScale.Parent = pop
             end
             popupScale.Scale = innerScale
-            return x, y, drawnHeight
+            return x, y, drawnHeight, opensUp
         end
 
         local function trackTabScroll(tab)
@@ -2034,11 +2084,12 @@ local createPopovers = (function()
                     closeAll()
                     return
                 end
-                local wp = windowFrame.AbsolutePosition
+                local wp = windowFrame.AbsolutePosition - gui.AbsolutePosition
                 local wb = wp.Y + windowFrame.AbsoluteSize.Y
                 local topMin = wp.Y + GEO.Header + 8
                 for i = #open, 1, -1 do
                     local p = open[i]
+                    if not p.row:IsDescendantOf(scroller) then continue end
                     local pos = p.pop.Position
                     local ny = pos.Y.Offset - d
                     local pb = ny + (p.popH or 0)
@@ -2140,10 +2191,16 @@ local createLifecycle = (function()
                     group.Visible = isVisible(group) and (query == "" or matched)
                 end
             end
+            local columns = {}
             for _, section in ipairs(state.sections) do
-                if section.Frame.Parent then
-                    section.Frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
+                local frame = section.Frame
+                if frame.Parent then
+                    frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
+                    if frame.Visible then columns[frame.Parent] = true end
                 end
+            end
+            for _, tab in ipairs(state.tabs or {}) do
+                if tab._searchLayout then tab._searchLayout(query, columns) end
             end
         end
 
@@ -2514,14 +2571,14 @@ local createComponentContext = (function()
         local rowStates = setmetatable({}, { __mode = "k" })
 
         local function renderRow(face, state, immediate)
-            local color = state.hovered and not state.disabled and theme.RowHover or theme.Overlay
+            local color = state.hovered and not state.still and not state.disabled and theme.RowHover or theme.Overlay
             if immediate then
                 killTween(face, "BackgroundColor3")
                 face.BackgroundColor3 = color
             else
                 tween(face, 0.12, { BackgroundColor3 = color })
             end
-            face.BackgroundTransparency = state.disabled and 0.3 or 0
+            face.BackgroundTransparency = state.inline and 1 or state.disabled and 0.3 or 0
         end
 
         local function setRowDim(row, face, disabled)
@@ -2547,13 +2604,17 @@ local createComponentContext = (function()
                 Parent = row,
             })
             corner(face, GEO.RowRadius)
-            local rowState = { hovered = false, disabled = false }
+            local rowState = { hovered = false, disabled = false, inline = section.Inline, face = face }
+            if section.Inline then face.BackgroundTransparency = 1 end
             rowStates[row] = rowState
+            if section.Inline then return row, face end
             row.MouseEnter:Connect(function()
+                if rowState.still then return end
                 rowState.hovered = true
                 renderRow(face, rowState, false)
             end)
             row.MouseLeave:Connect(function()
+                if rowState.still then return end
                 rowState.hovered = false
                 renderRow(face, rowState, false)
             end)
@@ -2688,6 +2749,12 @@ local createComponentContext = (function()
             fade = Core.fade,
             list = Core.list,
             makeRow = makeRow,
+            disableRowHover = function(row)
+                local style = rowStates[row]
+                if not style then return end
+                style.still = true
+                renderRow(style.face, style, true)
+            end,
             measureText = Core.measureText,
             mountPop = popovers.Mount,
             nextOrder = Core.nextOrder,
@@ -2873,7 +2940,7 @@ local createTooltip = (function()
             local clean = tostring(text or "")
             if clean == "" then return end
             local scale = state.rootScale or state.scale or 1
-            local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
+            local rp, rs = (row.AbsolutePosition - (root or gui).AbsolutePosition) / scale, row.AbsoluteSize / scale
             local vy = viewportSize()
             local generation = tipState.gen
             local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
@@ -3965,7 +4032,7 @@ local createWindow = (function()
                 local highlight = New("Frame", {
                     Position = UDim2.fromOffset(-extension, 0),
                     Size = UDim2.new(1, extension, 1, extension),
-                    BackgroundColor3 = isClose and theme.Error or theme.RowHover,
+                    BackgroundColor3 = theme:Slot(isClose and "Error" or "Text"),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Parent = b,
@@ -3981,7 +4048,7 @@ local createWindow = (function()
                 ic.ZIndex = 2
                 b.MouseEnter:Connect(function()
                     tween(ic, 0.1, { ImageColor3 = isClose and Color3.new(1, 1, 1) or theme.Text })
-                    tween(highlight, 0.1, { BackgroundTransparency = 0 })
+                    tween(highlight, 0.1, { BackgroundTransparency = isClose and 0 or 0.88 })
                 end)
                 b.MouseLeave:Connect(function()
                     tween(ic, 0.1, { ImageColor3 = theme.TextFaint })
@@ -4223,6 +4290,9 @@ local createWindow = (function()
                 local button = tab.Button
                 local width = math.max(84, math.min(220,
                     math.ceil(measureText(tostring(tab.Name or "Tab"), 16, F.Semibold)) + 36))
+                tab.Compact = false
+                tab:SetTooltip(tab.Description)
+                button.Text = tostring(tab.Name or "Tab")
                 button.Size = UDim2.fromOffset(width, 40)
                 button.TextSize = 16
                 button.ZIndex = 4
@@ -4246,6 +4316,7 @@ local createWindow = (function()
             end
 
             local function applyMobileLayout()
+                Window.IsSidebarCompacted = false
                 header.Visible = false
                 mobileHeader.Visible = true
                 bodyGroup.Position = UDim2.fromOffset(0, 60)
@@ -5525,6 +5596,9 @@ local createWindow = (function()
 
             function Window:Search(q)
                 self.SearchText = tostring(q or "")
+                if self.SearchBox and self.SearchBox.Text ~= self.SearchText then
+                    self.SearchBox.Text = self.SearchText
+                end
                 applyFilter(q)
                 if config.GlobalSearch then
                     if self.SearchText == "" then
@@ -5533,7 +5607,11 @@ local createWindow = (function()
                     else
                         state.beforeSearch = state.beforeSearch or state.activeTab
                         for _, section in ipairs(state.sections) do
-                            if section.Frame.Visible and section._tab then section._tab:Select() break end
+                            if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
+                                section._tab:Select()
+                                section._tab._scroller.CanvasPosition = Vector2.zero
+                                break
+                            end
                         end
                     end
                 end
@@ -5758,7 +5836,25 @@ local createWindow = (function()
                 root = root, sidebar = sidebar, tabs = tabScroller, content = content, title = titleLbl,
                 divider = sidebarDivider, order = gui.DisplayOrder, corners = { winCorner, faceCorner },
             }, config)
-            Window.AddTab, Window.AddCustomTab, Window.AddKeyTab = Window.Tab, Window.Tab, Window.Tab
+            Window.AddTab, Window.AddCustomTab = Window.Tab, Window.Tab
+            function Window:AddKeyTab(name, icon)
+                local tab = self:Tab(name, icon)
+                local width = type(name) == "table" and tonumber(name.MaxWidth) or 300
+                tab.Page.AnchorPoint = Vector2.new(0.5, 0)
+                local function center()
+                    local free = tab._scroller.AbsoluteSize.Y - tab.Page.AbsoluteSize.Y
+                    local y = math.max(0, math.floor(free / (2 * state.scale)))
+                    tab.Page.Position = UDim2.new(0.5, 0, 0, y)
+                end
+                tab.Page:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
+                tab._scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
+                center()
+                tab._pageList.Padding = UDim.new(0, 14)
+                New("UISizeConstraint", {
+                    MaxSize = Vector2.new(width + GEO.ContentPadS * 2, math.huge), Parent = tab.Page,
+                })
+                return tab
+            end
             Window.ChangeTitle = Window.SetTitle
             Window.OnUnload = Window.AddCleanup
             self.Window, self.Toggles, self.Options, self.Cursor = Window, state.toggles, Window.Controls, Window.Cursor
@@ -6044,31 +6140,27 @@ Components.Controls = (function()
             return ctx.addToggle(section, cfg)
         end
         function factories.Divider(section, cfg)
-            local height = cfg.Text and 20 or 1
-            local margin = tonumber(cfg.Margin) or 3
+            local caption = cfg.Text and cfg.Text ~= ""
+            local margin = math.max(0, tonumber(cfg.Margin) or 3)
+            local left = math.max(0, tonumber(cfg.LeftMargin) or geo.RowPad)
+            local right = math.max(0, tonumber(cfg.RightMargin) or geo.RowPad)
+            local lineY = margin + (caption and 24 or 0)
             local frame = ctx.New("Frame", {
-                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height + margin * 2), Parent = section.Rows,
+                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, lineY + 1 + margin), Parent = section.Rows,
             })
-            local left = tonumber(cfg.LeftMargin) or 0
-            local right = tonumber(cfg.RightMargin) or 0
             local line = ctx.New("Frame", {
-                Position = UDim2.new(0, left, 0.5, 0), Size = UDim2.new(1, -left - right, 0, 1),
-                BorderSizePixel = 0, BackgroundColor3 = theme.LineStrong, Parent = frame,
+                Name = "Rule", Position = UDim2.fromOffset(left, lineY), Size = UDim2.new(1, -left - right, 0, 1),
+                BorderSizePixel = 0, BackgroundColor3 = theme:Slot("LineStrong"), Parent = frame,
             })
             local label
-            if cfg.Text then
+            if caption then
                 label = ctx.rowLabel(frame, cfg.Text, right)
-                label.Position = UDim2.new(0, left, 0.5, 0)
-                label.TextColor3 = theme.TextMuted
-                local function resize()
-                    local inset = left + math.ceil(ctx.measureText(label.Text, 14, ctx.F.Medium)) + 8
-                    line.Position, line.Size = UDim2.new(0, inset, 0.5, 0), UDim2.new(1, -inset - right, 0, 1)
-                end
-                label:GetPropertyChangedSignal("Text"):Connect(resize)
-                resize()
+                label.Position = UDim2.fromOffset(left, margin + 8)
+                label.Size = UDim2.new(1, -left - right, 0, 16)
+                theme:Bind(label, "TextColor3", "TextMuted")
             end
             ctx.registerSearch(frame, cfg.Text or "", section)
-            return ctx.finishElement("Divider", { Label = label }, cfg, frame)
+            return ctx.finishElement("Divider", { Label = label, Line = line }, cfg, frame)
         end
 
         local function arguments(a, b)
@@ -6089,7 +6181,12 @@ Components.Controls = (function()
             if label and cfg.Icon then
                 local icon = ctx.icon(row, cfg.Icon, 16, theme.TextMuted)
                 if icon then
-                    icon.Position = UDim2.new(0, geo.RowPad, 0.5, -8)
+                    if cfg.Inline and el.Button and el.Button.Text == "" then
+                        icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                        icon.Position = UDim2.fromScale(0.5, 0.5)
+                    else
+                        icon.Position = UDim2.new(0, geo.RowPad, 0.5, -8)
+                    end
                     icon.ZIndex = 8
                     if label ~= el.Button and label ~= row then
                         label.Position += UDim2.fromOffset(22, 0)
@@ -6098,10 +6195,59 @@ Components.Controls = (function()
                 end
             end
             if section._isRow or el.Type == "Row" then return end
+            local slots = {}
+            local labelSize = label and label.Size
+            local labelWidth = 0
+            local function align()
+                if not row.Parent then return end
+                local offset = geo.RowPad
+                local available = row.AbsoluteSize.X / math.max(0.01, state.scale or 1)
+                local secondLine = false
+                if el.Track then
+                    local space = 0
+                    for _, frame in ipairs(slots) do
+                        if frame.Visible then space += frame.Size.X.Offset + 8 end
+                    end
+                    local inset = offset + el.Track.Size.X.Offset + geo.ControlGap
+                    local minimum = math.min(labelWidth, 90) + label.Position.X.Offset
+                    secondLine = space > 0 and available > 0 and available < inset + space + minimum
+                    local height = geo.RowH + (secondLine and geo.ChipH + 5 or 0)
+                    if row.Size.Y.Offset ~= height then
+                        row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, height)
+                    end
+                    el.Track.Position = UDim2.new(1, -geo.RowPad, 0, geo.RowH / 2)
+                    label.Position = UDim2.fromOffset(label.Position.X.Offset, geo.RowH / 2)
+                    el.HitTarget.Size = UDim2.new(1, 0, 0, geo.RowH)
+                    if not secondLine then offset = inset end
+                elseif label == row then
+                    offset = 0
+                end
+                for _, frame in ipairs(slots) do
+                    if not frame.Visible then continue end
+                    frame.Position = secondLine and UDim2.new(1, -offset, 0, geo.RowH + 11)
+                        or UDim2.new(1, -offset, 0.5, 0)
+                    offset += frame.Size.X.Offset + 8
+                end
+                if el.Button then
+                    el.Button.Size = UDim2.new(1, -math.max(0, offset - geo.RowPad), 1, 0)
+                elseif label == row then
+                    local pad = row:FindFirstChildOfClass("UIPadding")
+                    if pad then
+                        pad.PaddingTop, pad.PaddingBottom = UDim.new(), UDim.new()
+                    end
+                    row.Size = UDim2.new(1, 0, 0, 36)
+                    row.AutomaticSize = Enum.AutomaticSize.None
+                    row.TextYAlignment = Enum.TextYAlignment.Center
+                    row.TextTruncate = Enum.TextTruncate.AtEnd
+                elseif label then
+                    local reserve = secondLine and labelSize.X.Offset or math.min(labelSize.X.Offset, -offset - label.Position.X.Offset)
+                    label.Size = UDim2.new(labelSize.X.Scale, reserve, labelSize.Y.Scale, labelSize.Y.Offset)
+                end
+            end
             local function attach(kind, a, b)
                 local options = arguments(a, b)
-                local slot = { Rows = row, _parent = section, _isRow = true, Frame = row }
-                local width = options.Width or (kind == "ColorPicker" and 48 or kind == "Keybind" and 64 or 92)
+                local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
+                local width = options.Width or (kind == "ColorPicker" and 30 or kind == "Keybind" and 40 or 92)
                 options.Text, options.Width, options.Inline = options.Text or "", width, true
                 if kind == "Keybind" and options.SyncToggleState then
                     options.Mode = "Toggle"
@@ -6114,19 +6260,28 @@ Components.Controls = (function()
                 local child = factories[kind](slot, options)
                 extend(slot, child, options)
                 local frame = child._row
-                local offset = el._space or (el.Type == "Toggle" and geo.SwitchW + 16 or el.Type == "Checkbox" and geo.SwitchH + 16 or 0)
-                frame.AnchorPoint, frame.Position = Vector2.new(1, 0.5), UDim2.new(1, -offset, 0.5, 0)
+                frame.AnchorPoint = Vector2.new(1, 0.5)
+                frame.Size = UDim2.fromOffset(width, kind == "ColorPicker" and 30 or geo.ChipH)
                 frame.ZIndex = 15
-                el._space = offset + width + 4
-                if el.Button then
-                    el.Button.Size = UDim2.new(1, -el._space, 1, 0)
-                elseif label and label ~= row then
-                    label.Size -= UDim2.fromOffset(width + 4, 0)
-                elseif label then
-                    row.Size = UDim2.new(1, 0, 0, geo.RowH)
-                    row.AutomaticSize = Enum.AutomaticSize.None
-                    row.TextYAlignment = Enum.TextYAlignment.Center
+                if el.Track and #slots == 0 then
+                    local function measure()
+                        labelWidth = ctx.measureText(label.Text, label.TextSize, label.FontFace)
+                        align()
+                    end
+                    row:GetPropertyChangedSignal("AbsoluteSize"):Connect(align)
+                    label:GetPropertyChangedSignal("Text"):Connect(measure)
+                    measure()
                 end
+                table.insert(slots, frame)
+                frame:GetPropertyChangedSignal("Visible"):Connect(align)
+                frame:GetPropertyChangedSignal("Size"):Connect(align)
+                frame.Destroying:Once(function()
+                    local index = table.find(slots, frame)
+                    if index then table.remove(slots, index) end
+                    align()
+                end)
+                ctx.disableRowHover(row)
+                align()
                 if options.SyncToggleState then
                     local function sync()
                         child.Active = el.Value == true
@@ -6145,7 +6300,7 @@ Components.Controls = (function()
                 options = options or {}
                 if ctx.panel then
                     local menu = ctx.owner:ContextMenu(nil, { Width = options.Width or 252 })
-                    local gear = attach("Button", { Text = "", Width = 40, Icon = "settings", Callback = function()
+                    local gear = attach("Button", { Text = "", Width = 28, Icon = "settings", Callback = function()
                         menu:Toggle()
                     end })
                     menu.Gear = gear
@@ -6157,7 +6312,7 @@ Components.Controls = (function()
                 function group:Close() self:SetVisible(false) end
                 function group:ToggleOpen() self:SetVisible(not self.Visible) end
                 group:SetVisible(false)
-                attach("Button", { Text = "", Icon = "settings", Width = 40, Callback = function()
+                attach("Button", { Text = "", Icon = "settings", Width = 28, Callback = function()
                     group:SetVisible(not group.Visible)
                 end })
                 row.Destroying:Once(function() group:Destroy() end)
@@ -6242,7 +6397,7 @@ Components.Groups = (function()
                 function page:Select()
                     for _, tab in ipairs(box.Tabs) do
                         tab:SetVisible(tab == self)
-                        tab.Button.Button.TextColor3 = tab == self and ctx.theme.AccentText or ctx.theme.TextMuted
+                        tab.Button:SetSelected(tab == self)
                     end
                     box.ActiveTab = self
                 end
@@ -6601,17 +6756,22 @@ Components.Panels = (function()
         end
         ctx.panel = panel
 
-        local function draggable(frame, handle)
+        local function draggable(frame, handle, section)
             handle.Active = true
-            handle.InputBegan:Connect(function(input)
+            return handle.InputBegan:Connect(function(input)
+                if section then section._dragged = false end
                 local origin, start = frame.Position, input.Position
                 ctx.input.Begin(frame, input, function(movement)
                     local delta = (movement.Position - start) / (ctx.state.rootScale or 1)
+                    if section then
+                        if not section._dragged and delta.Magnitude < 4 then return end
+                        section._dragged = true
+                    end
                     frame.Position = origin + UDim2.fromOffset(delta.X, delta.Y)
                 end)
             end)
         end
-        function window:MakeDraggable(frame, handle) draggable(frame, handle or frame) end
+        function window:MakeDraggable(frame, handle, section) return draggable(frame, handle or frame, section) end
         function window:DraggableMenu(title, options)
             local menu = panel(options or {})
             menu.Header = menu:Label({ Text = title, Size = 15 })
@@ -6691,6 +6851,13 @@ Components.Panels = (function()
                 local scale = ctx.state.rootScale or 1
                 local pos = (point or ctx.UserInputService:GetMouseLocation()) / scale
                 local size = root.AbsoluteSize / scale
+                if self.Gear then
+                    local gear = self.Gear._row
+                    local at = (gear.AbsolutePosition - root.AbsolutePosition) / scale
+                    local bottom = at.Y + gear.AbsoluteSize.Y / scale + 6
+                    local y = bottom + self.Frame.Size.Y.Offset <= size.Y and bottom or at.Y - self.Frame.Size.Y.Offset - 6
+                    pos = Vector2.new(at.X + gear.AbsoluteSize.X / scale - self.Width, y)
+                end
                 self.Frame.Position = UDim2.fromOffset(math.clamp(pos.X, 0, math.max(0, size.X - self.Width)),
                     math.clamp(pos.Y, 0, math.max(0, size.Y - self.Frame.Size.Y.Offset)))
                 self:SetVisible(true)
@@ -6962,7 +7129,7 @@ Components.WindowTools = (function()
             local maximum = frame.Size.X.Offset - (config.MinContainerWidth or 275)
             local minimum = config.MinSidebarWidth or 112
             if compact then
-                width = config.SidebarCompactWidth or 60
+                width = math.max(54, config.SidebarCompactWidth or 60)
             else
                 width = math.clamp(value, minimum, math.max(minimum, maximum))
                 full = width
@@ -6977,7 +7144,9 @@ Components.WindowTools = (function()
             self.IsSidebarCompacted = value == true
             self:SetSidebarWidth(full)
             for _, tab in ipairs(state.tabs) do
-                tab.Button.Text = value and (tab.Icon and "" or tab.Name:sub(1, 1)) or tab.Name
+                tab.Compact = self.IsSidebarCompacted
+                tab:SetTooltip(tab.Description)
+                tab._layoutTab(tab.Compact)
             end
             self:SetFooter(footer.Text)
         end
@@ -7046,14 +7215,62 @@ Components.WindowTools = (function()
             end
         end
         if config.GlobalSearch and not config.DisableSearch then
-            local field = ctx.New("TextBox", {
-                Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5),
-                Size = UDim2.new(0, config.SearchbarSize or 142, 0, 24), BackgroundColor3 = theme:Slot("Overlay"),
-                Text = "", TextSize = 13, FontFace = ctx.F.Regular, PlaceholderText = "Search", ClearTextOnFocus = false,
-                TextColor3 = theme:Slot("Text"), BorderSizePixel = 0, Parent = ui.title.Parent,
+            local title, zone = ui.title, ui.title.Parent
+            local container = ctx.New("Frame", {
+                Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),
+                BorderSizePixel = 0, ZIndex = 3, Active = true, Parent = zone.Parent,
             })
-            ctx.corner(field, geo.ControlRadius)
-            field:GetPropertyChangedSignal("Text"):Connect(function() window:Search(field.Text) end)
+            ctx.corner(container, 7)
+            local outline = ctx.New("UIStroke", { Transparency = 0.86, Parent = container })
+            local glyph = ctx.icon(container, "search", 14, theme.Text)
+            if glyph then glyph.Position = UDim2.new(0, 9, 0.5, -7) end
+            local field = ctx.New("TextBox", {
+                Name = "Query", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                Text = "", TextSize = 13, FontFace = ctx.F.Medium, TextXAlignment = Enum.TextXAlignment.Left,
+                PlaceholderText = "Search", ClearTextOnFocus = false, ClipsDescendants = true, ZIndex = 2, Parent = container,
+            })
+            local pad = ctx.padding(field, 0, 9, 0, glyph and 30 or 10)
+            local reset = ctx.New("TextButton", {
+                Name = "Clear", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5),
+                Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, AutoButtonColor = false,
+                Text = "", Visible = false, ZIndex = 3, Parent = container,
+            })
+            local x = ctx.icon(reset, "x", 14, theme.Text)
+            if x then x.Position = UDim2.fromOffset(6, 6) else reset.Text = "x" end
+            local function palette()
+                local ink = ctx.foreground(theme.Surface)
+                local base = ink == Color3.new(1, 1, 1) and Color3.fromRGB(31, 31, 31) or Color3.fromRGB(238, 238, 238)
+                container.BackgroundColor3 = base
+                container.BackgroundTransparency = ctx.backgroundHost:GetAttribute("HasBackground") and 0.22 or 0
+                outline.Color = ink
+                field.TextColor3 = ink
+                field.PlaceholderColor3 = base:Lerp(ink, 0.79)
+                if glyph then glyph.ImageColor3 = field.PlaceholderColor3 end
+                if x then x.ImageColor3 = field.PlaceholderColor3 else reset.TextColor3 = ink end
+            end
+            theme:Watch(container, palette)
+            ctx.backgroundHost:GetAttributeChangedSignal("HasBackground"):Connect(palette)
+            palette()
+            title.AutomaticSize = Enum.AutomaticSize.None
+            title.TextTruncate = Enum.TextTruncate.AtEnd
+            local function resize()
+                local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1)) - title.Position.X.Offset
+                local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
+                container.Visible = available >= 165
+                container.Size = UDim2.fromOffset(width, 26)
+                title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
+            end
+            zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+            resize()
+            field.Focused:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.52 }) end)
+            field.FocusLost:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.86 }) end)
+            reset.Activated:Connect(function() field.Text = "" end)
+            field:GetPropertyChangedSignal("Text"):Connect(function()
+                reset.Visible = field.Text ~= ""
+                pad.PaddingRight = UDim.new(0, reset.Visible and 26 or 9)
+                if window.SearchText ~= field.Text then window:Search(field.Text) end
+            end)
             window.SearchBox = field
         end
         window:SetFooter(config.Footer)
@@ -7080,7 +7297,7 @@ Components.NavigationTools = (function()
         local state = ctx.state
         function ctx.decorateSection(section, options)
             local original = section.Frame.Parent
-            local panel, dock
+            local panel, dock, drag
             function section:SetDescription(text)
                 if not self.Description then
                     self.Description = self:Label("")
@@ -7100,12 +7317,13 @@ Components.NavigationTools = (function()
             function section:SetPoppedOut(value)
                 if self.PoppedOut == value or not ctx.panel then return end
                 self.PoppedOut = value
+                self:_layoutHeader(value)
                 if value then
                     original = self.Frame.Parent
                     panel = ctx.panel({ Width = self.PopOutWidth or 300 })
                     panel.MaxHeight = self.PopOutHeight
                     self.Frame.Parent = panel.Rows
-                    ctx.owner:MakeDraggable(panel.Frame, self.Header)
+                    drag = ctx.owner:MakeDraggable(panel.Frame, self.Header, self)
                     dock = ctx.New("TextButton", {
                         Size = UDim2.new(1, 0, 0, 32), Text = "Dock " .. self.Title.Text, TextSize = 13,
                         BackgroundColor3 = ctx.theme.Overlay, TextColor3 = ctx.theme.TextMuted, BorderSizePixel = 0,
@@ -7114,6 +7332,8 @@ Components.NavigationTools = (function()
                     ctx.corner(dock, ctx.GEO.RowRadius)
                     dock.Activated:Connect(function() self:SetPoppedOut(false) end)
                 elseif panel then
+                    drag:Disconnect()
+                    self._dragged = false
                     self.Frame.Parent = original
                     dock:Destroy()
                     panel:Destroy()
@@ -7130,13 +7350,7 @@ Components.NavigationTools = (function()
             if options.Collapsed then section:SetCollapsed(true, true) end
             if options.MaxHeight then section:SetMaxHeight(options.MaxHeight) end
             if options.Visible == false then section:SetVisible(false) end
-            if options.Icon then
-                local image = ctx.icon(section.Header, options.Icon, 14, ctx.theme.TextMuted)
-                if image then
-                    image.Position = UDim2.new(0, 0, 0.5, -7)
-                    section.Title.Position += UDim2.fromOffset(18, 0)
-                end
-            end
+
             section.AddDependencyGroupbox = section.DependencyBox
             function section:Show() self:SetVisible(true) end
             function section:Hide() self:SetVisible(false) end
@@ -7144,7 +7358,10 @@ Components.NavigationTools = (function()
 
         function ctx.decorateTab(tab)
             local tooltip = {}
-            function tab:SetTooltip(text) tooltip.Tooltip = text end
+            function tab:SetTooltip(text)
+                self.Description = text
+                tooltip.Tooltip = text or (self.Compact and self.Name or nil)
+            end
             if ctx.tipHover then ctx.tipHover(tab.Button, tooltip, { tab.Button }) end
             function tab:SetOrder(value) self.Button.LayoutOrder = value end
             function tab:SetVisible(value)
@@ -7202,15 +7419,18 @@ Components.NavigationTools = (function()
                 if not self.Warning then
                     self.Warning = self:Section(info.Title or "Notice")
                     self.Warning:SetOrder(-100)
-                    self.Warning.Label = self.Warning:Label({ Text = "", Risky = true })
+                    self.Warning.Label = self.Warning:Label({ Text = "", Risky = info.Risky ~= false })
                 end
                 self.Warning.Label:Set(info.Text or info.Description or "")
                 self.Warning:SetVisible(value ~= nil and value ~= false and info.Visible ~= false)
                 return self.Warning
             end
             function tab:AddKeyBox(cfg)
-                local group = self:Section(cfg.Title or "Key")
-                if cfg.Description then group:Label(cfg.Description) end
+                local group = self:Section({ Name = cfg.Title or "Key", Icon = cfg.Icon or "key" })
+                if cfg.Description then
+                    local description = group:Label(cfg.Description)
+                    description.Label.TextColor3 = ctx.theme.Text
+                end
                 local field = group:Input({ Text = cfg.Text or "Key", Placeholder = cfg.Placeholder, Value = cfg.Default })
                 group:Button(cfg.ButtonText or "Submit", function()
                     if cfg.Callback then cfg.Callback(field.Text, field) end
@@ -9705,7 +9925,7 @@ Components.Toggle = (function()
             corner(knob, GEO.Knob / 2)
 
             local value = cfg.Value and true or false
-            local tog = { Value = value }
+            local tog = { Value = value, Track = track, HitTarget = btn }
 
             local function render(fire, instant)
                 local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset
@@ -10642,12 +10862,27 @@ Components.Keybind = (function()
                 ZIndex = 2,
                 Parent = chip,
             })
+            if cfg.Inline then
+                chip.Position = UDim2.fromScale(1, 0.5)
+                mobileToggle.Size = UDim2.fromScale(1, 1)
+                mobileToggle.Position = chip.Position
+            end
+            local function displayName(name)
+                return (name:gsub("Left%s*Control", "Ctrl"):gsub("Right%s*Control", "RCtrl")
+                    :gsub("Left%s*Shift", "Shift"):gsub("Right%s*Shift", "RShift")
+                    :gsub("Left%s*Alt", "Alt"):gsub("Right%s*Alt", "RAlt"))
+            end
             local desiredWidth = GEO.ChipMinW
             local measureVersion = 0
             local destroyed = false
             local function fitChip()
                 if destroyed or not row.Parent then return end
-                if cfg.Inline then lbl.Visible = false end
+                if cfg.Inline then
+                    lbl.Visible = false
+                    local width = state.deviceMode == "mobile" and 40 or math.min(desiredWidth, 96)
+                    local size = UDim2.fromOffset(math.max(cfg.Width, width), GEO.ChipH)
+                    if row.Size ~= size then row.Size = size end
+                end
                 if state.deviceMode == "mobile" and state.mobileGui then
                     chip.Visible = false
                     lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + 114), 0, 18)
@@ -10656,7 +10891,7 @@ Components.Keybind = (function()
                 end
                 local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 local limit = math.min(GEO.ChipMaxW, math.floor(available * 0.55))
-                local width = cfg.Inline and available or math.min(desiredWidth, limit)
+                local width = cfg.Inline and row.Size.X.Offset or math.min(desiredWidth, limit)
                 chip.Size = UDim2.fromOffset(width, GEO.ChipH)
                 chip.Visible = width > 0
                 lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
@@ -10711,7 +10946,7 @@ Components.Keybind = (function()
             end
             local initial, code, mouse, modifiers = parse(cfg.Value)
             initial = initial or "None"
-            txt.Text = initial
+            txt.Text = displayName(initial)
             local kb = {
                 Name = initial,
                 KeyCode = nil,
@@ -10731,8 +10966,8 @@ Components.Keybind = (function()
             end)
             local function renderChip(immediate)
                 local listening = state.listening == kb and not disabled
-                local color = not disabled and (listening and theme.RowHover or hovered and theme.Overlay) or theme.Chip
-                local foreground = listening and theme.Text or not disabled and hovered and theme.Text or theme.TextMuted
+                local color = not disabled and (listening and theme.RowHover or hovered and not cfg.Inline and theme.Overlay) or theme.Chip
+                local foreground = (listening or hovered and not disabled and not cfg.Inline) and theme.Text or theme.TextMuted
                 if immediate or state.motion == false or state.animations and state.animations.KeyPicker == false then
                     killTween(chip, "BackgroundColor3")
                     killTween(txt, "TextColor3")
@@ -10775,7 +11010,7 @@ Components.Keybind = (function()
                 kb._commit = commitBind
                 kb._chip = chip
                 kb._prev = txt.Text
-                txt.Text = "Press key"
+                txt.Text = cfg.Inline and "..." or "Press key"
                 renderChip(false)
             end
 
@@ -11059,7 +11294,7 @@ Components.Keybind = (function()
                 local value, nextCode, nextMouse, held = parse(name)
                 if not value then return false end
                 if state.listening == kb then cancelListen() end
-                self.Name, self.Value, txt.Text = value, value, value
+                self.Name, self.Value, txt.Text = value, value, displayName(value)
                 self.KeyCode, self.UserInputType, self.Modifiers = nextCode, nextMouse, held
                 self.Active = false
                 renderMobileButton()
@@ -11191,11 +11426,18 @@ Components.ColorPicker = (function()
             })
             corner(swatch, GEO.ControlRadius)
             local function layoutTrigger()
-                local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 if cfg.Inline then
-                    lbl.Visible = false
-                    available = GEO.Swatch
+                    lbl.Visible, hexLbl.Visible = false, false
+                    trigger.Size = UDim2.fromScale(1, 1)
+                    trigger.Position = UDim2.fromScale(1, 0.5)
+                    trigger.BackgroundTransparency = 0
+                    trigger.BackgroundColor3 = theme.Overlay
+                    swatch.AnchorPoint = Vector2.new(0.5, 0.5)
+                    swatch.Position = UDim2.fromScale(0.5, 0.5)
+                    swatch.Size = UDim2.fromOffset(20, 20)
+                    return
                 end
+                local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
                 local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
                 local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
                 trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
@@ -11203,7 +11445,12 @@ Components.ColorPicker = (function()
                 hexLbl.Visible = showHex
                 lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
             end
-            row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+            if cfg.Inline then
+                corner(trigger, 7)
+                theme:Bind(trigger, "BackgroundColor3", "Overlay")
+            else
+                row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTrigger)
+            end
             layoutTrigger()
 
             local extra = cfg.Transparency ~= nil and 22 or 0
@@ -11467,8 +11714,8 @@ Components.ColorPicker = (function()
                 local animate = ctx.state.motion ~= false and (not ctx.state.animations or ctx.state.animations.ColorPicker ~= false)
                 if o then
                     closeAllPops(pop)
-                    local x, y, cappedH = mountPop(row, pop, popH, popW, true)
-                    direction = y < row.AbsolutePosition.Y / (ctx.state.rootScale or ctx.state.scale or 1) and 1 or -1
+                    local x, y, cappedH, opensUp = mountPop(row, pop, popH, popW, true)
+                    direction = opensUp and 1 or -1
                     if not pop.Visible then
                         pop.Position = UDim2.new(0, x, 0, y + direction * 6)
                         popFade.Set(1)
@@ -11832,6 +12079,7 @@ Components.Button = (function()
             cfg = cfg or {}
             local primary = cfg.Primary and true or false
             local btext = tostring(cfg.Text or "Button")
+            local plain = cfg.Inline and cfg.Icon and btext == ""
             local wUD = ctx.toWidth(cfg.Width, UDim.new(1, 0))
             if type(cfg.Width) == "string" and string.find(string.lower(cfg.Width), "auto", 1, true) then
                 wUD = UDim.new(0, math.max(46, ctx.rnd(ctx.measureText(btext, 14, F.Semibold)) + 28))
@@ -11847,7 +12095,7 @@ Components.Button = (function()
                 Position = UDim2.new(0, 0, 0, 0),
                 Size = UDim2.new(1, 0, 1, 0),
                 BackgroundColor3 = primary and theme.Accent or theme.Overlay,
-                BackgroundTransparency = 0,
+                BackgroundTransparency = plain and 1 or 0,
                 Text = btext,
                 FontFace = F.Semibold,
                 TextSize = 14,
@@ -11859,9 +12107,10 @@ Components.Button = (function()
                 Parent = shell,
             })
             ctx.corner(btn, GEO.RowRadius)
-            ctx.padding(btn, 0, 14, 0, 14)
-            local disabled, hovered, pressed = false, false, false
+            if not plain then ctx.padding(btn, 0, 14, 0, 14) end
+            local disabled, hovered, pressed, selected = false, false, false, false
             local function render(immediate)
+                if plain then return end
                 local base = primary and theme.Accent or theme.Overlay
                 local hover = primary and theme.AccentHover or theme.RowHover
                 local active = not disabled and hovered
@@ -11871,6 +12120,7 @@ Components.Button = (function()
                 end
                 local foreground = primary and ctx.foreground(background)
                     or ((active or pressed) and not disabled and theme.Text or theme.TextMuted)
+                if selected then foreground = theme.AccentText end
                 if cfg.Risky then foreground = theme.Error end
                 local properties = {
                     BackgroundColor3 = background,
@@ -11887,7 +12137,7 @@ Components.Button = (function()
                     tween(btn, pressed and 0.07 or 0.13, properties)
                 end
             end
-            if primary then theme:Watch(btn, function() render(true) end) end
+            theme:Watch(btn, function() render(true) end)
             btn.MouseEnter:Connect(function()
                 hovered = true
                 render(false)
@@ -11929,6 +12179,10 @@ Components.Button = (function()
             end)
             ctx.registerSearch(shell, btext, section)
             local b = { Button = btn }
+            function b:SetSelected(value)
+                selected = value == true
+                render(true)
+            end
             function b:SetText(text) self:Set(text) end
             function b:Set(text)
                 btext = tostring(text)
@@ -12313,7 +12567,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.12.0",
+    Version = "0.12.1",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

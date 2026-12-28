@@ -54,7 +54,7 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
         local clean = tostring(text or "")
         if clean == "" then return end
         local scale = state.rootScale or state.scale or 1
-        local rp, rs = row.AbsolutePosition / scale, row.AbsoluteSize / scale
+        local rp, rs = (row.AbsolutePosition - (root or gui).AbsolutePosition) / scale, row.AbsoluteSize / scale
         local vy = viewportSize()
         local generation = tipState.gen
         local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
