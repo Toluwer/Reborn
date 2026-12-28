@@ -11,9 +11,6 @@ return function(ctx)
     local F = ctx.F
     local icon = ctx.icon
     local closeAllPops = ctx.closeAllPops
-    local registerPop = ctx.registerPop
-    local unregisterPop = ctx.unregisterPop
-    local mountPop = ctx.mountPop
     local makeRow = ctx.makeRow
     local setRowDim = ctx.setRowDim
     local rowLabel = ctx.rowLabel
@@ -235,8 +232,7 @@ return function(ctx)
                 Text = otext,
                 Parent = ob,
             })
-            local chk = icon(ob, "check", 16, theme.AccentText)
-            if chk then theme:Watch(chk, function(image) image.ImageColor3 = theme.AccentText end) end
+            local chk = icon(ob, "check", 16, theme.Text)
             chk.AnchorPoint = Vector2.new(1, 0.5)
             chk.Position = UDim2.new(1, -10, 0.5, 0)
             chk.Visible = false
@@ -329,11 +325,7 @@ return function(ctx)
                 sel = keep
             else
                 local cur = tostring(dd.Value)
-                local found = false
-                for _, t in ipairs(optTexts) do
-                    if t == cur then found = true break end
-                end
-                if not found then
+                if not table.find(optTexts, cur) then
                     local first = options[1]
                     if first == nil then first = "" end
                     dd.Value = first

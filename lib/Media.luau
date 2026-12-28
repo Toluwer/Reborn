@@ -8,6 +8,7 @@ function Media.Runtime(name)
     local env = getfenv()
     if type(env[name]) == "function" then return env[name] end
     if type(_G[name]) == "function" then return _G[name] end
+    return nil
 end
 
 function Media.Format(data, path)
@@ -28,12 +29,13 @@ function Media.Format(data, path)
         local kind = data:byte(3)
         if kind == 2 or kind == 3 or kind == 10 or kind == 11 then return "tga" end
     end
+    return nil
 end
 
-function Media.Source(value)
+function Media.Source(value: unknown)
     if type(value) == "number" then
         if value < 1 or value % 1 ~= 0 or value == math.huge then return nil, "Invalid asset ID" end
-        value = string.format("%.0f", value)
+        return { Uri = "rbxassetid://" .. string.format("%.0f", value) }
     end
     if type(value) ~= "string" then return nil, "Choose a local file or Roblox asset" end
     local source = value:match("^%s*(.-)%s*$")
@@ -83,7 +85,10 @@ function Media.Preload(uri, active, timeout)
     local deadline = os.clock() + (timeout or 8)
     repeat
         if active and not active() then return false, "Cancelled" end
-        if done then return success, success and nil or "The runtime could not display this media" end
+        if done then
+            if success then return true, nil end
+            return false, "The runtime could not display this media"
+        end
         task.wait(0.03)
     until os.clock() >= deadline
     return false, "Media loading timed out"
@@ -103,7 +108,7 @@ local function be32(value)
         bit32.extract(value, 8, 8), bit32.band(value, 255))
 end
 
-local function checksum(body)
+local function checksum(body: string)
     local crc = 0xFFFFFFFF
     for i = 1, #body do
         crc = bit32.bxor(bit32.rshift(crc, 8), crcTable[bit32.band(bit32.bxor(crc, body:byte(i)), 255)])
@@ -150,7 +155,7 @@ end
 
 local sequence = 0
 local session = tostring(os.time()) .. tostring({}):gsub("[^%w]", "")
-local function publish(data, extension, key)
+local function publish(data: string, extension, key)
     local write = Media.Runtime("writefile")
     local asset = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
     if not write or not asset then return nil, "Local media requires writefile and getcustomasset" end
@@ -216,7 +221,7 @@ function Media.ValidateVideo(manifest, bytes, crc)
     return manifest
 end
 
-local function importedVideo(path, data, active)
+local function importedVideo(path, data: string, active)
     local read = Media.Runtime("readfile")
     local parent = path:match("^(.*[/\\])") or ""
     local crc = string.format("%08x", checksum(data))

@@ -92,6 +92,7 @@ return function(Reborn, Core, Window, state, config)
         if not entry.destroyed and type(flag) == "string" and flag ~= "" then
             return flag
         end
+        return nil
     end
 
     function Window:GetConfig()
@@ -148,6 +149,7 @@ return function(Reborn, Core, Window, state, config)
         if json == nil and canRead() then
             local ok, content = pcall(function()
                 if isfile(path) then return readfile(path) end
+                return nil
             end)
             if not ok then return nil end
             json = content
@@ -197,7 +199,7 @@ return function(Reborn, Core, Window, state, config)
             local ok, files = pcall(listfiles, directory)
             if ok and type(files) == "table" then
                 for _, file in ipairs(files) do
-                    add(tostring(file):match("([^%/\\]+)%.json$"))
+                    add(tostring(file):match("([^/\\]+)%.json$"))
                 end
             end
         end

@@ -1,6 +1,5 @@
 local band = bit32.band
 local rshift = bit32.rshift
-local lshift = bit32.lshift
 
 local function u16be(s, p)
     local a, b = s:byte(p, p + 1)
@@ -72,7 +71,7 @@ local function buildHuffman(lengths)
     return maps
 end
 
-local function inflate(zlib, expected)
+local function inflate(zlib: string, expected)
     if #zlib < 6 then error("Truncated PNG compression stream") end
     local cmf, flg = zlib:byte(1, 2)
     if band(cmf, 15) ~= 8 or math.floor(cmf / 16) > 7
@@ -702,7 +701,7 @@ local function decodeJPEG(data, options)
     return result
 end
 
-local function decodeTGA(data, options)
+local function decodeTGA(data: string, options)
     if #data < 18 or data:byte(2) ~= 0 then error("Unsupported TGA color map") end
     local kind, depth, flags = data:byte(3), data:byte(17), data:byte(18)
     local gray = kind == 3 or kind == 11

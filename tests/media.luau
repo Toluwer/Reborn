@@ -101,4 +101,20 @@ check(math.abs(size.X - 372 * 1024 / 1890) < 0.001 and math.abs(offset.Y - 1260 
     "Native texture scaling regression")
 local fallbackOffset, fallbackSize = Media.SpriteRect(frame, Vector2.new(0, 0))
 check(math.abs(fallbackSize.X - size.X) < 0.001 and math.abs(fallbackOffset.Y - offset.Y) < 0.001, "Preload crop fallback mismatch")
+local status = "Success"
+local provider = {}
+function provider:PreloadAsync(uris, callback)
+    callback(uris[1], status)
+end
+local stub = { GetService = function() return provider end }
+local preload = assert(loadstring("local game, task, Enum = ...\n" .. fs.readFile("lib/Media.luau")))(
+    stub, task, { AssetFetchStatus = { Success = "Success" } }
+).Preload
+local loaded, reason = preload("sample")
+check(loaded and reason == nil, "Successful load returned an error")
+status = "Failure"
+loaded, reason = preload("sample")
+check(not loaded and type(reason) == "string", "Failed load returned no reason")
+loaded, reason = preload("sample", function() return false end)
+check(not loaded and reason == "Cancelled", "Cancellation was ignored")
 print(string.format("%d media checks passed", count))

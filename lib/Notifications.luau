@@ -98,7 +98,7 @@ return function(Reborn, Core, Theme, Icons)
             local ic = icon(toast, kind.name, 16, kind.color)
             ic.Position = UDim2.new(0, 0, 0, 0)
 
-            local title = New("TextLabel", {
+            New("TextLabel", {
                 Position = UDim2.new(0, 27, 0, 0),
                 Size = UDim2.new(1, -27, 0, 16),
                 BackgroundTransparency = 1,

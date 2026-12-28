@@ -112,73 +112,134 @@ local Theme = (function()
         return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
     end
 
-    local function luminance(c)
-        return 0.2126 * linear(c.R) + 0.7152 * linear(c.G) + 0.0722 * linear(c.B)
+    local function luminance(r, g, b)
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    end
+
+    local function brightnessOf(color)
+        return luminance(color.R, color.G, color.B)
+    end
+
+    local function inkFor(brightness)
+        return brightness > math.sqrt(0.05 * 1.05) - 0.05 and black or white
     end
 
     local function foreground(color)
-        return luminance(color) > 0.179 and black or white
+        return inkFor(brightnessOf(color))
     end
 
-    local function resolve(value)
-        if typeof(value) == "Color3" then return value end
-        if type(value) == "string" then
-            if value:match("^#%x%x%x%x%x%x$") then return Color3.fromHex(value:sub(2)) end
-            return presets[value]
-        end
-        if type(value) == "table" then return value.Accent or DEFAULT_THEME.Accent end
-    end
-
-    local function palette(value)
-        local root = resolve(value)
-        if typeof(root) ~= "Color3" then return end
-        local colors = table.clone(DEFAULT_THEME)
-        if type(value) == "table" then
-            for key, color in pairs(value) do
-                if typeof(color) == "Color3" then colors[key] = color end
+    local function lighten(color, brightness, minimum)
+        if brightness >= minimum then return color, brightness end
+        local r, g, b = color.R, color.G, color.B
+        local low, high, result = 0, 1, 1
+        for _ = 1, 7 do
+            local t = (low + high) / 2
+            local light = luminance(r + (1 - r) * t, g + (1 - g) * t, b + (1 - b) * t)
+            if light < minimum then
+                low = t
+            else
+                high, result = t, light
             end
         end
-        local accent = root
-        for _ = 1, 12 do
-            if accent == DEFAULT_THEME.Accent or luminance(accent) >= 0.153 then break end
-            accent = accent:Lerp(white, 0.07)
+        return color:Lerp(white, high), result
+    end
+
+    local function palette(root, name, overlay, hover)
+        local accent, brightness = root, brightnessOf(root)
+        if not name then
+            accent, brightness = lighten(root, brightness, 0.153)
         end
-        colors.Root = root
-        colors.Accent = accent
-        if accent ~= DEFAULT_THEME.Accent and not (type(value) == "table" and value.AccentHover) then
-            colors.AccentHover = accent:Lerp(luminance(accent) > 0.8 and black or white, 0.12)
+        local ink = inkFor(brightness)
+        local knob = ink
+        if name then
+            knob = name == "White" and black or white
         end
-        colors.OnAccent = foreground(accent)
-        colors.AccentText = accent
-        for _ = 1, 12 do
-            if (luminance(colors.AccentText) + 0.05) / (luminance(colors.Overlay) + 0.05) >= 4.5 then break end
-            colors.AccentText = colors.AccentText:Lerp(white, 0.09)
+        if not hover then
+            hover = name == "Blue" and DEFAULT_THEME.AccentHover
+                or accent:Lerp(brightness > 0.8 and black or white, 0.12)
         end
-        colors.Selection = colors.Overlay:Lerp(accent, 0.16)
-        return colors
+        local minText = (brightnessOf(overlay) + 0.05) * 4.5 - 0.05
+        return {
+            Root = root,
+            Accent = accent,
+            AccentHover = hover,
+            AccentText = lighten(accent, brightness, minText),
+            OnAccent = ink,
+            ToggleKnob = knob,
+        }
+    end
+
+    local palettes = {}
+    for name, color in pairs(presets) do
+        palettes[name] = palette(color, name, DEFAULT_THEME.Overlay)
+    end
+
+    local function resolve(value, overlay)
+        if type(value) == "string" then
+            if presets[value] then
+                if overlay == DEFAULT_THEME.Overlay then return palettes[value] end
+                return palette(presets[value], value, overlay)
+            end
+            if not value:match("^#%x%x%x%x%x%x$") then return end
+            value = Color3.fromHex(value:sub(2))
+        end
+        if typeof(value) == "Color3" then return palette(value, nil, overlay) end
+        if type(value) == "table" then
+            local root = value.Accent or DEFAULT_THEME.Accent
+            if typeof(root) ~= "Color3" then return end
+            local hover = typeof(value.AccentHover) == "Color3" and value.AccentHover or nil
+            return palette(root, not value.Accent and "Blue" or nil, overlay, hover)
+        end
+        return nil
     end
 
     local function create(initial)
-        local colors = palette(initial) or palette("Blue")
+        local colors = table.clone(DEFAULT_THEME)
+        if type(initial) == "table" then
+            for key, color in pairs(initial) do
+                if typeof(color) == "Color3" then colors[key] = color end
+            end
+        end
+        colors.Selection = colors.LineStrong
         local listeners = {}
         local methods = {}
+
         function methods:Watch(instance, update)
-            listeners[instance] = update
-            instance.Destroying:Once(function() listeners[instance] = nil end)
-        end
-        function methods:Set(value)
-            local nextColors = palette(value)
-            if not nextColors then return false end
-            for _, key in ipairs({ "Root", "Accent", "AccentHover", "OnAccent", "AccentText" }) do
-                self[key] = nextColors[key]
+            local binding = { instance = instance, update = update }
+            listeners[binding] = true
+            local connection = instance.Destroying:Once(function()
+                listeners[binding] = nil
+            end)
+            return function()
+                if connection then connection:Disconnect() end
+                listeners[binding] = nil
             end
-            self.Selection = self.Overlay:Lerp(self.Accent, 0.16)
-            for instance, update in pairs(listeners) do
-                if instance.Parent then update(instance) end
+        end
+
+        function methods:Bind(instance, property, key)
+            instance[property] = self[key]
+            return self:Watch(instance, function(object)
+                object[property] = self[key]
+            end)
+        end
+
+        local current
+        function methods:Set(value)
+            local nextColors = resolve(value, self.Overlay)
+            if not nextColors then return false end
+            if current == nextColors then return true end
+            current = nextColors
+            self.Preset = type(value) == "string" and presets[value] and value or nil
+            for key, color in pairs(nextColors) do self[key] = color end
+            for binding in pairs(listeners) do
+                if binding.instance.Parent then binding.update(binding.instance) end
             end
             return true
         end
-        return setmetatable(colors, { __index = methods })
+
+        setmetatable(colors, { __index = methods })
+        if not colors:Set(initial) then colors:Set("Blue") end
+        return colors
     end
 
     return {
@@ -406,6 +467,12 @@ local createCore = (function()
             return def
         end
 
+        local function finiteNumber(raw)
+            local value = tonumber(raw)
+            if value and math.abs(value) < math.huge then return value end
+            return nil
+        end
+
         local function New(className, props)
             local inst = Instance.new(className)
             local parent = nil
@@ -601,6 +668,7 @@ local createCore = (function()
             Players = Players,
             HttpService = HttpService,
             rnd = rnd,
+            finiteNumber = finiteNumber,
             clamp = clamp,
             toWidth = toWidth,
             New = New,
@@ -847,7 +915,7 @@ local createNotifications = (function()
                 local ic = icon(toast, kind.name, 16, kind.color)
                 ic.Position = UDim2.new(0, 0, 0, 0)
 
-                local title = New("TextLabel", {
+                New("TextLabel", {
                     Position = UDim2.new(0, 27, 0, 0),
                     Size = UDim2.new(1, -27, 0, 16),
                     BackgroundTransparency = 1,
@@ -1049,6 +1117,7 @@ local attachConfig = (function()
             if not entry.destroyed and type(flag) == "string" and flag ~= "" then
                 return flag
             end
+            return nil
         end
 
         function Window:GetConfig()
@@ -1105,6 +1174,7 @@ local attachConfig = (function()
             if json == nil and canRead() then
                 local ok, content = pcall(function()
                     if isfile(path) then return readfile(path) end
+                    return nil
                 end)
                 if not ok then return nil end
                 json = content
@@ -1154,7 +1224,7 @@ local attachConfig = (function()
                 local ok, files = pcall(listfiles, directory)
                 if ok and type(files) == "table" then
                     for _, file in ipairs(files) do
-                        add(tostring(file):match("([^%/\\]+)%.json$"))
+                        add(tostring(file):match("([^/\\]+)%.json$"))
                     end
                 end
             end
@@ -1251,13 +1321,12 @@ local createNavigation = (function()
                     BorderSizePixel = 0,
                     FontFace = F.Bold,
                     TextSize = 10,
-                    TextColor3 = theme.AccentText,
                     TextTruncate = Enum.TextTruncate.AtEnd,
                     Text = btext,
                     Parent = head,
                 })
                 corner(bd, 4)
-                theme:Watch(bd, function(label) label.TextColor3 = theme.AccentText end)
+                theme:Bind(bd, "TextColor3", "AccentText")
                 padding(bd, 0, 5, 0, 5)
                 local function layoutHeading()
                     local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
@@ -1562,8 +1631,8 @@ local createNavigation = (function()
             local hovered = false
             local selected = false
             local function render()
-                local foreground = selected and theme.AccentText
-                    or (hovered and state.deviceMode ~= "mobile") and theme.Text or theme.TextMuted
+                local foreground = (selected or (hovered and state.deviceMode ~= "mobile"))
+                    and theme.Text or theme.TextMuted
                 if state.deviceMode == "mobile" then
                     killTween(btn, "BackgroundTransparency")
                     killTween(btn, "BackgroundColor3")
@@ -1571,7 +1640,7 @@ local createNavigation = (function()
                     tween(btn, 0.10, { TextColor3 = foreground })
                 else
                     tween(btn, 0.12, {
-                        BackgroundColor3 = selected and theme.Accent or theme.Text,
+                        BackgroundColor3 = theme.Text,
                         BackgroundTransparency = selected and (hovered and 0.87 or 0.90) or (hovered and 0.95 or 1),
                         TextColor3 = foreground,
                     })
@@ -1579,7 +1648,6 @@ local createNavigation = (function()
                 if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
                 btn.FontFace = selected and F.Semibold or F.Medium
             end
-            theme:Watch(btn, render)
             local function setActive(active)
                 selected = active
                 render()
@@ -2274,6 +2342,7 @@ local createComponentContext = (function()
             colorToHex = Core.colorToHex,
             connect = lifecycle.Connect,
             corner = corner,
+            finiteNumber = Core.finiteNumber,
             finishElement = lifecycle.Finish,
             fmtNum = Core.fmtNum,
             hexToColor = Core.hexToColor,
@@ -2330,7 +2399,7 @@ local createComponentContext = (function()
             return ensureBackground().Add(section, config)
         end
 
-        context.addThemePicker = Components.ThemePicker(context, Theme)
+        context.addThemePicker = Components.ThemePicker(context, Theme, Components.BackgroundSampler, Components.ThemeLens)
         return context
     end
 end)()
@@ -3128,29 +3197,20 @@ local createWindow = (function()
         local icon = Icons.Create
         local buildToastLayer = Notifications.Build
         local normNotify = Notifications.Normalize
-        local TweenService = Core.TweenService
         local UserInputService = Core.UserInputService
         local rnd = Core.rnd
         local clamp = Core.clamp
-        local toWidth = Core.toWidth
         local New = Core.New
         local corner = Core.corner
-        local padding = Core.padding
         local list = Core.list
         local tween = Core.tween
         local killTween = Core.killTween
         local completed = Core.completed
         local measureText = Core.measureText
-        local colorToHex = Core.colorToHex
-        local hexToColor = Core.hexToColor
-        local keyDisplayName = Core.keyDisplayName
-        local fmtNum = Core.fmtNum
-        local MOUSE_NAMES = Core.MOUSE_NAMES
         local resolveParent = Core.resolveParent
         local randomName = Core.randomName
         local nextOrder = Core.nextOrder
         local protectGui = Core.protectGui
-        local normCfg = Core.normCfg
 
         local function createDeviceSelector(gui, theme, viewport, connect)
             local backdrop = New("Frame", {
@@ -3699,9 +3759,7 @@ local createWindow = (function()
                 Parent = tabScroller,
             })
             corner(segmentIndicator, 20)
-            segmentIndicator.BackgroundColor3 = theme.Selection
-            theme:Watch(segmentIndicator, function(frame) frame.BackgroundColor3 = theme.Selection end)
-            local indicatorBorder = New("UIStroke", {
+            New("UIStroke", {
                 Color = theme.Text,
                 Thickness = 1,
                 Transparency = 0.93,
@@ -5315,6 +5373,7 @@ Components.Media = (function()
         local env = getfenv()
         if type(env[name]) == "function" then return env[name] end
         if type(_G[name]) == "function" then return _G[name] end
+        return nil
     end
 
     function Media.Format(data, path)
@@ -5335,12 +5394,13 @@ Components.Media = (function()
             local kind = data:byte(3)
             if kind == 2 or kind == 3 or kind == 10 or kind == 11 then return "tga" end
         end
+        return nil
     end
 
-    function Media.Source(value)
+    function Media.Source(value: unknown)
         if type(value) == "number" then
             if value < 1 or value % 1 ~= 0 or value == math.huge then return nil, "Invalid asset ID" end
-            value = string.format("%.0f", value)
+            return { Uri = "rbxassetid://" .. string.format("%.0f", value) }
         end
         if type(value) ~= "string" then return nil, "Choose a local file or Roblox asset" end
         local source = value:match("^%s*(.-)%s*$")
@@ -5390,7 +5450,10 @@ Components.Media = (function()
         local deadline = os.clock() + (timeout or 8)
         repeat
             if active and not active() then return false, "Cancelled" end
-            if done then return success, success and nil or "The runtime could not display this media" end
+            if done then
+                if success then return true, nil end
+                return false, "The runtime could not display this media"
+            end
             task.wait(0.03)
         until os.clock() >= deadline
         return false, "Media loading timed out"
@@ -5410,7 +5473,7 @@ Components.Media = (function()
             bit32.extract(value, 8, 8), bit32.band(value, 255))
     end
 
-    local function checksum(body)
+    local function checksum(body: string)
         local crc = 0xFFFFFFFF
         for i = 1, #body do
             crc = bit32.bxor(bit32.rshift(crc, 8), crcTable[bit32.band(bit32.bxor(crc, body:byte(i)), 255)])
@@ -5457,7 +5520,7 @@ Components.Media = (function()
 
     local sequence = 0
     local session = tostring(os.time()) .. tostring({}):gsub("[^%w]", "")
-    local function publish(data, extension, key)
+    local function publish(data: string, extension, key)
         local write = Media.Runtime("writefile")
         local asset = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
         if not write or not asset then return nil, "Local media requires writefile and getcustomasset" end
@@ -5523,7 +5586,7 @@ Components.Media = (function()
         return manifest
     end
 
-    local function importedVideo(path, data, active)
+    local function importedVideo(path, data: string, active)
         local read = Media.Runtime("readfile")
         local parent = path:match("^(.*[/\\])") or ""
         local crc = string.format("%08x", checksum(data))
@@ -5929,7 +5992,6 @@ end)()
 Components.ImageDecoder = (function()
     local band = bit32.band
     local rshift = bit32.rshift
-    local lshift = bit32.lshift
 
     local function u16be(s, p)
         local a, b = s:byte(p, p + 1)
@@ -6001,7 +6063,7 @@ Components.ImageDecoder = (function()
         return maps
     end
 
-    local function inflate(zlib, expected)
+    local function inflate(zlib: string, expected)
         if #zlib < 6 then error("Truncated PNG compression stream") end
         local cmf, flg = zlib:byte(1, 2)
         if band(cmf, 15) ~= 8 or math.floor(cmf / 16) > 7
@@ -6631,7 +6693,7 @@ Components.ImageDecoder = (function()
         return result
     end
 
-    local function decodeTGA(data, options)
+    local function decodeTGA(data: string, options)
         if #data < 18 or data:byte(2) ~= 0 then error("Unsupported TGA color map") end
         local kind, depth, flags = data:byte(3), data:byte(17), data:byte(18)
         local gray = kind == 3 or kind == 11
@@ -7130,271 +7192,403 @@ Components.Background = (function()
         return { Add = addBackground, Controller = controller }
     end
 end)()
+Components.BackgroundSampler = (function()
+    local Sampler = {}
+    local gridSize = 32
+    local hueBuckets = 18
+
+    local function pixelsFromImage(image, offset, size)
+        if size.X == 0 then size = image.Size end
+        local width = math.max(1, math.floor(size.X))
+        local height = math.max(1, math.floor(size.Y))
+        local origin = Vector2.new(math.floor(offset.X), math.floor(offset.Y))
+        local bytes = image:ReadPixelsBuffer(origin, Vector2.new(width, height))
+
+        local function get(index)
+            local p = (index - 1) * 4
+            local color = Color3.fromRGB(buffer.readu8(bytes, p), buffer.readu8(bytes, p + 1), buffer.readu8(bytes, p + 2))
+            return color, buffer.readu8(bytes, p + 3) / 255
+        end
+        return { Width = width, Height = height, Get = get }
+    end
+
+    function Sampler.read(ctx, source)
+        local frame = source.Frame
+        local ok, image = pcall(function()
+            return game:GetService("AssetService"):CreateEditableImageAsync(Content.fromUri(frame.Uri))
+        end)
+        if ok and image then
+            local success, pixels = pcall(function()
+                return pixelsFromImage(image, ctx.Media.SpriteRect(frame, image.Size))
+            end)
+            image:Destroy()
+            if success then return pixels end
+        end
+
+        local file = ctx.Media.Source(source.Source)
+        local read = ctx.Media.Runtime("readfile")
+        if not (file and file.Path and read) or frame.RectSize then return end
+        local decode = file.Path:lower():match("%.gif$") and ctx.decodeGIF or ctx.decodeImage
+        local decoded = decode(read(file.Path), { Resolution = 72 })
+        if not decoded then return end
+        local first = decoded.Frames[1]
+        return {
+            Width = decoded.Width,
+            Height = decoded.Height,
+            Get = function(index)
+                return first.Pixels[index], first.Alphas and first.Alphas[index] or 1
+            end,
+        }
+    end
+
+    function Sampler.project(data, fit, viewport, surface)
+        local width, height = data.Width, data.Height
+        local sx, sy = 1, 1
+        if fit ~= Enum.ScaleType.Stretch and viewport.X > 0 and viewport.Y > 0 then
+            local scale = fit == Enum.ScaleType.Crop and math.max or math.min
+            local ratio = scale(viewport.X / width, viewport.Y / height)
+            sx, sy = viewport.X / (width * ratio), viewport.Y / (height * ratio)
+        end
+
+        return function(x, y)
+            x, y = (x - 0.5) * sx + 0.5, (y - 0.5) * sy + 0.5
+            if x < 0 or x > 1 or y < 0 or y > 1 then return end
+            local col = math.min(width - 1, math.floor(x * width))
+            local row = math.min(height - 1, math.floor(y * height))
+            local color, alpha = data.Get(1 + col + row * width)
+            if not color or alpha <= 0.05 then return end
+            if alpha == 1 then return color end
+            return surface:Lerp(color, alpha)
+        end
+    end
+
+    function Sampler.dominant(sample)
+        local groups, best = {}, nil
+        for y = 1, gridSize do
+            for x = 1, gridSize do
+                local color = sample((x - 0.5) / gridSize, (y - 0.5) / gridSize)
+                if not color then continue end
+
+                local hue, saturation, value = color:ToHSV()
+                local key = saturation < 0.16 and -1 - math.floor(value * 4) or math.round(hue * hueBuckets) % hueBuckets
+                local weight = 0.025 + value * (0.08 + saturation * saturation)
+                local group = groups[key]
+                if not group then
+                    group = { score = 0, color = color }
+                    groups[key] = group
+                end
+                group.score += weight
+                group.color = group.color:Lerp(color, weight / group.score)
+                if not best or group.score > best.score then best = group end
+            end
+        end
+        return best and best.color
+    end
+
+    return Sampler
+end)()
+Components.ThemeLens = (function()
+    local diameter = 110
+    local cellSize = 10
+    local pitch = cellSize + 1
+    local center = (diameter - cellSize) / 2
+    local offsets = {}
+    for y = -4, 4 do
+        for x = -4, 4 do
+            local radiusSquared = x*x + y*y
+            if radiusSquared > 0 and radiusSquared <= 19 then
+                table.insert(offsets, Vector2.new(x, y))
+            end
+        end
+    end
+
+    local function makeGrid(ctx, canvas)
+        local lens = ctx.New("Frame", {
+            Name = "Loupe",
+            Size = UDim2.fromOffset(diameter, diameter),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundColor3 = Color3.fromRGB(16, 16, 16),
+            BorderSizePixel = 0,
+            ZIndex = 3,
+            Parent = canvas,
+        })
+        ctx.corner(lens, diameter / 2)
+        local rim = ctx.New("UIStroke", { Thickness = 5, Parent = lens })
+        local cells = table.create(#offsets)
+        for index, offset in ipairs(offsets) do
+            cells[index] = ctx.New("Frame", {
+                Position = UDim2.fromOffset(center + offset.X * pitch, center + offset.Y * pitch),
+                Size = UDim2.fromOffset(cellSize, cellSize),
+                BorderSizePixel = 0,
+                Parent = lens,
+            })
+        end
+
+        local focus = ctx.New("Frame", {
+            Name = "Focus",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(cellSize + 4, cellSize + 4),
+            BorderSizePixel = 0,
+            ZIndex = 2,
+            Parent = lens,
+        })
+        ctx.corner(focus, 3)
+        local pixel = ctx.New("Frame", {
+            Name = "Pixel",
+            Position = UDim2.fromOffset(2, 2),
+            Size = UDim2.new(1, -4, 1, -4),
+            BorderSizePixel = 0,
+            Parent = focus,
+        })
+        ctx.corner(pixel, 1)
+
+        return function(point, color, ink, sample, step)
+            lens.Position = UDim2.fromScale(point.X, point.Y)
+            rim.Color = color
+            pixel.BackgroundColor3 = color
+            focus.BackgroundColor3 = ink
+            for index, offset in ipairs(offsets) do
+                local position = point + offset * step
+                cells[index].BackgroundColor3 = sample(position.X, position.Y) or ctx.theme.Surface
+            end
+        end
+    end
+
+    return function(ctx, sampler, source, data, accept)
+        local host = ctx.backgroundHost
+        local offset, size = ctx.Media.SpriteRect(source.Frame, source.Size)
+        local canvas = ctx.New("ImageButton", {
+            Name = "ThemeSampler",
+            Image = source.Frame.Uri,
+            ImageRectOffset = offset,
+            ImageRectSize = size,
+            ScaleType = source.Fit,
+            BackgroundColor3 = ctx.theme.Surface,
+            AutoButtonColor = false,
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 100,
+            Parent = host.Parent,
+        })
+        ctx.corner(canvas, ctx.GEO.WindowRadius)
+        local drawGrid = makeGrid(ctx, canvas)
+        local bar = ctx.New("Frame", {
+            Name = "Controls",
+            Size = UDim2.new(1, 0, 0, 32),
+            Position = UDim2.new(0, 0, 1, -44),
+            BackgroundTransparency = 1,
+            ZIndex = 5,
+            Parent = canvas,
+        })
+
+        local function control(class, text, x, anchor)
+            local button = ctx.New(class, {
+                Text = text,
+                Size = UDim2.new(0.3, -4, 1, 0),
+                AnchorPoint = Vector2.new(anchor, 0),
+                Position = x,
+                TextSize = 14,
+                FontFace = ctx.F.Semibold,
+                TextColor3 = ctx.theme.Text,
+                BackgroundColor3 = ctx.theme.Overlay,
+                BorderSizePixel = 0,
+                Parent = bar,
+            })
+            ctx.New("UISizeConstraint", { MaxSize = Vector2.new(88, 32), Parent = button })
+            ctx.corner(button, 16)
+            return button
+        end
+
+        local cancel = control("TextButton", "Cancel", UDim2.fromOffset(12, 0), 0)
+        local apply = control("TextButton", "Apply", UDim2.new(1, -12, 0, 0), 1)
+        local hex = control("TextLabel", "", UDim2.fromScale(0.5, 0), 0.5)
+        local sample, step, picked
+        local point = Vector2.new(0.5, 0.5)
+        local function paint(position)
+            local color = sample(position.X, position.Y)
+            if not color then
+                apply.Interactable = false
+                hex.Text = "—"
+                picked = nil
+                return
+            end
+            point, picked = position, color
+            apply.Interactable = true
+            bar.Position = point.Y > 0.66 and UDim2.fromOffset(0, 12) or UDim2.new(0, 0, 1, -44)
+            hex.TextColor3 = ctx.foreground(color)
+            hex.BackgroundColor3 = color
+            hex.Text = ctx.colorToHex(color)
+            drawGrid(point, color, hex.TextColor3, sample, step)
+        end
+
+        local function resize()
+            local viewport = canvas.AbsoluteSize
+            if viewport.X <= 0 or viewport.Y <= 0 then return end
+            sample = sampler.project(data, source.Fit, viewport, ctx.theme.Surface)
+            step = Vector2.new(2 / viewport.X, 2 / viewport.Y)
+            paint(point)
+        end
+
+        local function move(input)
+            if not sample or canvas.AbsoluteSize.X <= 0 or canvas.AbsoluteSize.Y <= 0 then return end
+            local p = input.Position
+            local relative = (Vector2.new(p.X, p.Y) - canvas.AbsolutePosition) / canvas.AbsoluteSize
+            paint(Vector2.new(math.clamp(relative.X, 0, 1), math.clamp(relative.Y, 0, 1)))
+        end
+
+        canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+        canvas.InputBegan:Connect(function(input)
+            if ctx.input.Begin(canvas, input, move) then move(input) end
+        end)
+        canvas.Destroying:Connect(function() ctx.input.Cancel(canvas) end)
+        cancel.Activated:Connect(function() canvas:Destroy() end)
+        apply.Activated:Connect(function()
+            if picked then accept(ctx.colorToHex(picked)) end
+        end)
+        resize()
+        return canvas
+    end
+end)()
 Components.ThemePicker = (function()
-    return function(ctx, Theme)
-        local New, host, theme = ctx.New, ctx.backgroundHost, ctx.theme
-
-        local function readPixels(source)
-            local frame = source.Frame
-            local ok, image = pcall(function()
-                return game:GetService("AssetService"):CreateEditableImageAsync(Content.fromUri(frame.Uri))
-            end)
-            if ok and image then
-                local success, result = pcall(function()
-                    local offset, size = ctx.Media.SpriteRect(frame, image.Size)
-                    if size.X == 0 then size = image.Size end
-                    local w, h = math.max(1, math.floor(size.X)), math.max(1, math.floor(size.Y))
-                    local bytes = image:ReadPixelsBuffer(Vector2.new(math.floor(offset.X), math.floor(offset.Y)), Vector2.new(w, h))
-                    return { Width = w, Height = h, Get = function(i)
-                        local p = (i - 1) * 4
-                        return Color3.fromRGB(buffer.readu8(bytes, p), buffer.readu8(bytes, p + 1), buffer.readu8(bytes, p + 2)),
-                            buffer.readu8(bytes, p + 3) / 255
-                    end }
-                end)
-                image:Destroy()
-                if success then return result end
-            end
-            local file = ctx.Media.Source(source.Source)
-            local read = ctx.Media.Runtime("readfile")
-            if not (file and file.Path and read) or frame.RectSize then return end
-            local decode = file.Path:lower():match("%.gif$") and ctx.decodeGIF or ctx.decodeImage
-            local decoded = decode(read(file.Path), { Resolution = 72 })
-            if not decoded then return end
-            local first = decoded.Frames[1]
-            return { Width = decoded.Width, Height = decoded.Height, Get = function(i)
-                return first.Pixels[i], first.Alphas and first.Alphas[i] or 1
-            end }
-        end
-
-        local function sampler(data, fit, viewport)
-            local w, h = data.Width, data.Height
-            local sx, sy = 1, 1
-            if fit ~= Enum.ScaleType.Stretch and viewport.X > 0 and viewport.Y > 0 then
-                local scale = (fit == Enum.ScaleType.Crop and math.max or math.min)(viewport.X / w, viewport.Y / h)
-                sx, sy = viewport.X / (w * scale), viewport.Y / (h * scale)
-            end
-            return function(x, y)
-                x, y = (x - 0.5) * sx + 0.5, (y - 0.5) * sy + 0.5
-                if x < 0 or x > 1 or y < 0 or y > 1 then return end
-                local color, alpha = data.Get(1 + math.min(w - 1, math.floor(x * w)) + math.min(h - 1, math.floor(y * h)) * w)
-                if color and alpha > 0.05 then return theme.Surface:Lerp(color, alpha) end
-            end
-        end
-
-        local function dominant(sample)
-            local groups, best = {}, nil
-            for y = 1, 32 do
-                for x = 1, 32 do
-                    local color = sample((x - 0.5) / 32, (y - 0.5) / 32)
-                    if color then
-                        local h, s, v = color:ToHSV()
-                        local key = s < 0.16 and -1 - math.floor(v * 4) or math.round(h * 18) % 18
-                        local weight = 0.025 + v * (0.08 + s * s)
-                        local group = groups[key] or { score = 0, color = color }
-                        group.score += weight
-                        group.color = group.color:Lerp(color, weight / group.score)
-                        groups[key] = group
-                        if not best or group.score > best.score then best = group end
-                    end
-                end
-            end
-            return best and best.color
-        end
-
-        local function openLens(source, data, accept)
-            local offset, size = ctx.Media.SpriteRect(source.Frame, source.Size)
-            local canvas = New("ImageButton", {
-                Name = "ThemeSampler", Image = source.Frame.Uri, ImageRectOffset = offset, ImageRectSize = size,
-                ScaleType = source.Fit, BackgroundColor3 = theme.Surface, AutoButtonColor = false,
-                BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 100, Parent = host.Parent,
-            })
-            ctx.corner(canvas, ctx.GEO.WindowRadius)
-            local lens = New("Frame", {
-                Name = "Loupe", Size = UDim2.fromOffset(110, 110), AnchorPoint = Vector2.new(0.5, 0.5),
-                BackgroundColor3 = Color3.new(), BorderSizePixel = 0, ZIndex = 3, Parent = canvas,
-            })
-            ctx.corner(lens, 55)
-            local rim = New("UIStroke", { Thickness = 5, Parent = lens })
-            local cells, focus = {}, nil
-            for y = -4, 4 do
-                for x = -4, 4 do
-                    if x*x + y*y <= 19 then
-                        local cell = New("Frame", {
-                            BorderSizePixel = 0, Position = UDim2.fromOffset(50 + x*11, 50 + y*11),
-                            Size = UDim2.fromOffset(10, 10), Parent = lens,
-                        })
-                        if x == 0 and y == 0 then
-                            focus = New("UIStroke", { Thickness = 2, Parent = cell })
-                        end
-                        table.insert(cells, { cell, x, y })
-                    end
-                end
-            end
-            local function label(text, width, position)
-                local button = New("TextButton", {
-                    Text = text, Size = UDim2.fromOffset(width, 32), Position = position, TextSize = 14,
-                    FontFace = ctx.F.Semibold, TextColor3 = theme.Text, BackgroundColor3 = theme.Overlay,
-                    BorderSizePixel = 0, ZIndex = 5, Parent = canvas,
-                })
-                ctx.corner(button, 16)
-                return button
-            end
-            local cancel = label("Cancel", 78, UDim2.new(0, 12, 1, -44))
-            local apply = label("Apply", 78, UDim2.new(1, -90, 1, -44))
-            local hex = label("", 88, UDim2.new(0.5, -44, 1, -44))
-            hex.AutoButtonColor = false
-            local picked, barAtTop
-            apply.Interactable = false
-            local function paint(x, y)
-                local viewport = canvas.AbsoluteSize
-                if viewport.X <= 0 or viewport.Y <= 0 then return end
-                local sample = sampler(data, source.Fit, viewport)
-                x, y = math.clamp(x, 0, 1), math.clamp(y, 0, 1)
-                local color = sample(x, y)
-                if not color then return end
-                picked = color
-                apply.Interactable = true
-                lens.Position = UDim2.fromScale(x, y)
-                local atBottom = y > 0.66
-                if atBottom ~= barAtTop then
-                    barAtTop = atBottom
-                    local barY = atBottom and UDim.new(0, 12) or UDim.new(1, -44)
-                    for _, control in ipairs({ cancel, hex, apply }) do
-                        control.Position = UDim2.new(control.Position.X, barY)
-                    end
-                end
-                rim.Color, hex.BackgroundColor3 = color, color
-                hex.TextColor3 = Theme.Foreground(color)
-                hex.Text = "#" .. color:ToHex():upper()
-                focus.Color = hex.TextColor3
-                for _, cell in ipairs(cells) do
-                    cell[1].BackgroundColor3 = sample(x + cell[2]*2/viewport.X, y + cell[3]*2/viewport.Y) or theme.Surface
-                end
-            end
-            local function move(input)
-                local p, pos, bounds = input.Position, canvas.AbsolutePosition, canvas.AbsoluteSize
-                paint((p.X - pos.X) / bounds.X, (p.Y - pos.Y) / bounds.Y)
-            end
-            canvas.InputBegan:Connect(function(input)
-                if ctx.input.Begin(canvas, input, move) then move(input) end
-            end)
-            canvas.Destroying:Connect(function() ctx.input.Cancel(canvas) end)
-            cancel.Activated:Connect(function() canvas:Destroy() end)
-            apply.Activated:Connect(function()
-                if picked then canvas:Destroy(); accept("#" .. picked:ToHex():upper()) end
-            end)
-            paint(0.5, 0.5)
-            return canvas
+    return function(ctx, Theme, sampler, openLens)
+        local host, theme = ctx.backgroundHost, ctx.theme
+        local function source()
+            return ctx.background.Snapshot and ctx.background:Snapshot()
         end
 
         return function(section, cfg)
             cfg = cfg or {}
-            local menu, button, lens, connection
-            local current, custom, fallback = "Blue", nil, "Blue"
-            local generation, destroyed, failed = 0, false, nil
-            local function source()
-                return ctx.background.Snapshot and ctx.background:Snapshot()
+            local picker = {}
+            local menu, button, lens
+            local fallback = theme.Preset or ctx.colorToHex(theme.Root)
+            local current = fallback
+            local custom = not Theme.Presets[fallback] and fallback or nil
+            local request, failed, destroyed
+
+            local function cancel()
+                request = nil
+                if lens then
+                    lens:Destroy()
+                    lens = nil
+                end
             end
+
             local function refresh()
+                local snapshot = source()
+                local ready = snapshot ~= nil and snapshot ~= failed
                 local choices = table.clone(Theme.Names)
-                local ready = source() ~= nil and source() ~= failed
                 if ready then table.insert(choices, 1, "Auto") end
                 if custom then table.insert(choices, custom) end
                 menu:SetOptions(choices)
                 menu:Set(current == "Auto" and not ready and fallback or current)
-                button:SetEnabled(ready)
+                button:SetEnabled(ready and not request)
+                if request then
+                    button:Set("Sampling...")
+                elseif failed then
+                    button:Set("Color unavailable")
+                else
+                    button:Set("Pick color")
+                end
             end
-            local selectTheme
-            local function load(pick)
-                generation += 1
-                local ticket, snapshot = generation, source()
-                if lens then lens:Destroy(); lens = nil end
-                if not snapshot or failed == snapshot then
+
+            local function sampleBackground(manual)
+                cancel()
+                local snapshot = source()
+                if not snapshot or snapshot == failed then
                     if current == "Auto" then theme:Set(fallback) end
+                    refresh()
                     return
                 end
-                button:SetEnabled(false)
-                button:Set("Sampling...")
+
+                local ticket = {}
+                request = ticket
+                refresh()
                 task.spawn(function()
-                    local ok, pixels = pcall(readPixels, snapshot)
-                    if destroyed or ticket ~= generation or source() ~= snapshot then return end
-                    button:Set("Pick color")
-                    button:SetEnabled(true)
-                    local color = ok and pixels and dominant(sampler(pixels, snapshot.Fit, host.AbsoluteSize))
-                    if not color then
-                        failed = snapshot
-                        button:Set("Color unavailable")
-                        if current == "Auto" then theme:Set(fallback) end
-                        refresh()
-                        return
-                    end
-                    if pick then
-                        lens = openLens(snapshot, pixels, function(value) selectTheme(value, true) end)
+                    local ok, pixels = pcall(sampler.read, ctx, snapshot)
+                    if request ~= ticket or source() ~= snapshot then return end
+                    request = nil
+                    if ok and pixels then
+                        if manual then
+                            lens = openLens(ctx, sampler, snapshot, pixels, function(hex)
+                                picker:Set(hex, true)
+                            end)
+                        else
+                            local sample = sampler.project(pixels, snapshot.Fit, host.AbsoluteSize, theme.Surface)
+                            local color = sampler.dominant(sample)
+                            if color then theme:Set(color) else failed = snapshot end
+                        end
                     else
-                        theme:Set(color)
+                        failed = snapshot
                     end
+                    if failed and current == "Auto" then theme:Set(fallback) end
+                    refresh()
                 end)
             end
-            selectTheme = function(value, fire)
+
+            function picker:Set(value, fire)
                 if destroyed or type(value) ~= "string" then return false end
-                if value ~= "Auto" and not Theme.Presets[value] and not value:match("^#%x%x%x%x%x%x$") then return false end
-                if value == "Auto" and fire and (not source() or source() == failed) then return false end
-                generation += 1
-                if lens then lens:Destroy(); lens = nil end
-                current = value
-                if value:sub(1, 1) == "#" then custom = value end
-                button:Set("Pick color")
-                refresh()
                 if value == "Auto" then
-                    load(false)
+                    if fire and (not source() or source() == failed) then return false end
+                    current = value
+                    sampleBackground(false)
                 else
-                    fallback = value
+                    if not Theme.Presets[value] and not value:match("^#%x%x%x%x%x%x$") then return false end
+                    cancel()
+                    if not Theme.Presets[value] then custom = value end
+                    current, fallback = value, value
                     theme:Set(value)
+                    refresh()
                 end
                 if fire and cfg.Callback then cfg.Callback(value) end
                 return true
             end
+
+            function picker:Get()
+                return current
+            end
+
+            function picker:Pick()
+                if not destroyed and source() then sampleBackground(true) end
+            end
+
             menu = ctx.addDropdown(section, {
-                Text = cfg.Text or "Theme", Options = table.clone(Theme.Names), Value = current, Swatches = Theme.Presets,
-                Callback = function(value) selectTheme(value, true) end,
+                Text = cfg.Text or "Theme",
+                Options = Theme.Names,
+                Value = current,
+                Swatches = Theme.Presets,
+                Callback = function(value) picker:Set(value, true) end,
             })
             button = ctx.addButton(section, {
-                Text = "Pick color", Callback = function() load(true) end,
+                Text = "Pick color",
+                Callback = function() picker:Pick() end,
             })
-            connection = host:GetAttributeChangedSignal("HasBackground"):Connect(function()
+
+            local connection = host:GetAttributeChangedSignal("HasBackground"):Connect(function()
                 if destroyed then return end
-                generation += 1
-                if lens then lens:Destroy(); lens = nil end
                 failed = nil
-                button:Set("Pick color")
-                refresh()
-                if current == "Auto" then load(false) end
+                if current == "Auto" then
+                    sampleBackground(false)
+                else
+                    cancel()
+                    refresh()
+                end
             end)
-            local picker = {}
-            function picker:Set(value, fire) return selectTheme(value, fire) end
-            function picker:Get() return current end
-            function picker:Pick() if not destroyed and source() then load(true) end end
-            function picker:Destroy()
-                if destroyed then return end
+
+            local function cleanup()
                 destroyed = true
                 connection:Disconnect()
-                if lens then lens:Destroy() end
+                cancel()
+            end
+
+            function picker:Destroy()
+                if destroyed then return end
+                cleanup()
                 menu:Destroy()
                 button:Destroy()
             end
-            button.Button.Destroying:Connect(function()
-                destroyed = true
-                connection:Disconnect()
-                if lens then lens:Destroy() end
-            end)
-            local initial = cfg.Value
-            if not initial then
-                initial = "#" .. theme.Root:ToHex():upper()
-                for name, color in pairs(Theme.Presets) do
-                    if color == theme.Root then initial = name; break end
-                end
-            end
-            if not selectTheme(initial, false) then selectTheme("Blue", false) end
+            button.Button.Destroying:Once(cleanup)
+            if not picker:Set(cfg.Value) then picker:Set(fallback) end
             return picker
         end
     end
@@ -7422,6 +7616,7 @@ Components.Toggle = (function()
             local btn = overlayBtn(row)
 
             local track = New("Frame", {
+                Name = "ToggleTrack",
                 AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
                 Size = UDim2.new(0, GEO.SwitchW, 0, GEO.SwitchH),
@@ -7433,6 +7628,7 @@ Components.Toggle = (function()
             corner(track, GEO.SwitchH / 2)
             local inset = (GEO.SwitchH - GEO.Knob) / 2
             local knob = New("Frame", {
+                Name = "ToggleKnob",
                 AnchorPoint = Vector2.new(0, 0.5),
                 Position = UDim2.new(0, inset, 0.5, 0),
                 Size = UDim2.new(0, GEO.Knob, 0, GEO.Knob),
@@ -7450,7 +7646,7 @@ Components.Toggle = (function()
                 local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset
                 local position = UDim2.new(0, nx, 0.5, 0)
                 local color = value and theme.Accent or theme.ToggleOff
-                knob.BackgroundColor3 = value and theme.OnAccent or theme.Handle
+                knob.BackgroundColor3 = value and theme.ToggleKnob or theme.Handle
                 if instant then
                     killTween(knob, "Position")
                     killTween(track, "BackgroundColor3")
@@ -7463,7 +7659,12 @@ Components.Toggle = (function()
                 tog.Value = value
                 if fire and cfg.Callback then cfg.Callback(value) end
             end
-            theme:Watch(track, function() render(false, true) end)
+            theme:Watch(track, function()
+                if not value then return end
+                killTween(track, "BackgroundColor3")
+                track.BackgroundColor3 = theme.Accent
+                knob.BackgroundColor3 = theme.ToggleKnob
+            end)
             local disabled = false
             btn.Activated:Connect(function()
                 if disabled then return end
@@ -7494,17 +7695,13 @@ end)()
 Components.ProgressBar = (function()
     return function(ctx)
         local New = ctx.New
+        local finiteNumber = ctx.finiteNumber
         local corner = ctx.corner
         local tween = ctx.tween
         local killTween = ctx.killTween
         local theme = ctx.theme
         local GEO = ctx.GEO
         local F = ctx.F
-
-        local function finiteNumber(raw)
-            local value = tonumber(raw)
-            if value and value == value and math.abs(value) < math.huge then return value end
-        end
 
         local function addProgressBar(section, cfg)
             cfg = cfg or {}
@@ -7557,7 +7754,6 @@ Components.ProgressBar = (function()
             corner(track, 3)
             local fill = New("Frame", {
                 Size = UDim2.new(0, 0, 1, 0),
-                BackgroundColor3 = typeof(cfg.Color) == "Color3" and cfg.Color or theme.Accent,
                 BorderSizePixel = 0,
                 Parent = track,
             })
@@ -7565,10 +7761,13 @@ Components.ProgressBar = (function()
 
             local bar = { Value = value, Min = min, Max = max }
             local destroyed = false
-            local custom = typeof(cfg.Color) == "Color3"
-            theme:Watch(fill, function(frame)
-                if not custom then frame.BackgroundColor3 = theme.Accent end
-            end)
+            local unbind
+            if typeof(cfg.Color) == "Color3" then
+                fill.BackgroundColor3 = cfg.Color
+            else
+                unbind = theme:Bind(fill, "BackgroundColor3", "Accent")
+            end
+
             local function render(animate)
                 local fraction = math.clamp((value - min) / (max - min), 0, 1)
                 bar.Value = value
@@ -7622,7 +7821,10 @@ Components.ProgressBar = (function()
 
             function bar:SetColor(color)
                 if destroyed or typeof(color) ~= "Color3" then return end
-                custom = true
+                if unbind then
+                    unbind()
+                    unbind = nil
+                end
                 fill.BackgroundColor3 = color
             end
 
@@ -7652,6 +7854,7 @@ Components.Slider = (function()
         local clamp = ctx.clamp
         local toWidth = ctx.toWidth
         local New = ctx.New
+        local finiteNumber = ctx.finiteNumber
         local corner = ctx.corner
         local fmtNum = ctx.fmtNum
         local theme = ctx.theme
@@ -7717,10 +7920,10 @@ Components.Slider = (function()
             corner(rail, 3)
             local fill = New("Frame", {
                 Size = UDim2.fromScale(0, 1),
-                BackgroundColor3 = theme.Accent,
                 BorderSizePixel = 0,
                 Parent = rail,
             })
+            theme:Bind(fill, "BackgroundColor3", "Accent")
             corner(fill, 3)
             local handle = New("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -7732,11 +7935,6 @@ Components.Slider = (function()
                 Parent = rail,
             })
             corner(handle, GEO.HandleD / 2)
-
-            local function finiteNumber(raw)
-                local value = tonumber(raw)
-                if value and value == value and math.abs(value) < math.huge then return value end
-            end
 
             local min = finiteNumber(cfg.Min) or 0
             local max = finiteNumber(cfg.Max) or 100
@@ -7757,7 +7955,6 @@ Components.Slider = (function()
             local suffix = tostring(cfg.Suffix or "")
             local sld = { Value = value }
 
-            theme:Watch(fill, function(frame) frame.BackgroundColor3 = theme.Accent end)
             local function render()
                 sld.Value = value
                 if type(cfg.Format) == "function" then
@@ -7848,9 +8045,6 @@ Components.Dropdown = (function()
         local F = ctx.F
         local icon = ctx.icon
         local closeAllPops = ctx.closeAllPops
-        local registerPop = ctx.registerPop
-        local unregisterPop = ctx.unregisterPop
-        local mountPop = ctx.mountPop
         local makeRow = ctx.makeRow
         local setRowDim = ctx.setRowDim
         local rowLabel = ctx.rowLabel
@@ -8072,8 +8266,7 @@ Components.Dropdown = (function()
                     Text = otext,
                     Parent = ob,
                 })
-                local chk = icon(ob, "check", 16, theme.AccentText)
-                if chk then theme:Watch(chk, function(image) image.ImageColor3 = theme.AccentText end) end
+                local chk = icon(ob, "check", 16, theme.Text)
                 chk.AnchorPoint = Vector2.new(1, 0.5)
                 chk.Position = UDim2.new(1, -10, 0.5, 0)
                 chk.Visible = false
@@ -8166,11 +8359,7 @@ Components.Dropdown = (function()
                     sel = keep
                 else
                     local cur = tostring(dd.Value)
-                    local found = false
-                    for _, t in ipairs(optTexts) do
-                        if t == cur then found = true break end
-                    end
-                    if not found then
+                    if not table.find(optTexts, cur) then
                         local first = options[1]
                         if first == nil then first = "" end
                         dd.Value = first
@@ -8550,6 +8739,7 @@ Components.Keybind = (function()
                     MaxTextSize = 13,
                     Parent = circle,
                 })
+                theme:Watch(circle, renderMobileButton)
                 mobileOutline = New("UIStroke", {
                     Color = theme.LineStrong,
                     Thickness = 1,
@@ -8648,7 +8838,6 @@ Components.Keybind = (function()
                     mobileButton.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
                 end
             end
-            theme:Watch(row, renderMobileButton)
             kb._renderMobileButton = renderMobileButton
 
             row.Destroying:Connect(function()
@@ -8698,7 +8887,6 @@ Components.ColorPicker = (function()
         local toWidth = ctx.toWidth
         local New = ctx.New
         local corner = ctx.corner
-        local padding = ctx.padding
         local tween = ctx.tween
         local measureText = ctx.measureText
         local colorToHex = ctx.colorToHex
@@ -9754,7 +9942,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.11.0",
+    Version = "0.11.1",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

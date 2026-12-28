@@ -1,16 +1,12 @@
 return function(ctx)
     local New = ctx.New
+    local finiteNumber = ctx.finiteNumber
     local corner = ctx.corner
     local tween = ctx.tween
     local killTween = ctx.killTween
     local theme = ctx.theme
     local GEO = ctx.GEO
     local F = ctx.F
-
-    local function finiteNumber(raw)
-        local value = tonumber(raw)
-        if value and value == value and math.abs(value) < math.huge then return value end
-    end
 
     local function addProgressBar(section, cfg)
         cfg = cfg or {}
@@ -63,7 +59,6 @@ return function(ctx)
         corner(track, 3)
         local fill = New("Frame", {
             Size = UDim2.new(0, 0, 1, 0),
-            BackgroundColor3 = typeof(cfg.Color) == "Color3" and cfg.Color or theme.Accent,
             BorderSizePixel = 0,
             Parent = track,
         })
@@ -71,10 +66,13 @@ return function(ctx)
 
         local bar = { Value = value, Min = min, Max = max }
         local destroyed = false
-        local custom = typeof(cfg.Color) == "Color3"
-        theme:Watch(fill, function(frame)
-            if not custom then frame.BackgroundColor3 = theme.Accent end
-        end)
+        local unbind
+        if typeof(cfg.Color) == "Color3" then
+            fill.BackgroundColor3 = cfg.Color
+        else
+            unbind = theme:Bind(fill, "BackgroundColor3", "Accent")
+        end
+
         local function render(animate)
             local fraction = math.clamp((value - min) / (max - min), 0, 1)
             bar.Value = value
@@ -128,7 +126,10 @@ return function(ctx)
 
         function bar:SetColor(color)
             if destroyed or typeof(color) ~= "Color3" then return end
-            custom = true
+            if unbind then
+                unbind()
+                unbind = nil
+            end
             fill.BackgroundColor3 = color
         end
 

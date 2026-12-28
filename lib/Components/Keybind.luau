@@ -338,6 +338,7 @@ return function(ctx)
                 MaxTextSize = 13,
                 Parent = circle,
             })
+            theme:Watch(circle, renderMobileButton)
             mobileOutline = New("UIStroke", {
                 Color = theme.LineStrong,
                 Thickness = 1,
@@ -436,7 +437,6 @@ return function(ctx)
                 mobileButton.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
             end
         end
-        theme:Watch(row, renderMobileButton)
         kb._renderMobileButton = renderMobileButton
 
         row.Destroying:Connect(function()

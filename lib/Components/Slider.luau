@@ -4,6 +4,7 @@ return function(ctx)
     local clamp = ctx.clamp
     local toWidth = ctx.toWidth
     local New = ctx.New
+    local finiteNumber = ctx.finiteNumber
     local corner = ctx.corner
     local fmtNum = ctx.fmtNum
     local theme = ctx.theme
@@ -69,10 +70,10 @@ return function(ctx)
         corner(rail, 3)
         local fill = New("Frame", {
             Size = UDim2.fromScale(0, 1),
-            BackgroundColor3 = theme.Accent,
             BorderSizePixel = 0,
             Parent = rail,
         })
+        theme:Bind(fill, "BackgroundColor3", "Accent")
         corner(fill, 3)
         local handle = New("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
@@ -84,11 +85,6 @@ return function(ctx)
             Parent = rail,
         })
         corner(handle, GEO.HandleD / 2)
-
-        local function finiteNumber(raw)
-            local value = tonumber(raw)
-            if value and value == value and math.abs(value) < math.huge then return value end
-        end
 
         local min = finiteNumber(cfg.Min) or 0
         local max = finiteNumber(cfg.Max) or 100
@@ -109,7 +105,6 @@ return function(ctx)
         local suffix = tostring(cfg.Suffix or "")
         local sld = { Value = value }
 
-        theme:Watch(fill, function(frame) frame.BackgroundColor3 = theme.Accent end)
         local function render()
             sld.Value = value
             if type(cfg.Format) == "function" then

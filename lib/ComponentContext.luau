@@ -108,6 +108,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         colorToHex = Core.colorToHex,
         connect = lifecycle.Connect,
         corner = corner,
+        finiteNumber = Core.finiteNumber,
         finishElement = lifecycle.Finish,
         fmtNum = Core.fmtNum,
         hexToColor = Core.hexToColor,
@@ -164,6 +165,6 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         return ensureBackground().Add(section, config)
     end
 
-    context.addThemePicker = Components.ThemePicker(context, Theme)
+    context.addThemePicker = Components.ThemePicker(context, Theme, Components.BackgroundSampler, Components.ThemeLens)
     return context
 end

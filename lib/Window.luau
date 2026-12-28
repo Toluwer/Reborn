@@ -4,29 +4,20 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     local icon = Icons.Create
     local buildToastLayer = Notifications.Build
     local normNotify = Notifications.Normalize
-    local TweenService = Core.TweenService
     local UserInputService = Core.UserInputService
     local rnd = Core.rnd
     local clamp = Core.clamp
-    local toWidth = Core.toWidth
     local New = Core.New
     local corner = Core.corner
-    local padding = Core.padding
     local list = Core.list
     local tween = Core.tween
     local killTween = Core.killTween
     local completed = Core.completed
     local measureText = Core.measureText
-    local colorToHex = Core.colorToHex
-    local hexToColor = Core.hexToColor
-    local keyDisplayName = Core.keyDisplayName
-    local fmtNum = Core.fmtNum
-    local MOUSE_NAMES = Core.MOUSE_NAMES
     local resolveParent = Core.resolveParent
     local randomName = Core.randomName
     local nextOrder = Core.nextOrder
     local protectGui = Core.protectGui
-    local normCfg = Core.normCfg
 
     local function createDeviceSelector(gui, theme, viewport, connect)
         local backdrop = New("Frame", {
@@ -575,9 +566,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = tabScroller,
         })
         corner(segmentIndicator, 20)
-        segmentIndicator.BackgroundColor3 = theme.Selection
-        theme:Watch(segmentIndicator, function(frame) frame.BackgroundColor3 = theme.Selection end)
-        local indicatorBorder = New("UIStroke", {
+        New("UIStroke", {
             Color = theme.Text,
             Thickness = 1,
             Transparency = 0.93,

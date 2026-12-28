@@ -77,13 +77,12 @@ return function(context, tabsHolder, content, popovers)
                 BorderSizePixel = 0,
                 FontFace = F.Bold,
                 TextSize = 10,
-                TextColor3 = theme.AccentText,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Text = btext,
                 Parent = head,
             })
             corner(bd, 4)
-            theme:Watch(bd, function(label) label.TextColor3 = theme.AccentText end)
+            theme:Bind(bd, "TextColor3", "AccentText")
             padding(bd, 0, 5, 0, 5)
             local function layoutHeading()
                 local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
@@ -388,8 +387,8 @@ return function(context, tabsHolder, content, popovers)
         local hovered = false
         local selected = false
         local function render()
-            local foreground = selected and theme.AccentText
-                or (hovered and state.deviceMode ~= "mobile") and theme.Text or theme.TextMuted
+            local foreground = (selected or (hovered and state.deviceMode ~= "mobile"))
+                and theme.Text or theme.TextMuted
             if state.deviceMode == "mobile" then
                 killTween(btn, "BackgroundTransparency")
                 killTween(btn, "BackgroundColor3")
@@ -397,7 +396,7 @@ return function(context, tabsHolder, content, popovers)
                 tween(btn, 0.10, { TextColor3 = foreground })
             else
                 tween(btn, 0.12, {
-                    BackgroundColor3 = selected and theme.Accent or theme.Text,
+                    BackgroundColor3 = theme.Text,
                     BackgroundTransparency = selected and (hovered and 0.87 or 0.90) or (hovered and 0.95 or 1),
                     TextColor3 = foreground,
                 })
@@ -405,7 +404,6 @@ return function(context, tabsHolder, content, popovers)
             if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
             btn.FontFace = selected and F.Semibold or F.Medium
         end
-        theme:Watch(btn, render)
         local function setActive(active)
             selected = active
             render()

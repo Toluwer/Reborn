@@ -18,7 +18,7 @@ local Widget = Reborn:CreateWidget({
 
 Each window or widget has its own palette. Set `Theme` to a preset name, a Color3, a six-digit hex string starting with #, or a table of Color3 overrides. Use `Window:SetTheme("Teal")` or `Widget:SetTheme("#FC956D")` to change accents on existing controls. Set surface overrides at creation time. Custom progress colors and color picker values stay independent.
 
-`Reborn.ThemeNames` lists Blue, Red, Orange, Yellow, Green, Teal, Purple, Pink, Gray and White. `Reborn.Themes` maps each name to its root color. Blue is the original default. Dark sampled colors are lightened for active controls. Text and switch handles adapt to their background.
+`Reborn.ThemeNames` lists Blue, Red, Orange, Yellow, Green, Teal, Purple, Pink, Gray and White. `Reborn.Themes` maps each name to its root color. Blue is the original default. Dark sampled colors are lightened for active controls. Enabled switches have a white knob on all presets except White, which uses black. Auto and picked colors use the higher-contrast black or white knob. Selection highlights stay neutral.
 
 ```lua
 local tab = Window:Tab("Background", "image")

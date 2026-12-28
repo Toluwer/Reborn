@@ -20,6 +20,7 @@ return function(ctx)
         local btn = overlayBtn(row)
 
         local track = New("Frame", {
+            Name = "ToggleTrack",
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, GEO.SwitchW, 0, GEO.SwitchH),
@@ -31,6 +32,7 @@ return function(ctx)
         corner(track, GEO.SwitchH / 2)
         local inset = (GEO.SwitchH - GEO.Knob) / 2
         local knob = New("Frame", {
+            Name = "ToggleKnob",
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, inset, 0.5, 0),
             Size = UDim2.new(0, GEO.Knob, 0, GEO.Knob),
@@ -48,7 +50,7 @@ return function(ctx)
             local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset
             local position = UDim2.new(0, nx, 0.5, 0)
             local color = value and theme.Accent or theme.ToggleOff
-            knob.BackgroundColor3 = value and theme.OnAccent or theme.Handle
+            knob.BackgroundColor3 = value and theme.ToggleKnob or theme.Handle
             if instant then
                 killTween(knob, "Position")
                 killTween(track, "BackgroundColor3")
@@ -61,7 +63,12 @@ return function(ctx)
             tog.Value = value
             if fire and cfg.Callback then cfg.Callback(value) end
         end
-        theme:Watch(track, function() render(false, true) end)
+        theme:Watch(track, function()
+            if not value then return end
+            killTween(track, "BackgroundColor3")
+            track.BackgroundColor3 = theme.Accent
+            knob.BackgroundColor3 = theme.ToggleKnob
+        end)
         local disabled = false
         btn.Activated:Connect(function()
             if disabled then return end

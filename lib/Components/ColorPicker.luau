@@ -5,7 +5,6 @@ return function(ctx)
     local toWidth = ctx.toWidth
     local New = ctx.New
     local corner = ctx.corner
-    local padding = ctx.padding
     local tween = ctx.tween
     local measureText = ctx.measureText
     local colorToHex = ctx.colorToHex

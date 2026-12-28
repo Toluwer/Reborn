@@ -1,10 +1,9 @@
 local Theme = require(script.Theme)
-local createCore = require(script.Core)
 local createAnimation = require(script.Animation)
 local createFade = require(script.Fade)
+local createCore = require(script.Core)
 local createIcons = require(script.Icons)
 local createNotifications = require(script.Notifications)
-local createWindow = require(script.Window)
 local attachConfig = require(script.Config)
 local createNavigation = require(script.Navigation)
 local createPopovers = require(script.Popovers)
@@ -12,19 +11,22 @@ local createLifecycle = require(script.Lifecycle)
 local createInput = require(script.InputRouter)
 local createComponentContext = require(script.ComponentContext)
 local bindKeybinds = require(script.Keybinds)
-local createWidget = require(script.Widget)
 local createTooltip = require(script.Tooltip)
+local createWidget = require(script.Widget)
 local createPillLayout = require(script.PillLayout)
+local createWindow = require(script.Window)
 
 local Components = {
     Media = require(script.Media),
     GifDecoder = require(script.GifDecoder),
     ImageDecoder = require(script.ImageDecoder),
-    ThemePicker = require(script.Components.ThemePicker),
     Background = require(script.Components.Background),
+    BackgroundSampler = require(script.BackgroundSampler),
+    ThemeLens = require(script.Components.ThemeLens),
+    ThemePicker = require(script.Components.ThemePicker),
     Toggle = require(script.Components.Toggle),
-    Slider = require(script.Components.Slider),
     ProgressBar = require(script.Components.ProgressBar),
+    Slider = require(script.Components.Slider),
     Dropdown = require(script.Components.Dropdown),
     Keybind = require(script.Components.Keybind),
     ColorPicker = require(script.Components.ColorPicker),
@@ -36,7 +38,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.11.0",
+    Version = "0.11.1",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},

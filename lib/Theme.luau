@@ -111,73 +111,134 @@ local function linear(c)
     return c <= 0.04045 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4
 end
 
-local function luminance(c)
-    return 0.2126 * linear(c.R) + 0.7152 * linear(c.G) + 0.0722 * linear(c.B)
+local function luminance(r, g, b)
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
+local function brightnessOf(color)
+    return luminance(color.R, color.G, color.B)
+end
+
+local function inkFor(brightness)
+    return brightness > math.sqrt(0.05 * 1.05) - 0.05 and black or white
 end
 
 local function foreground(color)
-    return luminance(color) > 0.179 and black or white
+    return inkFor(brightnessOf(color))
 end
 
-local function resolve(value)
-    if typeof(value) == "Color3" then return value end
-    if type(value) == "string" then
-        if value:match("^#%x%x%x%x%x%x$") then return Color3.fromHex(value:sub(2)) end
-        return presets[value]
-    end
-    if type(value) == "table" then return value.Accent or DEFAULT_THEME.Accent end
-end
-
-local function palette(value)
-    local root = resolve(value)
-    if typeof(root) ~= "Color3" then return end
-    local colors = table.clone(DEFAULT_THEME)
-    if type(value) == "table" then
-        for key, color in pairs(value) do
-            if typeof(color) == "Color3" then colors[key] = color end
+local function lighten(color, brightness, minimum)
+    if brightness >= minimum then return color, brightness end
+    local r, g, b = color.R, color.G, color.B
+    local low, high, result = 0, 1, 1
+    for _ = 1, 7 do
+        local t = (low + high) / 2
+        local light = luminance(r + (1 - r) * t, g + (1 - g) * t, b + (1 - b) * t)
+        if light < minimum then
+            low = t
+        else
+            high, result = t, light
         end
     end
-    local accent = root
-    for _ = 1, 12 do
-        if accent == DEFAULT_THEME.Accent or luminance(accent) >= 0.153 then break end
-        accent = accent:Lerp(white, 0.07)
+    return color:Lerp(white, high), result
+end
+
+local function palette(root, name, overlay, hover)
+    local accent, brightness = root, brightnessOf(root)
+    if not name then
+        accent, brightness = lighten(root, brightness, 0.153)
     end
-    colors.Root = root
-    colors.Accent = accent
-    if accent ~= DEFAULT_THEME.Accent and not (type(value) == "table" and value.AccentHover) then
-        colors.AccentHover = accent:Lerp(luminance(accent) > 0.8 and black or white, 0.12)
+    local ink = inkFor(brightness)
+    local knob = ink
+    if name then
+        knob = name == "White" and black or white
     end
-    colors.OnAccent = foreground(accent)
-    colors.AccentText = accent
-    for _ = 1, 12 do
-        if (luminance(colors.AccentText) + 0.05) / (luminance(colors.Overlay) + 0.05) >= 4.5 then break end
-        colors.AccentText = colors.AccentText:Lerp(white, 0.09)
+    if not hover then
+        hover = name == "Blue" and DEFAULT_THEME.AccentHover
+            or accent:Lerp(brightness > 0.8 and black or white, 0.12)
     end
-    colors.Selection = colors.Overlay:Lerp(accent, 0.16)
-    return colors
+    local minText = (brightnessOf(overlay) + 0.05) * 4.5 - 0.05
+    return {
+        Root = root,
+        Accent = accent,
+        AccentHover = hover,
+        AccentText = lighten(accent, brightness, minText),
+        OnAccent = ink,
+        ToggleKnob = knob,
+    }
+end
+
+local palettes = {}
+for name, color in pairs(presets) do
+    palettes[name] = palette(color, name, DEFAULT_THEME.Overlay)
+end
+
+local function resolve(value, overlay)
+    if type(value) == "string" then
+        if presets[value] then
+            if overlay == DEFAULT_THEME.Overlay then return palettes[value] end
+            return palette(presets[value], value, overlay)
+        end
+        if not value:match("^#%x%x%x%x%x%x$") then return end
+        value = Color3.fromHex(value:sub(2))
+    end
+    if typeof(value) == "Color3" then return palette(value, nil, overlay) end
+    if type(value) == "table" then
+        local root = value.Accent or DEFAULT_THEME.Accent
+        if typeof(root) ~= "Color3" then return end
+        local hover = typeof(value.AccentHover) == "Color3" and value.AccentHover or nil
+        return palette(root, not value.Accent and "Blue" or nil, overlay, hover)
+    end
+    return nil
 end
 
 local function create(initial)
-    local colors = palette(initial) or palette("Blue")
+    local colors = table.clone(DEFAULT_THEME)
+    if type(initial) == "table" then
+        for key, color in pairs(initial) do
+            if typeof(color) == "Color3" then colors[key] = color end
+        end
+    end
+    colors.Selection = colors.LineStrong
     local listeners = {}
     local methods = {}
+
     function methods:Watch(instance, update)
-        listeners[instance] = update
-        instance.Destroying:Once(function() listeners[instance] = nil end)
-    end
-    function methods:Set(value)
-        local nextColors = palette(value)
-        if not nextColors then return false end
-        for _, key in ipairs({ "Root", "Accent", "AccentHover", "OnAccent", "AccentText" }) do
-            self[key] = nextColors[key]
+        local binding = { instance = instance, update = update }
+        listeners[binding] = true
+        local connection = instance.Destroying:Once(function()
+            listeners[binding] = nil
+        end)
+        return function()
+            if connection then connection:Disconnect() end
+            listeners[binding] = nil
         end
-        self.Selection = self.Overlay:Lerp(self.Accent, 0.16)
-        for instance, update in pairs(listeners) do
-            if instance.Parent then update(instance) end
+    end
+
+    function methods:Bind(instance, property, key)
+        instance[property] = self[key]
+        return self:Watch(instance, function(object)
+            object[property] = self[key]
+        end)
+    end
+
+    local current
+    function methods:Set(value)
+        local nextColors = resolve(value, self.Overlay)
+        if not nextColors then return false end
+        if current == nextColors then return true end
+        current = nextColors
+        self.Preset = type(value) == "string" and presets[value] and value or nil
+        for key, color in pairs(nextColors) do self[key] = color end
+        for binding in pairs(listeners) do
+            if binding.instance.Parent then binding.update(binding.instance) end
         end
         return true
     end
-    return setmetatable(colors, { __index = methods })
+
+    setmetatable(colors, { __index = methods })
+    if not colors:Set(initial) then colors:Set("Blue") end
+    return colors
 end
 
 return {

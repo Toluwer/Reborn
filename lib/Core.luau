@@ -21,6 +21,12 @@ return function(Theme, createAnimation, createFade)
         return def
     end
 
+    local function finiteNumber(raw)
+        local value = tonumber(raw)
+        if value and math.abs(value) < math.huge then return value end
+        return nil
+    end
+
     local function New(className, props)
         local inst = Instance.new(className)
         local parent = nil
@@ -216,6 +222,7 @@ return function(Theme, createAnimation, createFade)
         Players = Players,
         HttpService = HttpService,
         rnd = rnd,
+        finiteNumber = finiteNumber,
         clamp = clamp,
         toWidth = toWidth,
         New = New,
