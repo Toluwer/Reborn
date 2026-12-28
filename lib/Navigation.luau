@@ -77,12 +77,13 @@ return function(context, tabsHolder, content, popovers)
                 BorderSizePixel = 0,
                 FontFace = F.Bold,
                 TextSize = 10,
-                TextColor3 = theme.Accent,
+                TextColor3 = theme.AccentText,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Text = btext,
                 Parent = head,
             })
             corner(bd, 4)
+            theme:Watch(bd, function(label) label.TextColor3 = theme.AccentText end)
             padding(bd, 0, 5, 0, 5)
             local function layoutHeading()
                 local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - 28)
@@ -100,7 +101,7 @@ return function(context, tabsHolder, content, popovers)
         end
 
         local sectionInset = 8
-        local body = New("Frame", {
+        local body = New("CanvasGroup", {
             LayoutOrder = 2,
             Size = UDim2.new(1, 0, 0, 0),
             BackgroundColor3 = theme.SectionSurface,
@@ -144,18 +145,39 @@ return function(context, tabsHolder, content, popovers)
             return rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
         end
 
+        local sectionAnimationGeneration = 0
+        local sectionAnimating = false
+
         local function resizeBody(animate)
             if not body.Parent then return end
             local height = section.Collapsed and 0 or contentHeight()
             local target = UDim2.new(1, 0, 0, height)
-            if body.Size == target then
-                killTween(body, "Size")
-                return
-            end
             if animate then
-                tween(body, 0.22, { Size = target }, Enum.EasingStyle.Quart)
+                sectionAnimationGeneration = sectionAnimationGeneration + 1
+                local generation = sectionAnimationGeneration
+                sectionAnimating = true
+                if section.Collapsed then
+                    tween(body, 0.16, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
+                else
+                    body.GroupTransparency = 1
+                    tween(body, 0.22, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
+                end
+                local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
+                completed(animation, function()
+                    if generation ~= sectionAnimationGeneration or not body.Parent then return end
+                    sectionAnimating = false
+                    local finalHeight = section.Collapsed and 0 or contentHeight()
+                    local finalTarget = UDim2.new(1, 0, 0, finalHeight)
+                    if body.Size ~= finalTarget then
+                        body.Size = finalTarget
+                    end
+                end)
             else
+                sectionAnimationGeneration = sectionAnimationGeneration + 1
+                sectionAnimating = false
                 killTween(body, "Size")
+                killTween(body, "GroupTransparency")
+                body.GroupTransparency = section.Collapsed and 1 or 0
                 body.Size = target
             end
         end
@@ -215,10 +237,10 @@ return function(context, tabsHolder, content, popovers)
             end
         end)
         rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-            if not section.Collapsed then resizeBody(false) end
+            if not section.Collapsed and not sectionAnimating then resizeBody(false) end
         end)
         task.defer(function()
-            if body.Parent and not section.Collapsed then resizeBody(false) end
+            if body.Parent and not section.Collapsed and not sectionAnimating then resizeBody(false) end
         end)
 
         function section:Toggle(a, b) return addToggle(section, normCfg(a, b)) end
@@ -231,6 +253,7 @@ return function(context, tabsHolder, content, popovers)
         function section:Button(a, b) return addButton(section, normCfg(a, b)) end
         function section:Paragraph(a, b) return addParagraph(section, normCfg(a, b)) end
         function section:Image(a, b) return addImage(section, normCfg(a, b)) end
+        function section:ThemePicker(a, b) return context.addThemePicker(section, normCfg(a, b)) end
         function section:Background(a, b) return addBackground(section, normCfg(a, b)) end
         function section:Row(a, b) return addRowContainer(section, normCfg(a, b)) end
         return section
@@ -365,8 +388,8 @@ return function(context, tabsHolder, content, popovers)
         local hovered = false
         local selected = false
         local function render()
-            local foreground = (selected or (hovered and state.deviceMode ~= "mobile"))
-                and theme.Text or theme.TextMuted
+            local foreground = selected and theme.AccentText
+                or (hovered and state.deviceMode ~= "mobile") and theme.Text or theme.TextMuted
             if state.deviceMode == "mobile" then
                 killTween(btn, "BackgroundTransparency")
                 killTween(btn, "BackgroundColor3")
@@ -374,7 +397,7 @@ return function(context, tabsHolder, content, popovers)
                 tween(btn, 0.10, { TextColor3 = foreground })
             else
                 tween(btn, 0.12, {
-                    BackgroundColor3 = theme.Text,
+                    BackgroundColor3 = selected and theme.Accent or theme.Text,
                     BackgroundTransparency = selected and (hovered and 0.87 or 0.90) or (hovered and 0.95 or 1),
                     TextColor3 = foreground,
                 })
@@ -382,6 +405,7 @@ return function(context, tabsHolder, content, popovers)
             if ic then tween(ic, 0.12, { ImageColor3 = foreground }) end
             btn.FontFace = selected and F.Semibold or F.Medium
         end
+        theme:Watch(btn, render)
         local function setActive(active)
             selected = active
             render()

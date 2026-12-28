@@ -48,6 +48,7 @@ return function(ctx)
             local nx = value and (GEO.SwitchW - GEO.Knob - inset) or inset
             local position = UDim2.new(0, nx, 0.5, 0)
             local color = value and theme.Accent or theme.ToggleOff
+            knob.BackgroundColor3 = value and theme.OnAccent or theme.Handle
             if instant then
                 killTween(knob, "Position")
                 killTween(track, "BackgroundColor3")
@@ -60,6 +61,7 @@ return function(ctx)
             tog.Value = value
             if fire and cfg.Callback then cfg.Callback(value) end
         end
+        theme:Watch(track, function() render(false, true) end)
         local disabled = false
         btn.Activated:Connect(function()
             if disabled then return end

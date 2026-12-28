@@ -109,6 +109,7 @@ return function(ctx)
         local suffix = tostring(cfg.Suffix or "")
         local sld = { Value = value }
 
+        theme:Watch(fill, function(frame) frame.BackgroundColor3 = theme.Accent end)
         local function render()
             sld.Value = value
             if type(cfg.Format) == "function" then

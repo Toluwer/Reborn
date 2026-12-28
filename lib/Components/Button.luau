@@ -35,7 +35,7 @@ return function(ctx)
             Text = btext,
             FontFace = F.Semibold,
             TextSize = 14,
-            TextColor3 = primary and Color3.new(1, 1, 1) or theme.TextMuted,
+            TextColor3 = primary and theme.OnAccent or theme.TextMuted,
             TextTruncate = Enum.TextTruncate.AtEnd,
             AutoButtonColor = false,
             BorderSizePixel = 0,
@@ -45,15 +45,15 @@ return function(ctx)
         corner(btn, GEO.RowRadius)
         ctx.padding(btn, 0, 14, 0, 14)
         local disabled, hovered, pressed = false, false, false
-        local base = primary and theme.Accent or theme.Overlay
-        local hover = primary and theme.AccentHover or theme.RowHover
         local function render(immediate)
+            local base = primary and theme.Accent or theme.Overlay
+            local hover = primary and theme.AccentHover or theme.RowHover
             local active = not disabled and hovered
             local background = active and hover or base
             if pressed and not disabled then
                 background = hover:Lerp(theme.Surface, 0.28)
             end
-            local foreground = primary and Color3.new(1, 1, 1)
+            local foreground = primary and ctx.foreground(background)
                 or ((active or pressed) and not disabled and theme.Text or theme.TextMuted)
             local properties = {
                 BackgroundColor3 = background,
@@ -70,6 +70,7 @@ return function(ctx)
                 tween(btn, pressed and 0.07 or 0.13, properties)
             end
         end
+        if primary then theme:Watch(btn, function() render(true) end) end
         btn.MouseEnter:Connect(function()
             hovered = true
             render(false)

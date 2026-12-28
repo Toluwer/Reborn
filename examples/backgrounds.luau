@@ -62,6 +62,7 @@ local Background = Library:Background({
 })
 
 local Effects = Appearance:Section("Effects")
+Effects:ThemePicker({ Value = "Blue" })
 Effects:Slider({
     Text = "Dim",
     Min = 0,

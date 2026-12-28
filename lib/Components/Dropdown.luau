@@ -214,9 +214,18 @@ return function(ctx)
                 Parent = listScroll,
             })
             corner(ob, GEO.ControlRadius)
+            local swatch = cfg.Swatches and cfg.Swatches[otext]
+            if swatch then
+                local dot = New("Frame", {
+                    Position = UDim2.new(0, 10, 0.5, -6), Size = UDim2.fromOffset(12, 12),
+                    BackgroundColor3 = swatch, BorderSizePixel = 0, Parent = ob,
+                })
+                corner(dot, 6)
+                New("UIStroke", { Color = theme.Text, Transparency = 0.82, Parent = dot })
+            end
             local ot = New("TextLabel", {
-                Position = UDim2.new(0, 10, 0, 0),
-                Size = UDim2.new(1, -44, 1, 0),
+                Position = UDim2.new(0, swatch and 30 or 10, 0, 0),
+                Size = UDim2.new(1, swatch and -64 or -44, 1, 0),
                 BackgroundTransparency = 1,
                 FontFace = F.Medium,
                 TextSize = 14,
@@ -226,7 +235,8 @@ return function(ctx)
                 Text = otext,
                 Parent = ob,
             })
-            local chk = icon(ob, "check", 16, theme.Accent)
+            local chk = icon(ob, "check", 16, theme.AccentText)
+            if chk then theme:Watch(chk, function(image) image.ImageColor3 = theme.AccentText end) end
             chk.AnchorPoint = Vector2.new(1, 0.5)
             chk.Position = UDim2.new(1, -10, 0.5, 0)
             chk.Visible = false

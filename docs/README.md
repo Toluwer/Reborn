@@ -14,7 +14,7 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 The modular source is available under [lib](../lib). The standalone build contains the modules and does not require the modular files at runtime.
 
-The current source reports `Reborn.Version == "0.10.3"`. For a reproducible deployment, replace `main` in the source URL with a tested commit SHA. Loading from `main` follows repository updates.
+The current source reports `Reborn.Version == "0.11.0"`. For a reproducible deployment, replace `main` in the source URL with a tested commit SHA. Loading from `main` follows repository updates.
 
 ## Choosing an interface
 
@@ -76,6 +76,7 @@ Use method calls with a colon. Retain the returned component object if its value
 | `Destroy()` | Alias for `Unload()`. |
 | `Version` | Version string. |
 | `Theme` | Default theme table. |
+| `ThemeNames`, `Themes` | Ordered preset names and their accent colors. |
 | `NotificationsEnabled` | Global notification setting for this library instance; defaults to true. |
 
 Do not call methods on a destroyed component or interface. Releasing library-owned UI is distinct from stopping code you started yourself. See [widget cleanup](widgets.md#cleanup) for managing external connections.

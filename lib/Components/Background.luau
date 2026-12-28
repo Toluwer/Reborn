@@ -6,6 +6,7 @@ return function(ctx)
     local currentConfig, activeSource, errorMessage = {}, nil, nil
     local generation, destroyed = 0, false
     local texturePins = {}
+    local snapshot
     local blur, opacity, dim, fit = 0, 1, 0, "Crop"
     local onError
     local layer = New("Frame", {
@@ -97,6 +98,7 @@ return function(ctx)
 
     local function clear()
         generation = generation + 1
+        snapshot = nil
         for _, pin in pairs(texturePins) do pin:Destroy() end
         table.clear(texturePins)
         ctx.backgroundHost:SetAttribute("HasBackground", false)
@@ -111,6 +113,7 @@ return function(ctx)
     end
 
     local controller = {}
+    function controller:Snapshot() return snapshot end
     function controller:Set(value)
         if destroyed then return false end
         clear()
@@ -185,6 +188,12 @@ return function(ctx)
                     video:Pause()
                     return
                 end
+            end
+            if media.Kind ~= "video" then
+                snapshot = {
+                    Frame = media.Frames and media.Frames[1] or media,
+                    Fit = static.ScaleType, Source = value, Size = static.ContentImageSize,
+                }
             end
             ctx.backgroundHost:SetAttribute("HasBackground", true)
             if type(currentConfig.OnLoaded) == "function" then pcall(currentConfig.OnLoaded, value) end

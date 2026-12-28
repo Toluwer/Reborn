@@ -23,10 +23,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
     function Reborn:CreateWidget(config)
         config = table.clone(config or {})
-        local theme = table.clone(Theme.Default)
-        if type(config.Theme) == "table" then
-            for key, value in pairs(config.Theme) do theme[key] = value end
-        end
+        local theme = Theme.Create(config.Theme)
         local parent = Core.resolveParent(config)
         local gui = New("ScreenGui", {
             Name = "RebornWidget",
@@ -442,6 +439,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             constrainPosition()
         end
 
+        function Widget:SetTheme(value) return theme:Set(value) end
+
         function Widget:SetBackground(options)
             context.background:Configure(options)
             return context.background
@@ -459,6 +458,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Paragraph = context.addParagraph,
             Image = context.addImage,
             Background = context.addBackground,
+            ThemePicker = context.addThemePicker,
             Row = context.addRowContainer,
         }
         for name, add in pairs(componentMethods) do

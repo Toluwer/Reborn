@@ -242,7 +242,7 @@ return function(ctx)
                 or mobilePressed and theme.Overlay or theme.Surface
             tween(mobileButton, mobilePressed and 0.08 or 0.16, {
                 BackgroundColor3 = background,
-                TextColor3 = highlighted and Color3.new(1, 1, 1) or theme.Text,
+                TextColor3 = highlighted and theme.OnAccent or theme.Text,
             }, Enum.EasingStyle.Quint)
             if mobileScale then
                 tween(mobileScale, mobilePressed and 0.08 or 0.18, {
@@ -436,6 +436,7 @@ return function(ctx)
                 mobileButton.Position = UDim2.fromOffset(mobilePosition.X, mobilePosition.Y)
             end
         end
+        theme:Watch(row, renderMobileButton)
         kb._renderMobileButton = renderMobileButton
 
         row.Destroying:Connect(function()

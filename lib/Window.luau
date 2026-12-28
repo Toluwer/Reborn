@@ -1,5 +1,4 @@
 return function(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createNavigation, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip, createPillLayout)
-    local DEFAULT_THEME = Theme.Default
     local F = Theme.Fonts
     local GEO = Theme.Geometry
     local icon = Icons.Create
@@ -166,12 +165,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     function Reborn:CreateWindow(config)
         config = table.clone(config or {})
 
-        local theme = table.clone(DEFAULT_THEME)
-        if config.Theme then
-            for key, value in pairs(config.Theme) do
-                theme[key] = value
-            end
-        end
+        local theme = Theme.Create(config.Theme)
 
         local parent, viaHidden = resolveParent(config)
 
@@ -581,6 +575,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = tabScroller,
         })
         corner(segmentIndicator, 20)
+        segmentIndicator.BackgroundColor3 = theme.Selection
+        theme:Watch(segmentIndicator, function(frame) frame.BackgroundColor3 = theme.Selection end)
         local indicatorBorder = New("UIStroke", {
             Color = theme.Text,
             Thickness = 1,
@@ -612,6 +608,13 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if state.mobileSegmentDragging then return end
             local x, width = tabGeometry(state.activeTab)
             if not x or width <= 0 then return end
+            local scrollX = tabScroller.CanvasPosition.X
+            local visibleWidth = tabScroller.AbsoluteSize.X / math.max(0.01, state.scale)
+            if x < scrollX or x + width > scrollX + visibleWidth then
+                segmentIndicator.Visible = false
+                segmentTargetX, segmentTargetWidth = nil, nil
+                return
+            end
             if segmentIndicator.Visible and segmentTargetX
                 and math.abs(segmentTargetX - x) < 0.5
                 and math.abs(segmentTargetWidth - width) < 0.5 then
@@ -694,6 +697,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 tabScroller.CanvasSize = UDim2.fromOffset(0, height)
             end
         end
+        connect(tabScroller:GetPropertyChangedSignal("CanvasPosition"), function()
+            if state.deviceMode == "mobile" then syncSegmentIndicator(false) end
+        end)
         connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
         connect(mobileHeader:GetPropertyChangedSignal("AbsoluteSize"), function()
             if state.deviceMode == "mobile" then updateTabCanvas() end
@@ -1077,8 +1083,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function revealMorphContent(generation)
             if generation ~= morphGeneration or state.min or state.closed or state.destroyed then return end
+            backgroundHost.GroupTransparency = 0
             backgroundHost.Visible = true
-            tween(backgroundHost, 0.18, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
             local function revealPart(part, fade)
                 if not part.Visible then fade.Set(1) end
                 part.Visible = true
@@ -1180,13 +1186,12 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 end
                 minIcon.Visible = true
                 plusIcon.Visible = false
+                killTween(backgroundHost, "GroupTransparency")
+                backgroundHost.Visible = false
+                backgroundHost.GroupTransparency = 1
                 killTween(morphTitle, "TextTransparency")
-                morphTitle.Text = pillTitleText
-                morphTitle.TextTransparency = pillClear and 0.4 or 0
-                morphTitle.Visible = true
-                tween(morphTitle, 0.13, {
-                    TextTransparency = 1,
-                }, Enum.EasingStyle.Sine)
+                morphTitle.Visible = false
+                morphTitle.TextTransparency = 1
                 killTween(windowFrame, "Position")
                 killTween(windowFrame, "Size")
                 local v = viewportSize()
@@ -1216,18 +1221,40 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 tween(winCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                 tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                 tween(windowFrame, 0.3, { BackgroundColor3 = theme.Surface })
-                if revealNow then
-                    revealMorphContent(generation)
-                else
-                    task.delay(0.12, function() revealMorphContent(generation) end)
-                end
                 completed(restore, function()
-                    if generation == morphGeneration and not state.destroyed and not state.closed then
-                        state.restoring = false
-                        resetMorphContent()
-                        grip.Visible = state.deviceMode ~= "mobile"
-                        windowFrame.Interactable = true
-                        refreshDisplay()
+                    if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                    if state.deviceMode == "mobile" then
+                        killTween(winCorner, "CornerRadius")
+                        killTween(faceCorner, "CornerRadius")
+                        winCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
+                        faceCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
+                        killTween(morphTitle, "TextTransparency")
+                        morphTitle.Visible = false
+                        morphTitle.TextTransparency = 1
+                        windowFrame.Size = UDim2.fromOffset(W, H)
+                        windowFrame.Position = UDim2.fromOffset(tx, ty)
+                        task.defer(function()
+                            if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                            revealMorphContent(generation)
+                        end)
+                        task.delay(0.18, function()
+                            if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                            state.restoring = false
+                            resetMorphContent()
+                            grip.Visible = false
+                            windowFrame.Interactable = true
+                            refreshDisplay()
+                        end)
+                    else
+                        revealMorphContent(generation)
+                        task.delay(0.18, function()
+                            if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
+                            state.restoring = false
+                            resetMorphContent()
+                            grip.Visible = true
+                            windowFrame.Interactable = true
+                            refreshDisplay()
+                        end)
                     end
                 end)
             end
@@ -1945,6 +1972,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         function Window:Search(q)
             applyFilter(q)
         end
+
+        function Window:SetTheme(value) return theme:Set(value) end
 
         function Window:SetBackground(options)
             context.background:Configure(options)

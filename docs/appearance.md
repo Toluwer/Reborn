@@ -16,7 +16,23 @@ local Widget = Reborn:CreateWidget({
 })
 ```
 
-Theme values are Color3 values. The default table is exposed as `Reborn.Theme`; each interface receives its own copy at creation. There is no public runtime theme-refresh method. Changing a color in a returned Theme table does not automatically repaint existing components.
+Each window or widget has its own palette. Set `Theme` to a preset name, a Color3, a six-digit hex string starting with #, or a table of Color3 overrides. Use `Window:SetTheme("Teal")` or `Widget:SetTheme("#FC956D")` to change accents on existing controls. Set surface overrides at creation time. Custom progress colors and color picker values stay independent.
+
+`Reborn.ThemeNames` lists Blue, Red, Orange, Yellow, Green, Teal, Purple, Pink, Gray and White. `Reborn.Themes` maps each name to its root color. Blue is the original default. Dark sampled colors are lightened for active controls. Text and switch handles adapt to their background.
+
+```lua
+local tab = Window:Tab("Background", "image")
+tab:SetColumns(2)
+tab:Section("Source"):Background({ AllowUserChange = true })
+local picker = tab:Section("Display"):ThemePicker({
+    Value = "Blue",
+    Callback = function(value) print(value) end,
+})
+```
+
+With a readable background, choose Auto to match the visible area when the image changes. Pick color opens a magnifier. Drag it on the image with a mouse or touch, then press Apply or Cancel. GIFs and imported videos use their first frame. Native video and assets without readable pixels do not support sampling.
+
+Save the callback value (preset name, `"Auto"` or `"#RRGGBB"`) and pass it back as `Value`. The control also provides `:Get()`, `:Set(value, fireCallback)`, `:Pick()` and `:Destroy()`. See [the background example](../examples/backgrounds.luau).
 
 | Key | Default | Role |
 | --- | --- | --- |

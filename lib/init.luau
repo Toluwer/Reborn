@@ -20,6 +20,7 @@ local Components = {
     Media = require(script.Media),
     GifDecoder = require(script.GifDecoder),
     ImageDecoder = require(script.ImageDecoder),
+    ThemePicker = require(script.Components.ThemePicker),
     Background = require(script.Components.Background),
     Toggle = require(script.Components.Toggle),
     Slider = require(script.Components.Slider),
@@ -35,7 +36,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.10.3",
+    Version = "0.11.0",
     NotificationsEnabled = true,
     _windows = {},
     _widgets = {},
@@ -43,6 +44,8 @@ local Reborn = {
 }
 
 Reborn.Theme = Theme.Default
+Reborn.Themes = Theme.Presets
+Reborn.ThemeNames = Theme.Names
 local Core = createCore(Theme, createAnimation, createFade)
 local Icons = createIcons(Core)
 local Notifications = createNotifications(Reborn, Core, Theme, Icons)

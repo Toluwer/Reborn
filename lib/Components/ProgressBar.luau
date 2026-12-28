@@ -71,6 +71,10 @@ return function(ctx)
 
         local bar = { Value = value, Min = min, Max = max }
         local destroyed = false
+        local custom = typeof(cfg.Color) == "Color3"
+        theme:Watch(fill, function(frame)
+            if not custom then frame.BackgroundColor3 = theme.Accent end
+        end)
         local function render(animate)
             local fraction = math.clamp((value - min) / (max - min), 0, 1)
             bar.Value = value
@@ -124,6 +128,7 @@ return function(ctx)
 
         function bar:SetColor(color)
             if destroyed or typeof(color) ~= "Color3" then return end
+            custom = true
             fill.BackgroundColor3 = color
         end
 

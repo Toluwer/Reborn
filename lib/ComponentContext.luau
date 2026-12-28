@@ -130,6 +130,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         setRowDim = setRowDim,
         state = state,
         theme = theme,
+        foreground = Theme.Foreground,
         toWidth = Core.toWidth,
         tween = tween,
         unregisterPop = popovers.Unregister,
@@ -163,5 +164,6 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         return ensureBackground().Add(section, config)
     end
 
+    context.addThemePicker = Components.ThemePicker(context, Theme)
     return context
 end
