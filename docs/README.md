@@ -1,4 +1,4 @@
-# Reborn 0.15.1
+# Reborn 0.15.2
 
 [Quick start](../README.md#quick-start) | [Examples](../examples/README.md) | [Source](../lib)
 

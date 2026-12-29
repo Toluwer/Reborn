@@ -188,12 +188,19 @@ return function(window, ctx, ui, config)
     if config.CornerRadius then window:SetCornerRadius(config.CornerRadius) end
     if config.BackgroundImage then window:SetBackgroundImage(config.BackgroundImage) end
     if config.SidebarCompacted or config.Compact then window:SetCompact(true) end
-    if config.ToggleKeybind then
-        local key = config.ToggleKeybind
+    local key = config.ToggleKeybind
+    if key == nil then key = config.ToggleKey end
+    if key then
+        local guiService = game:GetService("GuiService")
         window.ToggleKey = typeof(key) == "EnumItem" and key.Name or key
         ctx.input.OnBegan(function(input, processed)
-            if processed or state.listening or ctx.UserInputService:GetFocusedTextBox() then return end
-            if input.KeyCode.Name == window.ToggleKey then window:Toggle() end
+            if input.UserInputType ~= Enum.UserInputType.Keyboard or state.destroyed or state.listening then return end
+            local binding = window.ToggleKey
+            if typeof(binding) == "EnumItem" then binding = binding.Name end
+            if type(binding) ~= "string" or binding:gsub("%s+", ""):lower() ~= input.KeyCode.Name:lower() then return end
+            if processed and input.KeyCode ~= Enum.KeyCode.RightShift and input.KeyCode ~= Enum.KeyCode.LeftShift then return end
+            if ctx.UserInputService:GetFocusedTextBox() or guiService.MenuIsOpen then return end
+            window:Toggle()
         end)
     end
 end

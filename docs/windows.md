@@ -21,9 +21,11 @@ The picker offers Desktop and Mobile. Minimize folds it into the title bar. Rest
 
 After selection, `window.DeviceMode` is `"desktop"` or `"mobile"`. Desktop uses a sidebar and a resize handle. Mobile uses a horizontal tab bar.
 
+Use `ToggleKeybind` or `ToggleKey` to hide and reopen the window. Both accept `"Right Shift"`, `"RightShift"` or `Enum.KeyCode.RightShift`. Set `ToggleKeybind = false` if your script handles the shortcut.
+
 ## Title logo
 
-Use `Logo` for an image after the title or `Icon` for one before it. Both accept a Lucide name, Roblox asset ID or local image path. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
+Use `Logo` or `Icon` to place an image before the title. Both accept a Lucide name, Roblox asset ID or local image path. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
 
 To try the [Reborn logo](assets/reborn.png), save it as `Reborn-logo.png` in your executor workspace and set `Logo = "Reborn-logo.png"`.
 

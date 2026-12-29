@@ -18,7 +18,6 @@ end
 return function(Core, Icons, modules, state, theme, config)
     local source = config.Logo or config.Icon
     if not source or source == "" then return end
-    local trailing = config.Logo ~= nil
     local size = dimensions(config.LogoSize or config.IconSize)
     local logo = { Space = 0 }
     local views = {}
@@ -39,7 +38,7 @@ return function(Core, Icons, modules, state, theme, config)
         label.Parent = holder
         local image = Core.New("ImageLabel", {
             Name = "TitleLogo", Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit,
-            LayoutOrder = trailing and 1 or -1, BackgroundTransparency = 1, Visible = false, Parent = holder,
+            LayoutOrder = label.LayoutOrder - 1, BackgroundTransparency = 1, Visible = false, Parent = holder,
         })
         local natural = 0
         local function fit()

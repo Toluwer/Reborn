@@ -40,7 +40,7 @@ return function(library, theme)
         config.IconSize = config.IconSize or options.IconSize
         config.Footer = config.Footer or "Key System"
         config.Size = config.Size or Vector2.new(660, 418)
-        config.ToggleKeybind = config.ToggleKeybind or "RightShift"
+        if config.ToggleKeybind == nil and config.ToggleKey == nil then config.ToggleKeybind = "RightShift" end
         config.DestroyOnClose = true
         local window = self:CreateWindow(config)
         local function setup()
@@ -63,7 +63,7 @@ return function(library, theme)
                             target.LogoSize, target.IconSize = config.LogoSize, config.IconSize
                         end
                         target.Theme = target.Theme or window.Theme.Preset
-                        target.ToggleKeybind = target.ToggleKeybind or window.ToggleKey
+                        if target.ToggleKeybind == nil and target.ToggleKey == nil then target.ToggleKeybind = window.ToggleKey end
                         main = self:CreateWindow(target, window)
                     end
                     options.OnVerified(session, main, submitted)

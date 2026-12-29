@@ -39,7 +39,7 @@ return function(UserInputService, connect)
 
     connect(UserInputService.InputBegan, function(input, processed)
         for _, callback in ipairs(beganHandlers) do
-            callback(input, processed)
+            if callback(input, processed) == true then break end
         end
     end)
 

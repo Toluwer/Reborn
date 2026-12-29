@@ -2619,7 +2619,7 @@ local createInput = (function()
 
         connect(UserInputService.InputBegan, function(input, processed)
             for _, callback in ipairs(beganHandlers) do
-                callback(input, processed)
+                if callback(input, processed) == true then break end
             end
         end)
 
@@ -2983,7 +2983,7 @@ local bindKeybinds = (function()
                 else
                     state.listening._commit(keyDisplayName(input.KeyCode.Name), input.KeyCode, nil)
                 end
-                return
+                return true
             end
             if not gameProcessed then
                 for _, kb in ipairs(table.clone(state.keybinds)) do
@@ -6098,7 +6098,7 @@ local addKeyWindow = (function()
             config.IconSize = config.IconSize or options.IconSize
             config.Footer = config.Footer or "Key System"
             config.Size = config.Size or Vector2.new(660, 418)
-            config.ToggleKeybind = config.ToggleKeybind or "RightShift"
+            if config.ToggleKeybind == nil and config.ToggleKey == nil then config.ToggleKeybind = "RightShift" end
             config.DestroyOnClose = true
             local window = self:CreateWindow(config)
             local function setup()
@@ -6121,7 +6121,7 @@ local addKeyWindow = (function()
                                 target.LogoSize, target.IconSize = config.LogoSize, config.IconSize
                             end
                             target.Theme = target.Theme or window.Theme.Preset
-                            target.ToggleKeybind = target.ToggleKeybind or window.ToggleKey
+                            if target.ToggleKeybind == nil and target.ToggleKey == nil then target.ToggleKeybind = window.ToggleKey end
                             main = self:CreateWindow(target, window)
                         end
                         options.OnVerified(session, main, submitted)
@@ -6348,7 +6348,6 @@ Components.TitleLogo = (function()
     return function(Core, Icons, modules, state, theme, config)
         local source = config.Logo or config.Icon
         if not source or source == "" then return end
-        local trailing = config.Logo ~= nil
         local size = dimensions(config.LogoSize or config.IconSize)
         local logo = { Space = 0 }
         local views = {}
@@ -6369,7 +6368,7 @@ Components.TitleLogo = (function()
             label.Parent = holder
             local image = Core.New("ImageLabel", {
                 Name = "TitleLogo", Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit,
-                LayoutOrder = trailing and 1 or -1, BackgroundTransparency = 1, Visible = false, Parent = holder,
+                LayoutOrder = label.LayoutOrder - 1, BackgroundTransparency = 1, Visible = false, Parent = holder,
             })
             local natural = 0
             local function fit()
@@ -8409,12 +8408,19 @@ Components.WindowTools = (function()
         if config.CornerRadius then window:SetCornerRadius(config.CornerRadius) end
         if config.BackgroundImage then window:SetBackgroundImage(config.BackgroundImage) end
         if config.SidebarCompacted or config.Compact then window:SetCompact(true) end
-        if config.ToggleKeybind then
-            local key = config.ToggleKeybind
+        local key = config.ToggleKeybind
+        if key == nil then key = config.ToggleKey end
+        if key then
+            local guiService = game:GetService("GuiService")
             window.ToggleKey = typeof(key) == "EnumItem" and key.Name or key
             ctx.input.OnBegan(function(input, processed)
-                if processed or state.listening or ctx.UserInputService:GetFocusedTextBox() then return end
-                if input.KeyCode.Name == window.ToggleKey then window:Toggle() end
+                if input.UserInputType ~= Enum.UserInputType.Keyboard or state.destroyed or state.listening then return end
+                local binding = window.ToggleKey
+                if typeof(binding) == "EnumItem" then binding = binding.Name end
+                if type(binding) ~= "string" or binding:gsub("%s+", ""):lower() ~= input.KeyCode.Name:lower() then return end
+                if processed and input.KeyCode ~= Enum.KeyCode.RightShift and input.KeyCode ~= Enum.KeyCode.LeftShift then return end
+                if ctx.UserInputService:GetFocusedTextBox() or guiService.MenuIsOpen then return end
+                window:Toggle()
             end)
         end
     end
@@ -14012,7 +14018,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.1",
+    Version = "0.15.2",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

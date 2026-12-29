@@ -1,11 +1,10 @@
 return function(Reborn, transparent, solid)
-    local function check(image, trailing, scale)
+    local function check(image, scale)
         assert(image.Visible and image.Image ~= "", "Missing logo")
         local label = image.Parent:FindFirstChildOfClass("TextLabel")
         local center = image.AbsolutePosition.Y + image.AbsoluteSize.Y / 2
         assert(math.abs(center - label.AbsolutePosition.Y - label.AbsoluteSize.Y / 2) < 1, "Off center")
-        local left, right = label, image
-        if not trailing then left, right = image, label end
+        local left, right = image, label
         local space = right.AbsolutePosition.X - left.AbsolutePosition.X - left.AbsoluteSize.X
         assert(math.abs(space - 6 * scale) < 1.2, "Incorrect title gap")
         local edge = image.Parent.AbsolutePosition.X + image.Parent.AbsoluteSize.X
@@ -24,7 +23,7 @@ return function(Reborn, transparent, solid)
         local deadline = os.clock() + 10
         repeat task.wait() until badge.Visible or os.clock() > deadline
         task.wait(0.1)
-        check(badge, true, picker:FindFirstChildOfClass("Frame").UIScale.Scale)
+        check(badge, picker:FindFirstChildOfClass("Frame").UIScale.Scale)
         assert(not badge:FindFirstChildOfClass("UICorner"))
         firesignal(picker:FindFirstChild("Choices", true)[mode].Activated)
         task.wait(1.85)
@@ -40,9 +39,9 @@ return function(Reborn, transparent, solid)
             for _, name in ipairs({ string.rep("Long script name ", 8), "Mixer" }) do
                 window:SetTitle(name)
                 task.wait(0.25)
-                check(image, true, scale / 100)
+                check(image, scale / 100)
                 local neighbor = mode == "Desktop" and window.SearchBox.Parent or mobile:FindFirstChildOfClass("ScrollingFrame")
-                assert(image.AbsolutePosition.X + image.AbsoluteSize.X < neighbor.AbsolutePosition.X)
+                assert(image.Parent:FindFirstChildOfClass("TextLabel").AbsolutePosition.X + image.Parent:FindFirstChildOfClass("TextLabel").AbsoluteSize.X <= neighbor.AbsolutePosition.X)
             end
         end
         window:Destroy()
@@ -55,7 +54,7 @@ return function(Reborn, transparent, solid)
     local deadline = os.clock() + 10
     repeat task.wait() until image.Visible or os.clock() > deadline
     task.wait(0.1)
-    check(image, false, 1)
+    check(image, 1)
     if solid then assert(image:FindFirstChildOfClass("UICorner")) end
     widget:Destroy()
     return "Title checks passed"

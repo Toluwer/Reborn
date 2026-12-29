@@ -23,7 +23,7 @@ return function(Core, state, inputRouter, popovers, onEscape)
             else
                 state.listening._commit(keyDisplayName(input.KeyCode.Name), input.KeyCode, nil)
             end
-            return
+            return true
         end
         if not gameProcessed then
             for _, kb in ipairs(table.clone(state.keybinds)) do
