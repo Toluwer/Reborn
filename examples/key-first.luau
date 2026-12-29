@@ -1,4 +1,5 @@
 return function(Reborn, config)
+    assert(type(config.Start) == "function", "Provide a Start function")
     return Reborn:CreateKeyWindow({
         Title = config.Title,
         Description = "Select a provider to copy its link.",
@@ -7,8 +8,7 @@ return function(Reborn, config)
         Providers = config.Providers,
         Main = { Size = Vector2.new(696, 504) },
         OnVerified = function(session, window)
-            local start = require(script.Parent.Main)
-            start(window, session)
+            config.Start(window, session)
         end,
     })
 end
