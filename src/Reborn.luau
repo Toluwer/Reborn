@@ -3262,6 +3262,8 @@ local createWidget = (function()
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 Parent = header,
             })
+            local logo = Components.TitleLogo(Core, Icons, Components, state, theme, config)
+            if logo then logo:Attach(title, HEADER) end
             local dragZone = New("TextButton", {
                 Size = UDim2.new(1, -BUTTON * 2, 1, 0),
                 BackgroundTransparency = 1,
@@ -4096,6 +4098,7 @@ local createWindow = (function()
             plusIcon.Visible = false
             local closeBtn = captionBtn(GEO.WinBtn, "x", true)
 
+            state.titleLogo = Components.TitleLogo(Core, Icons, Components, state, theme, config)
             local mobileHeader = New("Frame", {
                 Name = "MobileHeader",
                 Size = UDim2.new(1, 0, 0, 60),
@@ -4124,6 +4127,7 @@ local createWindow = (function()
                 Text = tostring(config.Title or "Reborn"),
                 Parent = mobileDragZone,
             })
+            local mobileHolder = state.titleLogo and state.titleLogo:Attach(mobileTitle, 60) or mobileTitle
             local bodyGroup = New("Frame", {
                 Position = UDim2.new(0, 0, 0, GEO.Header),
                 Size = UDim2.new(1, 0, 1, -GEO.Header),
@@ -4281,9 +4285,10 @@ local createWindow = (function()
 
                     local margin = 14
                     local titleWidth = math.min(
-                        math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, F.Semibold)),
+                        math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, mobileTitle.FontFace))
+                            + (state.titleLogo and state.titleLogo.Space or 0),
                         math.max(0, math.floor(W * 0.24)))
-                    mobileTitle.Size = UDim2.fromOffset(titleWidth, 60)
+                    mobileHolder.Size = UDim2.fromOffset(titleWidth, 60)
                     local left = margin + titleWidth + 12
                     local available = math.max(0, W - margin - left)
                     local trim = math.min(12, math.max(0, math.ceil((width + 8 - available) / math.max(count, 1))))
@@ -5696,6 +5701,10 @@ local createWindow = (function()
                 Window.Title = tostring(text or "")
                 titleLbl.Text = Window.Title
                 mobileTitle.Text = Window.Title
+                if state.deviceSelectionPending then
+                    local title = gui:FindFirstChild("DeviceTitle", true)
+                    if title then title.Text = Window.Title end
+                end
                 if state.deviceMode == "mobile" then updateTabCanvas() end
             end
 
@@ -5780,9 +5789,10 @@ local createWindow = (function()
             windowFrame.Visible = false
             windowFrame.Interactable = false
 
+            if state.titleLogo then state.titleLogo.OnLoad = updateTabCanvas end
             local deviceSelector, desktopOption, mobileOption, selectorCard, selectorScale,
                 selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
-                createDeviceSelector(gui, theme, physicalViewportSize, connect, Window)
+                createDeviceSelector(gui, theme, physicalViewportSize, connect, Window, state.titleLogo)
 
             local function selectDevice(mode)
                 if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
@@ -6082,6 +6092,10 @@ local addKeyWindow = (function()
             assert(preview or type(options.OnVerified) == "function", "Provide OnVerified to start the script")
             local config = table.clone(options.Window or {})
             config.Title = config.Title or options.Title or "Reborn"
+            config.Logo = config.Logo or options.Logo
+            config.LogoSize = config.LogoSize or options.LogoSize
+            config.Icon = config.Icon or options.Icon
+            config.IconSize = config.IconSize or options.IconSize
             config.Footer = config.Footer or "Key System"
             config.Size = config.Size or Vector2.new(660, 418)
             config.ToggleKeybind = config.ToggleKeybind or "RightShift"
@@ -6102,6 +6116,10 @@ local addKeyWindow = (function()
                         if options.Main then
                             local target = table.clone(options.Main)
                             target.Title = target.Title or config.Title
+                            if target.Logo == nil and target.Icon == nil then
+                                target.Logo, target.Icon = config.Logo, config.Icon
+                                target.LogoSize, target.IconSize = config.LogoSize, config.IconSize
+                            end
                             target.Theme = target.Theme or window.Theme.Preset
                             target.ToggleKeybind = target.ToggleKeybind or window.ToggleKey
                             main = self:CreateWindow(target, window)
@@ -6189,7 +6207,7 @@ Components.DeviceSelector = (function()
             shape(track, 3 + filled, 4, 6, 6, "Handle", 3)
         end
 
-        return function(gui, theme, viewport, connect, window)
+        return function(gui, theme, viewport, connect, window, logo)
             local backdrop = New("Frame", {
                 Name = "DeviceSelection",
                 Size = UDim2.fromScale(1, 1),
@@ -6235,7 +6253,9 @@ Components.DeviceSelector = (function()
                     TextTruncate = Enum.TextTruncate.AtEnd, Text = text, Parent = parent,
                 })
             end
-            label(selectorContent, window.Title, GEO.HeaderPad, 0, width - GEO.WinBtn * 2 - 28, GEO.Header, 14)
+            local title = label(selectorContent, window.Title, GEO.HeaderPad, 0, width - GEO.WinBtn * 2 - 28, GEO.Header, 14)
+            title.Name = "DeviceTitle"
+            if logo then logo:Attach(title, GEO.Header) end
             local buttons = New("Frame", {
                 Position = UDim2.new(1, -2 * GEO.WinBtn, 0, 0), Size = UDim2.fromOffset(2 * GEO.WinBtn, GEO.Header),
                 BackgroundTransparency = 1, Parent = selectorContent,
@@ -6305,6 +6325,121 @@ Components.DeviceSelector = (function()
             return backdrop, desktop, mobile, card, cardScale,
                 selectorContent, cardOutline, cardCorner, lockFit
         end
+    end
+end)()
+Components.TitleLogo = (function()
+    local gap = 6
+
+    local function dimensions(value)
+        if typeof(value) == "UDim2" then value = value.X.Offset end
+        return math.clamp(math.round(tonumber(value) or 20), 12, 24)
+    end
+
+    local function opaque(pixels)
+        if not pixels then return false end
+        if pixels.IsOpaque then return pixels.IsOpaque() end
+        for index = 1, pixels.Width * pixels.Height do
+            local _, alpha = pixels.Get(index)
+            if alpha < 1 then return false end
+        end
+        return true
+    end
+
+    return function(Core, Icons, modules, state, theme, config)
+        local source = config.Logo or config.Icon
+        if not source or source == "" then return end
+        local trailing = config.Logo ~= nil
+        local size = dimensions(config.LogoSize or config.IconSize)
+        local logo = { Space = 0 }
+        local views = {}
+        local asset, rounded
+        local width, height = size, size
+
+        function logo:Attach(label, lineHeight)
+            local holder = Core.New("Frame", {
+                Name = "TitleHolder", BackgroundTransparency = 1, Parent = label.Parent,
+                Position = label.Position, AnchorPoint = label.AnchorPoint, Size = label.Size,
+            })
+            Core.New("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder,
+                VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, gap), Parent = holder,
+            })
+            label.AutomaticSize = Enum.AutomaticSize.None
+            label.TextTruncate = Enum.TextTruncate.AtEnd
+            label.Parent = holder
+            local image = Core.New("ImageLabel", {
+                Name = "TitleLogo", Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit,
+                LayoutOrder = trailing and 1 or -1, BackgroundTransparency = 1, Visible = false, Parent = holder,
+            })
+            local natural = 0
+            local function fit()
+                local scale = holder.AbsoluteSize.Y / lineHeight
+                if scale <= 0 then return end
+                local available = math.max(0, math.floor(holder.AbsoluteSize.X / scale + 0.5))
+                image.Visible = asset ~= nil and available >= width
+                local room = available - (image.Visible and self.Space or 0)
+                label.Size = UDim2.fromOffset(math.clamp(natural, 0, math.max(0, room)), lineHeight)
+            end
+            local function measure()
+                local text, font = label.Text, label.FontFace
+                local width = Core.measureText(text, label.TextSize, font)
+                if not holder.Parent or text ~= label.Text or font ~= label.FontFace then return end
+                natural = math.ceil(width)
+                fit()
+            end
+            local function show()
+                if not holder.Parent then return end
+                image.Size = UDim2.fromOffset(width, height)
+                image.Image = asset.Url
+                image.ImageRectOffset = asset.ImageRectOffset or Vector2.zero
+                image.ImageRectSize = asset.ImageRectSize or Vector2.zero
+                if asset.Tint then theme:Bind(image, "ImageColor3", "Text") end
+                if rounded then Core.corner(image, math.max(1, math.floor(math.min(width, height) / 4))) end
+                fit()
+            end
+            views[holder] = show
+            holder.Destroying:Once(function() views[holder] = nil end)
+            holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+            label:GetPropertyChangedSignal("Text"):Connect(measure)
+            label:GetPropertyChangedSignal("TextSize"):Connect(measure)
+            label:GetPropertyChangedSignal("FontFace"):Connect(measure)
+            measure()
+            if asset then show() end
+            return holder
+        end
+
+        local function active() return not state.destroyed end
+        local function load()
+            if type(source) == "string" and source:match("^[%a][%w%-]*$") then
+                local icon = Icons.GetAsset(source, size)
+                if icon then
+                    return { Url = icon.Url, ImageRectSize = icon.ImageRectSize, ImageRectOffset = icon.ImageRectOffset, Tint = true }
+                end
+            end
+            if type(source) == "table" and source.Url then return source end
+            local media = modules.Media.Load(source, {
+                DecodeImage = modules.ImageDecoder.Decode, DecodeGIF = modules.GifDecoder.Decode, Resolution = 48,
+            }, active)
+            if not media or not active() then return end
+            if not media.Loaded and not modules.Media.Preload(media.Uri, active) then return end
+            local ctx = { Media = modules.Media, decodeImage = modules.ImageDecoder.Decode, decodeGIF = modules.GifDecoder.Decode }
+            local ok, pixels = pcall(modules.BackgroundSampler.read, ctx, { Frame = { Uri = media.Uri }, Source = source })
+            if ok and pixels then
+                local ratio = size / math.max(pixels.Width, pixels.Height)
+                width = math.max(1, math.round(pixels.Width * ratio))
+                height = math.max(1, math.round(pixels.Height * ratio))
+            end
+            return { Url = media.Uri }, ok and opaque(pixels)
+        end
+        task.defer(function()
+            local ok, result, shape = pcall(load)
+            if not ok or not result or not active() then return end
+            asset, rounded = result, shape
+            logo.Space = width + gap
+            for _, show in pairs(views) do show() end
+            if logo.OnLoad then logo.OnLoad() end
+        end)
+        return logo
     end
 end)()
 Components.KeyBox = (function()
@@ -8187,13 +8322,11 @@ Components.WindowTools = (function()
         end
         window.Gui.DescendantAdded:Connect(ui.applyFont)
         function window:SetBackgroundImage(value) return self:SetBackground({ Source = value }) end
-        if config.Icon then
-            local size = config.IconSize or 18
-            if ctx.icon(ui.title.Parent, config.Icon, size, theme.Text) then
-                local image = ui.title.Parent:FindFirstChildOfClass("ImageLabel")
-                if image then image.Position = UDim2.new(0, 0, 0.5, -size / 2) end
-                ui.title.Position += UDim2.fromOffset(size + 7, 0)
-            end
+        local title, zone = ui.title, ui.title.Parent
+        local holder = title
+        if state.titleLogo then
+            title.Size = UDim2.new(1, -8, 0, 18)
+            holder = state.titleLogo:Attach(title, 18)
         end
         function window:RefreshTitleSize()
             if ui.resizeTitle then ui.resizeTitle() end
@@ -8209,7 +8342,6 @@ Components.WindowTools = (function()
             self:RefreshTitleSize()
         end
         if config.GlobalSearch and not config.DisableSearch then
-            local title, zone = ui.title, ui.title.Parent
             local container = ctx.New("Frame", {
                 Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),
@@ -8249,11 +8381,11 @@ Components.WindowTools = (function()
             title.AutomaticSize = Enum.AutomaticSize.None
             title.TextTruncate = Enum.TextTruncate.AtEnd
             local function resize()
-                local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1)) - title.Position.X.Offset
+                local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1))
                 local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
                 container.Visible = available >= 165
                 container.Size = UDim2.fromOffset(width, 26)
-                title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
+                holder.Size = UDim2.new(1, -(container.Visible and width + 22 or 8), 0, 18)
             end
             ui.resizeTitle = resize
             zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -10602,7 +10734,13 @@ Components.BackgroundSampler = (function()
             local color = Color3.fromRGB(buffer.readu8(bytes, p), buffer.readu8(bytes, p + 1), buffer.readu8(bytes, p + 2))
             return color, buffer.readu8(bytes, p + 3) / 255
         end
-        return { Width = width, Height = height, Get = get }
+        local function isOpaque()
+            for position = 3, buffer.len(bytes) - 1, 4 do
+                if buffer.readu8(bytes, position) < 255 then return false end
+            end
+            return true
+        end
+        return { Width = width, Height = height, Get = get, IsOpaque = isOpaque }
     end
 
     function Sampler.read(ctx, source)
@@ -11627,12 +11765,17 @@ Components.DropdownRows = (function()
             if start == first then return end
             first = start
             local count = math.min(capacity, #items)
+            local inset = #items > limit and ctx.GEO.PopupInset or 0
             for i = start, start + count - 1 do
                 local slotIndex = (i - 1) % capacity + 1
                 local slot = pool[slotIndex]
                 if not slot then
                     slot = makeSlot(ctx, scroll, cfg, handlers)
                     pool[slotIndex] = slot
+                end
+                if slot.inset ~= inset then
+                    slot.inset = inset
+                    slot.button.Size = UDim2.new(1, -inset, 0, ctx.GEO.OptH)
                 end
                 if slot.item ~= items[i] or slot.button.LayoutOrder ~= i then slot:Bind(items[i], i) end
             end
@@ -13869,7 +14012,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.0",
+    Version = "0.15.1",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

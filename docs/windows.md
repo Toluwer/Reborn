@@ -5,6 +5,8 @@
 ```luau
 local window = Reborn:CreateWindow({
     Title = "Editor",
+    Logo = "layers",
+    LogoSize = 20,
     Footer = Reborn.Version,
     Size = Vector2.new(680, 460),
     ToggleKeybind = "RightShift",
@@ -18,6 +20,12 @@ local window = Reborn:CreateWindow({
 The picker offers Desktop and Mobile. Minimize folds it into the title bar. Restore brings the choices back. Close removes the window before a device is selected.
 
 After selection, `window.DeviceMode` is `"desktop"` or `"mobile"`. Desktop uses a sidebar and a resize handle. Mobile uses a horizontal tab bar.
+
+## Title logo
+
+Use `Logo` for an image after the title or `Icon` for one before it. Both accept a Lucide name, Roblox asset ID or local image path. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
+
+To try the [Reborn logo](assets/reborn.png), save it as `Reborn-logo.png` in your executor workspace and set `Logo = "Reborn-logo.png"`.
 
 ## Split a tab
 

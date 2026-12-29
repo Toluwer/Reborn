@@ -353,6 +353,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         plusIcon.Visible = false
         local closeBtn = captionBtn(GEO.WinBtn, "x", true)
 
+        state.titleLogo = Components.TitleLogo(Core, Icons, Components, state, theme, config)
         local mobileHeader = New("Frame", {
             Name = "MobileHeader",
             Size = UDim2.new(1, 0, 0, 60),
@@ -381,6 +382,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Text = tostring(config.Title or "Reborn"),
             Parent = mobileDragZone,
         })
+        local mobileHolder = state.titleLogo and state.titleLogo:Attach(mobileTitle, 60) or mobileTitle
         local bodyGroup = New("Frame", {
             Position = UDim2.new(0, 0, 0, GEO.Header),
             Size = UDim2.new(1, 0, 1, -GEO.Header),
@@ -538,9 +540,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
                 local margin = 14
                 local titleWidth = math.min(
-                    math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, F.Semibold)),
+                    math.ceil(measureText(mobileTitle.Text, mobileTitle.TextSize, mobileTitle.FontFace))
+                        + (state.titleLogo and state.titleLogo.Space or 0),
                     math.max(0, math.floor(W * 0.24)))
-                mobileTitle.Size = UDim2.fromOffset(titleWidth, 60)
+                mobileHolder.Size = UDim2.fromOffset(titleWidth, 60)
                 local left = margin + titleWidth + 12
                 local available = math.max(0, W - margin - left)
                 local trim = math.min(12, math.max(0, math.ceil((width + 8 - available) / math.max(count, 1))))
@@ -1953,6 +1956,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Window.Title = tostring(text or "")
             titleLbl.Text = Window.Title
             mobileTitle.Text = Window.Title
+            if state.deviceSelectionPending then
+                local title = gui:FindFirstChild("DeviceTitle", true)
+                if title then title.Text = Window.Title end
+            end
             if state.deviceMode == "mobile" then updateTabCanvas() end
         end
 
@@ -2037,9 +2044,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         windowFrame.Visible = false
         windowFrame.Interactable = false
 
+        if state.titleLogo then state.titleLogo.OnLoad = updateTabCanvas end
         local deviceSelector, desktopOption, mobileOption, selectorCard, selectorScale,
             selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
-            createDeviceSelector(gui, theme, physicalViewportSize, connect, Window)
+            createDeviceSelector(gui, theme, physicalViewportSize, connect, Window, state.titleLogo)
 
         local function selectDevice(mode)
             if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end

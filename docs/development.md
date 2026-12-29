@@ -43,6 +43,7 @@ Load a fresh copy of Reborn for each check. Each test module below returns a fun
 | --- | --- |
 | [interactions](../tests/interactions.luau) | Controls, popups, dialogs and cleanup |
 | [visual-layout](../tests/visual-layout.luau) | Alignment and scaling |
+| [title-logo](../tests/title-logo.luau) | Title spacing, device layouts and long names |
 | [dropdown-pool](../tests/dropdown-pool.luau) | Long lists, search and recycled rows |
 | [profiles](../tests/profiles.luau) | Restoring values and callback order |
 | [theme-controls](../tests/theme-controls.luau) | Live theme changes |

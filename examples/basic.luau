@@ -2,6 +2,8 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local window = Reborn:CreateWindow({
     Title = "Reborn",
+    Logo = isfile and isfile("Reborn-logo.png") and "Reborn-logo.png" or nil,
+    LogoSize = 24,
     Size = Vector2.new(696, 504),
     Footer = Reborn.Version,
     ToggleKeybind = "RightShift",

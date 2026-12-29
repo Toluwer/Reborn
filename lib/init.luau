@@ -20,6 +20,7 @@ local createKeyVerifier = require(script.KeyVerifier)
 local addKeyWindow = require(script.KeyWindow)
 local Components = {
     DeviceSelector = require(script.DeviceSelector),
+    TitleLogo = require(script.TitleLogo),
     KeyBox = require(script.Components.KeyBox),
     ProviderCards = require(script.Components.ProviderCards),
     ProviderIcons = require(script.ProviderIcons),
@@ -59,7 +60,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.15.0",
+    Version = "0.15.1",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

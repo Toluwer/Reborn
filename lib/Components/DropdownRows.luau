@@ -120,12 +120,17 @@ return function(ctx, scroll, cfg, limit, handlers)
         if start == first then return end
         first = start
         local count = math.min(capacity, #items)
+        local inset = #items > limit and ctx.GEO.PopupInset or 0
         for i = start, start + count - 1 do
             local slotIndex = (i - 1) % capacity + 1
             local slot = pool[slotIndex]
             if not slot then
                 slot = makeSlot(ctx, scroll, cfg, handlers)
                 pool[slotIndex] = slot
+            end
+            if slot.inset ~= inset then
+                slot.inset = inset
+                slot.button.Size = UDim2.new(1, -inset, 0, ctx.GEO.OptH)
             end
             if slot.item ~= items[i] or slot.button.LayoutOrder ~= i then slot:Bind(items[i], i) end
         end

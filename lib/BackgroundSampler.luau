@@ -14,7 +14,13 @@ local function pixelsFromImage(image, offset, size)
         local color = Color3.fromRGB(buffer.readu8(bytes, p), buffer.readu8(bytes, p + 1), buffer.readu8(bytes, p + 2))
         return color, buffer.readu8(bytes, p + 3) / 255
     end
-    return { Width = width, Height = height, Get = get }
+    local function isOpaque()
+        for position = 3, buffer.len(bytes) - 1, 4 do
+            if buffer.readu8(bytes, position) < 255 then return false end
+        end
+        return true
+    end
+    return { Width = width, Height = height, Get = get, IsOpaque = isOpaque }
 end
 
 function Sampler.read(ctx, source)

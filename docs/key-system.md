@@ -1,6 +1,6 @@
 # Key windows
 
-[All guides](README.md) | [Preview](../examples/key-window.luau) | [Startup example](../examples/key-first.luau)
+[All guides](README.md) | [Preview](../examples/key-window.luau) | [Startup example](../examples/key.luau)
 
 `CreateKeyWindow` opens a separate access screen. The user chooses Desktop or Mobile once. After verification, the main window uses the same layout.
 

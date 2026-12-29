@@ -101,13 +101,11 @@ return function(window, ctx, ui, config)
     end
     window.Gui.DescendantAdded:Connect(ui.applyFont)
     function window:SetBackgroundImage(value) return self:SetBackground({ Source = value }) end
-    if config.Icon then
-        local size = config.IconSize or 18
-        if ctx.icon(ui.title.Parent, config.Icon, size, theme.Text) then
-            local image = ui.title.Parent:FindFirstChildOfClass("ImageLabel")
-            if image then image.Position = UDim2.new(0, 0, 0.5, -size / 2) end
-            ui.title.Position += UDim2.fromOffset(size + 7, 0)
-        end
+    local title, zone = ui.title, ui.title.Parent
+    local holder = title
+    if state.titleLogo then
+        title.Size = UDim2.new(1, -8, 0, 18)
+        holder = state.titleLogo:Attach(title, 18)
     end
     function window:RefreshTitleSize()
         if ui.resizeTitle then ui.resizeTitle() end
@@ -123,7 +121,6 @@ return function(window, ctx, ui, config)
         self:RefreshTitleSize()
     end
     if config.GlobalSearch and not config.DisableSearch then
-        local title, zone = ui.title, ui.title.Parent
         local container = ctx.New("Frame", {
             Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),
@@ -163,11 +160,11 @@ return function(window, ctx, ui, config)
         title.AutomaticSize = Enum.AutomaticSize.None
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local function resize()
-            local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1)) - title.Position.X.Offset
+            local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1))
             local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
             container.Visible = available >= 165
             container.Size = UDim2.fromOffset(width, 26)
-            title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
+            holder.Size = UDim2.new(1, -(container.Visible and width + 22 or 8), 0, 18)
         end
         ui.resizeTitle = resize
         zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
