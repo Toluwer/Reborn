@@ -1905,7 +1905,7 @@ local createNavigation = (function()
             layoutTab(false)
 
             local scroller = New("ScrollingFrame", {
-                Size = UDim2.new(1, 0, 1, 0),
+                Size = UDim2.new(1, -4, 1, -21),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
@@ -1926,7 +1926,7 @@ local createNavigation = (function()
                 Visible = false,
                 Parent = scroller,
             })
-            padding(page, GEO.ContentPadT, GEO.ContentPadS, GEO.ContentPadB, GEO.ContentPadS)
+            padding(page, GEO.ContentPadT, math.max(6, GEO.ContentPadS - 4), math.max(0, GEO.ContentPadB - 21), GEO.ContentPadS)
             local pageList = list(page, GEO.SectionGap)
 
             local tab = {
@@ -3315,7 +3315,7 @@ local createWidget = (function()
             local closeButton, _, closeHighlight = headerButton(0, "x", true)
             local body = New("ScrollingFrame", {
                 Position = UDim2.fromOffset(0, HEADER),
-                Size = UDim2.new(1, 0, 1, -HEADER),
+                Size = UDim2.new(1, -4, 1, -HEADER - 6),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ScrollBarThickness = 4,
@@ -3327,7 +3327,7 @@ local createWidget = (function()
             })
             local rows = New("Frame", {
                 Position = UDim2.fromOffset(INSET, INSET),
-                Size = UDim2.new(1, -INSET * 2, 0, 0),
+                Size = UDim2.new(1, 4 - INSET * 2, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 Parent = body,
@@ -3392,7 +3392,7 @@ local createWidget = (function()
                 width = math.clamp(width, math.min(minWidth, limit), limit)
                 constrainPosition()
                 local content = contentHeight()
-                body.CanvasSize = UDim2.fromOffset(0, content)
+                body.CanvasSize = UDim2.fromOffset(0, math.max(0, content - 6))
                 local available = math.max(HEADER, math.min(maxHeight, viewport.Y - panel.Position.Y.Offset))
                 local height = state.min and HEADER or math.min(HEADER + content, available)
                 local size = UDim2.fromOffset(width, height)
@@ -4033,8 +4033,8 @@ local createWindow = (function()
                     Name = name,
                     Position = position,
                     Size = size,
-                    BackgroundColor3 = theme:Slot("Line"),
-                    BackgroundTransparency = 0.78,
+                    BackgroundColor3 = theme:Slot("Text"),
+                    BackgroundTransparency = .925,
                     BorderSizePixel = 0,
                     Parent = parent,
                 })
@@ -4048,6 +4048,11 @@ local createWindow = (function()
                     }),
                     Parent = divider,
                 })
+                local function refreshDivider()
+                    divider.BackgroundTransparency = backgroundHost:GetAttribute("HasBackground") and .855 or .925
+                end
+                connect(backgroundHost:GetAttributeChangedSignal("HasBackground"), refreshDivider)
+                refreshDivider()
                 return divider
             end
 
@@ -5677,18 +5682,16 @@ local createWindow = (function()
                     self.SearchBox.Text = self.SearchText
                 end
                 applyFilter(q)
-                if config.GlobalSearch then
-                    if self.SearchText == "" then
-                        if state.beforeSearch and not state.beforeSearch.Destroyed then state.beforeSearch:Select() end
-                        state.beforeSearch = nil
-                    else
-                        state.beforeSearch = state.beforeSearch or state.activeTab
-                        for _, section in ipairs(state.sections) do
-                            if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
-                                section._tab:Select()
-                                section._tab._scroller.CanvasPosition = Vector2.zero
-                                break
-                            end
+                if self.SearchText == "" then
+                    if state.beforeSearch and not state.beforeSearch.Destroyed then state.beforeSearch:Select() end
+                    state.beforeSearch = nil
+                else
+                    state.beforeSearch = state.beforeSearch or state.activeTab
+                    for _, section in ipairs(state.sections) do
+                        if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
+                            section._tab:Select()
+                            section._tab._scroller.CanvasPosition = Vector2.zero
+                            break
                         end
                     end
                 end
@@ -7740,14 +7743,22 @@ Components.Panels = (function()
             local layout = ctx.list(rows, geo.RowGap)
             local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset }
             ctx.install(view)
+            local targetSize
             function view:Resize()
                 if self.Destroyed then return end
                 local scale = ctx.state.rootScale or 1
                 local height = math.ceil(layout.AbsoluteContentSize.Y / scale) + 24
                 local bounds = root.AbsoluteSize / scale
-                card.Size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
+                local size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
                     math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
-                local overflow = height > card.Size.Y.Offset + 1
+                if not self.AnimateSize or ctx.state.motion == false or not self.Visible then
+                    ctx.killTween(card, "Size")
+                    card.Size = size
+                elseif targetSize ~= size then
+                    ctx.tween(card, .21, { Size = size }, Enum.EasingStyle.Quart)
+                end
+                targetSize = size
+                local overflow = height > size.Y.Offset + 1
                 scroll.ScrollingEnabled = overflow
                 scroll.ScrollBarThickness = overflow and not rows:GetAttribute("Resizing") and 3 or 0
                 scroll.CanvasSize = UDim2.fromOffset(0, overflow and height - 16 or 0)
@@ -7938,15 +7949,31 @@ Components.Panels = (function()
                 button.Activated:Connect(callback)
                 return button, image
             end
-            local gear = headerButton("settings", 28, function() menu:ToggleSettings() end)
+            local gear, gearIcon = headerButton("settings", 28, function() menu:ToggleSettings() end)
             local _, arrow = headerButton("chevron-up", 0, function() menu:ToggleCollapsed() end)
             menu.VisibilityControl = true
+            menu.AnimateSize = true
+            local function rotate(icon, angle)
+                if not icon then return end
+                if ctx.state.motion == false then
+                    ctx.killTween(icon, "Rotation")
+                    icon.Rotation = angle
+                else
+                    ctx.tween(icon, .2, { Rotation = angle }, Enum.EasingStyle.Quart)
+                end
+            end
+            local function reveal(fade)
+                if ctx.state.motion == false then fade.Reset() return end
+                fade.Set(1)
+                fade.Play(0, .19)
+            end
             function menu:Refresh()
                 if self.Destroyed then return end
                 for _, kb in ipairs(ctx.state.keybinds) do
                     if kb.NoUI then continue end
                     if not labels[kb] then
                         labels[kb] = menu:Label("")
+                        labels[kb]._reveal = ctx.fade(labels[kb].Label)
                         ctx.connect(menu.Frame, kb._row.Destroying, function()
                             if labels[kb] then labels[kb]:Destroy() labels[kb] = nil end
                         end)
@@ -7957,12 +7984,15 @@ Components.Panels = (function()
                     label.Label.TextColor3 = kb.Active and theme.AccentText or theme.TextMuted
                     local visible = not self.Collapsed and not self.SettingsOpen and not kb.Disabled
                         and not kb.MenuHidden and (not self.ActiveOnly or kb:GetState())
-                    if label.Visible ~= visible then label:SetVisible(visible) end
+                    if label.Visible ~= visible then
+                        label:SetVisible(visible)
+                        if visible and self.Visible then reveal(label._reveal) end
+                    end
                 end
             end
             function menu:SetCollapsed(value)
                 self.Collapsed = value == true
-                if arrow then arrow.Rotation = self.Collapsed and 180 or 0 end
+                rotate(arrow, self.Collapsed and 180 or 0)
                 if self.Collapsed and self.SettingsOpen then self:SetSettingsOpen(false) else self:Refresh() end
             end
             function menu:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
@@ -7991,16 +8021,25 @@ Components.Panels = (function()
             function menu:SetSettingsOpen(value)
                 value = value == true and self.VisibilityControl
                 if value then
-                    if self.Collapsed then self:SetCollapsed(false) end
+                    if self.Collapsed then
+                        self.Collapsed = false
+                        rotate(arrow, 0)
+                    end
                     if not self.Settings then
                         self.Settings = self:DependencyBox()
+                        self.SettingsFade = ctx.fade(self.Settings.Frame)
                         self.Settings:Checkbox("Active only", function(active) self.ActiveOnly = active end)
                         self.Settings:Divider("Show shortcuts")
                     end
                     self:RefreshSettings()
                 end
+                if self.SettingsOpen == value then return end
                 self.SettingsOpen = value
-                if self.Settings then self.Settings:SetVisible(value) end
+                rotate(gearIcon, value and 90 or 0)
+                if self.Settings then
+                    self.Settings:SetVisible(value)
+                    if value and self.Visible then reveal(self.SettingsFade) end
+                end
                 self:Refresh()
             end
             function menu:ToggleSettings() self:SetSettingsOpen(not self.SettingsOpen) end
@@ -8239,15 +8278,27 @@ Components.WindowTools = (function()
         local frame, sidebar = window.MainFrame, ui.sidebar
         local width, full = geo.Sidebar, geo.Sidebar
         local footer = ctx.New("TextLabel", {
-            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -9), Size = UDim2.new(1, -28, 0, 18),
+            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12), Size = UDim2.new(1, -60, 0, 18),
             BackgroundTransparency = 1, FontFace = ctx.F.Medium, TextSize = 12, TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
         })
+        local collapse = ctx.New("TextButton", {
+            Name = "CollapseSidebar", Size = UDim2.fromOffset(30, 28), Text = "", AutoButtonColor = false,
+            BackgroundTransparency = 1, BackgroundColor3 = theme:Slot("RowHover"), BorderSizePixel = 0,
+            Position = UDim2.new(1, -10, 1, -7), AnchorPoint = Vector2.new(1, 1), Parent = sidebar,
+        })
+        ctx.corner(collapse, 6)
+        local arrow = ctx.icon(collapse, "chevron-left", 17, theme.TextMuted)
+        if arrow then arrow.Position = UDim2.fromOffset(6, 5) end
+        collapse.MouseEnter:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = .18 }) end)
+        collapse.MouseLeave:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = 1 }) end)
+        collapse.Activated:Connect(function() window:SetCompact(not window.SidebarCompacted) end)
+        window.CollapseButton = collapse
         function window:SetFooter(value)
             footer.Text = tostring(value or "")
             footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
             if state.deviceMode ~= "mobile" then
-                ui.tabs.Size = UDim2.new(1, 0, 1, footer.Visible and -44 or -20)
+                ui.tabs.Size = UDim2.new(1, -2, 1, -52)
             end
         end
         function window:GetSidebarWidth() return width end
@@ -8272,6 +8323,14 @@ Components.WindowTools = (function()
             if state.deviceMode == "mobile" then return end
             self.SidebarCompacted = value == true
             self:SetSidebarWidth(full)
+            local compact = self.SidebarCompacted
+            collapse.AnchorPoint = Vector2.new(compact and .5 or 1, 1)
+            collapse.Position = compact and UDim2.new(.5, 0, 1, -7) or UDim2.new(1, -10, 1, -7)
+            if arrow then
+                local angle = compact and 180 or 0
+                if state.motion == false then ctx.killTween(arrow, "Rotation") arrow.Rotation = angle
+                else ctx.tween(arrow, .18, { Rotation = angle }) end
+            end
             for _, tab in ipairs(state.tabs) do
                 tab.Compact = self.SidebarCompacted
                 tab:SetTooltip(tab.Tooltip)
@@ -8288,7 +8347,7 @@ Components.WindowTools = (function()
                 local origin, start = width, input.Position.X
                 ctx.input.Begin(handle, input, function(moved)
                     local value = origin + (moved.Position.X - start) / (state.scale or 1)
-                    if config.EnableCompacting and not config.DisableCompactingSnap then
+                    if not config.DisableCompactingSnap then
                         local compact = value < (config.SidebarCollapseThreshold or 86)
                         if window:IsSidebarCompacted() ~= compact then window:SetCompact(compact) end
                     end
@@ -8356,7 +8415,7 @@ Components.WindowTools = (function()
             ui.title.Text = self.Title
             self:RefreshTitleSize()
         end
-        if config.GlobalSearch and not config.DisableSearch then
+        do
             local container = ctx.New("Frame", {
                 Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
                 Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),
@@ -14035,7 +14094,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.3",
+    Version = "0.15.4",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

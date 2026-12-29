@@ -159,7 +159,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local closeButton, _, closeHighlight = headerButton(0, "x", true)
         local body = New("ScrollingFrame", {
             Position = UDim2.fromOffset(0, HEADER),
-            Size = UDim2.new(1, 0, 1, -HEADER),
+            Size = UDim2.new(1, -4, 1, -HEADER - 6),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 4,
@@ -171,7 +171,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         })
         local rows = New("Frame", {
             Position = UDim2.fromOffset(INSET, INSET),
-            Size = UDim2.new(1, -INSET * 2, 0, 0),
+            Size = UDim2.new(1, 4 - INSET * 2, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
             Parent = body,
@@ -236,7 +236,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             width = math.clamp(width, math.min(minWidth, limit), limit)
             constrainPosition()
             local content = contentHeight()
-            body.CanvasSize = UDim2.fromOffset(0, content)
+            body.CanvasSize = UDim2.fromOffset(0, math.max(0, content - 6))
             local available = math.max(HEADER, math.min(maxHeight, viewport.Y - panel.Position.Y.Offset))
             local height = state.min and HEADER or math.min(HEADER + content, available)
             local size = UDim2.fromOffset(width, height)

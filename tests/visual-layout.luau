@@ -1,6 +1,6 @@
 return function(Reborn)
     local window = Reborn:CreateWindow({
-        Title = "Layout checks", Size = Vector2.new(560, 420), EnableCompacting = true, GlobalSearch = true,
+        Title = "Layout checks", Size = Vector2.new(560, 420),
     })
     window.Gui.Enabled = false
 
@@ -21,8 +21,12 @@ return function(Reborn)
             window:SetCompact(false)
             window:SetDPIScale(scale)
             task.wait(0.25)
-            window:SetCompact(true)
+            assert(window.SearchBox and window.CollapseButton.Visible)
+            firesignal(window.CollapseButton.Activated)
             task.wait(0.35)
+            assert(window:IsSidebarCompacted())
+            local bar = tab._scroller
+            assert(bar.AbsoluteSize.X < bar.Parent.AbsoluteSize.X and bar.AbsoluteSize.Y < bar.Parent.AbsoluteSize.Y)
             local left, right, title = divider.Line, divider.EndLine, divider.Label
             assert(left.Visible and right.Visible and left.AbsoluteSize.X <= 35 * scale / 100)
             assert(math.abs(center(left).Y - center(title).Y) < 1)

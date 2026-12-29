@@ -288,8 +288,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 Name = name,
                 Position = position,
                 Size = size,
-                BackgroundColor3 = theme:Slot("Line"),
-                BackgroundTransparency = 0.78,
+                BackgroundColor3 = theme:Slot("Text"),
+                BackgroundTransparency = .925,
                 BorderSizePixel = 0,
                 Parent = parent,
             })
@@ -303,6 +303,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 }),
                 Parent = divider,
             })
+            local function refreshDivider()
+                divider.BackgroundTransparency = backgroundHost:GetAttribute("HasBackground") and .855 or .925
+            end
+            connect(backgroundHost:GetAttributeChangedSignal("HasBackground"), refreshDivider)
+            refreshDivider()
             return divider
         end
 
@@ -1932,18 +1937,16 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 self.SearchBox.Text = self.SearchText
             end
             applyFilter(q)
-            if config.GlobalSearch then
-                if self.SearchText == "" then
-                    if state.beforeSearch and not state.beforeSearch.Destroyed then state.beforeSearch:Select() end
-                    state.beforeSearch = nil
-                else
-                    state.beforeSearch = state.beforeSearch or state.activeTab
-                    for _, section in ipairs(state.sections) do
-                        if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
-                            section._tab:Select()
-                            section._tab._scroller.CanvasPosition = Vector2.zero
-                            break
-                        end
+            if self.SearchText == "" then
+                if state.beforeSearch and not state.beforeSearch.Destroyed then state.beforeSearch:Select() end
+                state.beforeSearch = nil
+            else
+                state.beforeSearch = state.beforeSearch or state.activeTab
+                for _, section in ipairs(state.sections) do
+                    if section.Frame.Visible and not section.PoppedOut and section._tab and section._tab.Button.Visible then
+                        section._tab:Select()
+                        section._tab._scroller.CanvasPosition = Vector2.zero
+                        break
                     end
                 end
             end

@@ -451,7 +451,7 @@ return function(context, tabsHolder, content, popovers)
         layoutTab(false)
 
         local scroller = New("ScrollingFrame", {
-            Size = UDim2.new(1, 0, 1, 0),
+            Size = UDim2.new(1, -4, 1, -21),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ClipsDescendants = true,
@@ -472,7 +472,7 @@ return function(context, tabsHolder, content, popovers)
             Visible = false,
             Parent = scroller,
         })
-        padding(page, GEO.ContentPadT, GEO.ContentPadS, GEO.ContentPadB, GEO.ContentPadS)
+        padding(page, GEO.ContentPadT, math.max(6, GEO.ContentPadS - 4), math.max(0, GEO.ContentPadB - 21), GEO.ContentPadS)
         local pageList = list(page, GEO.SectionGap)
 
         local tab = {

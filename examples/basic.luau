@@ -8,9 +8,7 @@ local window = Reborn:CreateWindow({
     Footer = Reborn.Version,
     ToggleKeybind = "RightShift",
     AutoScale = true,
-    GlobalSearch = true,
     EnableSidebarResize = true,
-    EnableCompacting = true,
     Snapping = true,
     Config = { Id = "Controls", AutoSave = true, Order = { "enabled", "brightness" } },
 })
@@ -169,7 +167,6 @@ view:Toggle("floating", { Text = "Floating button", Callback = function(v)
     button:SetVisible(v)
 end })
 view:Toggle({ Text = "Custom cursor", Callback = function(v) window.Cursor:SetEnabled(v) end })
-view:Toggle({ Text = "Compact sidebar", Callback = function(v) window:SetCompact(v) end })
 view:Slider({ Text = "Scale", Min = 75, Max = 125, Value = 100, Suffix = "%", Callback = function(v) window:SetDPIScale(v) end })
 view:Dropdown({ Text = "Alerts", Options = { "Right", "Left", "BottomRight", "BottomLeft" }, Callback = function(v) window:SetNotifySide(v) end })
 

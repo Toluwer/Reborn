@@ -3,15 +3,27 @@ return function(window, ctx, ui, config)
     local frame, sidebar = window.MainFrame, ui.sidebar
     local width, full = geo.Sidebar, geo.Sidebar
     local footer = ctx.New("TextLabel", {
-        AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -9), Size = UDim2.new(1, -28, 0, 18),
+        AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12), Size = UDim2.new(1, -60, 0, 18),
         BackgroundTransparency = 1, FontFace = ctx.F.Medium, TextSize = 12, TextColor3 = theme:Slot("TextMuted"),
         TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
     })
+    local collapse = ctx.New("TextButton", {
+        Name = "CollapseSidebar", Size = UDim2.fromOffset(30, 28), Text = "", AutoButtonColor = false,
+        BackgroundTransparency = 1, BackgroundColor3 = theme:Slot("RowHover"), BorderSizePixel = 0,
+        Position = UDim2.new(1, -10, 1, -7), AnchorPoint = Vector2.new(1, 1), Parent = sidebar,
+    })
+    ctx.corner(collapse, 6)
+    local arrow = ctx.icon(collapse, "chevron-left", 17, theme.TextMuted)
+    if arrow then arrow.Position = UDim2.fromOffset(6, 5) end
+    collapse.MouseEnter:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = .18 }) end)
+    collapse.MouseLeave:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = 1 }) end)
+    collapse.Activated:Connect(function() window:SetCompact(not window.SidebarCompacted) end)
+    window.CollapseButton = collapse
     function window:SetFooter(value)
         footer.Text = tostring(value or "")
         footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
         if state.deviceMode ~= "mobile" then
-            ui.tabs.Size = UDim2.new(1, 0, 1, footer.Visible and -44 or -20)
+            ui.tabs.Size = UDim2.new(1, -2, 1, -52)
         end
     end
     function window:GetSidebarWidth() return width end
@@ -36,6 +48,14 @@ return function(window, ctx, ui, config)
         if state.deviceMode == "mobile" then return end
         self.SidebarCompacted = value == true
         self:SetSidebarWidth(full)
+        local compact = self.SidebarCompacted
+        collapse.AnchorPoint = Vector2.new(compact and .5 or 1, 1)
+        collapse.Position = compact and UDim2.new(.5, 0, 1, -7) or UDim2.new(1, -10, 1, -7)
+        if arrow then
+            local angle = compact and 180 or 0
+            if state.motion == false then ctx.killTween(arrow, "Rotation") arrow.Rotation = angle
+            else ctx.tween(arrow, .18, { Rotation = angle }) end
+        end
         for _, tab in ipairs(state.tabs) do
             tab.Compact = self.SidebarCompacted
             tab:SetTooltip(tab.Tooltip)
@@ -52,7 +72,7 @@ return function(window, ctx, ui, config)
             local origin, start = width, input.Position.X
             ctx.input.Begin(handle, input, function(moved)
                 local value = origin + (moved.Position.X - start) / (state.scale or 1)
-                if config.EnableCompacting and not config.DisableCompactingSnap then
+                if not config.DisableCompactingSnap then
                     local compact = value < (config.SidebarCollapseThreshold or 86)
                     if window:IsSidebarCompacted() ~= compact then window:SetCompact(compact) end
                 end
@@ -120,7 +140,7 @@ return function(window, ctx, ui, config)
         ui.title.Text = self.Title
         self:RefreshTitleSize()
     end
-    if config.GlobalSearch and not config.DisableSearch then
+    do
         local container = ctx.New("Frame", {
             Name = "Search", AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -geo.WinBtn * 2 - 10, 0.5, 0),

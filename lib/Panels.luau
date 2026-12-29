@@ -21,14 +21,22 @@ return function(window, ctx, root)
         local layout = ctx.list(rows, geo.RowGap)
         local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset }
         ctx.install(view)
+        local targetSize
         function view:Resize()
             if self.Destroyed then return end
             local scale = ctx.state.rootScale or 1
             local height = math.ceil(layout.AbsoluteContentSize.Y / scale) + 24
             local bounds = root.AbsoluteSize / scale
-            card.Size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
+            local size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
                 math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
-            local overflow = height > card.Size.Y.Offset + 1
+            if not self.AnimateSize or ctx.state.motion == false or not self.Visible then
+                ctx.killTween(card, "Size")
+                card.Size = size
+            elseif targetSize ~= size then
+                ctx.tween(card, .21, { Size = size }, Enum.EasingStyle.Quart)
+            end
+            targetSize = size
+            local overflow = height > size.Y.Offset + 1
             scroll.ScrollingEnabled = overflow
             scroll.ScrollBarThickness = overflow and not rows:GetAttribute("Resizing") and 3 or 0
             scroll.CanvasSize = UDim2.fromOffset(0, overflow and height - 16 or 0)
@@ -219,15 +227,31 @@ return function(window, ctx, root)
             button.Activated:Connect(callback)
             return button, image
         end
-        local gear = headerButton("settings", 28, function() menu:ToggleSettings() end)
+        local gear, gearIcon = headerButton("settings", 28, function() menu:ToggleSettings() end)
         local _, arrow = headerButton("chevron-up", 0, function() menu:ToggleCollapsed() end)
         menu.VisibilityControl = true
+        menu.AnimateSize = true
+        local function rotate(icon, angle)
+            if not icon then return end
+            if ctx.state.motion == false then
+                ctx.killTween(icon, "Rotation")
+                icon.Rotation = angle
+            else
+                ctx.tween(icon, .2, { Rotation = angle }, Enum.EasingStyle.Quart)
+            end
+        end
+        local function reveal(fade)
+            if ctx.state.motion == false then fade.Reset() return end
+            fade.Set(1)
+            fade.Play(0, .19)
+        end
         function menu:Refresh()
             if self.Destroyed then return end
             for _, kb in ipairs(ctx.state.keybinds) do
                 if kb.NoUI then continue end
                 if not labels[kb] then
                     labels[kb] = menu:Label("")
+                    labels[kb]._reveal = ctx.fade(labels[kb].Label)
                     ctx.connect(menu.Frame, kb._row.Destroying, function()
                         if labels[kb] then labels[kb]:Destroy() labels[kb] = nil end
                     end)
@@ -238,12 +262,15 @@ return function(window, ctx, root)
                 label.Label.TextColor3 = kb.Active and theme.AccentText or theme.TextMuted
                 local visible = not self.Collapsed and not self.SettingsOpen and not kb.Disabled
                     and not kb.MenuHidden and (not self.ActiveOnly or kb:GetState())
-                if label.Visible ~= visible then label:SetVisible(visible) end
+                if label.Visible ~= visible then
+                    label:SetVisible(visible)
+                    if visible and self.Visible then reveal(label._reveal) end
+                end
             end
         end
         function menu:SetCollapsed(value)
             self.Collapsed = value == true
-            if arrow then arrow.Rotation = self.Collapsed and 180 or 0 end
+            rotate(arrow, self.Collapsed and 180 or 0)
             if self.Collapsed and self.SettingsOpen then self:SetSettingsOpen(false) else self:Refresh() end
         end
         function menu:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
@@ -272,16 +299,25 @@ return function(window, ctx, root)
         function menu:SetSettingsOpen(value)
             value = value == true and self.VisibilityControl
             if value then
-                if self.Collapsed then self:SetCollapsed(false) end
+                if self.Collapsed then
+                    self.Collapsed = false
+                    rotate(arrow, 0)
+                end
                 if not self.Settings then
                     self.Settings = self:DependencyBox()
+                    self.SettingsFade = ctx.fade(self.Settings.Frame)
                     self.Settings:Checkbox("Active only", function(active) self.ActiveOnly = active end)
                     self.Settings:Divider("Show shortcuts")
                 end
                 self:RefreshSettings()
             end
+            if self.SettingsOpen == value then return end
             self.SettingsOpen = value
-            if self.Settings then self.Settings:SetVisible(value) end
+            rotate(gearIcon, value and 90 or 0)
+            if self.Settings then
+                self.Settings:SetVisible(value)
+                if value and self.Visible then reveal(self.SettingsFade) end
+            end
             self:Refresh()
         end
         function menu:ToggleSettings() self:SetSettingsOpen(not self.SettingsOpen) end
