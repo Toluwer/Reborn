@@ -18,24 +18,21 @@ return function(ctx, modules)
         local margin = math.max(0, tonumber(cfg.Margin) or 3)
         local left = math.max(0, tonumber(cfg.LeftMargin) or geo.RowPad)
         local right = math.max(0, tonumber(cfg.RightMargin) or geo.RowPad)
-        local lineY = margin + (caption and 24 or 0)
+        local height = 2 * margin + (caption and 20 or 1)
         local frame = ctx.New("Frame", {
-            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, lineY + 1 + margin), Parent = section.Rows,
-        })
-        local line = ctx.New("Frame", {
-            Name = "Rule", Position = UDim2.fromOffset(left, lineY), Size = UDim2.new(1, -left - right, 0, 1),
-            BorderSizePixel = 0, BackgroundColor3 = theme:Slot("LineStrong"), Parent = frame,
+            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height), Parent = section.Rows,
         })
         local label
         if caption then
             label = ctx.rowLabel(frame, cfg.Text, right)
             label.TextXAlignment = Enum.TextXAlignment.Center
-            label.Position = UDim2.fromOffset(left, margin + 8)
+            label.Position = UDim2.new(0, left, 0.5, 0)
             label.Size = UDim2.new(1, -left - right, 0, 16)
             theme:Bind(label, "TextColor3", "TextMuted")
         end
+        local line, endLine = ctx.dividerLines(frame, label, left, right)
         ctx.registerSearch(frame, cfg.Text or "", section)
-        return ctx.finishElement("Divider", { Label = label, Line = line }, cfg, frame)
+        return ctx.finishElement("Divider", { Label = label, Line = line, EndLine = endLine }, cfg, frame)
     end
 
     local function arguments(a, b)

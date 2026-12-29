@@ -201,29 +201,32 @@ local Theme = (function()
             end
         end
         colors.Selection = colors.LineStrong
-        local listeners = {}
+        local listeners, properties = {}, {}
         local methods = {}
 
-        function methods:Watch(instance, update)
-            local binding = { instance = instance, update = update }
-            listeners[binding] = true
+        local function subscribe(group, instance, binding)
+            group[binding] = instance
             local connection = instance.Destroying:Once(function()
-                listeners[binding] = nil
+                group[binding] = nil
             end)
             return function()
                 if connection then connection:Disconnect() end
-                listeners[binding] = nil
+                group[binding] = nil
             end
         end
 
+        function methods:Watch(instance, update)
+            return subscribe(listeners, instance, { update = update })
+        end
+
         function methods:Bind(instance, property, key)
-            local previous = self[key]
-            instance[property] = previous
-            return self:Watch(instance, function(object)
-                if self[key] == previous then return end
-                previous = self[key]
-                object[property] = previous
-            end)
+            local group = properties[key]
+            if not group then
+                group = { color = self[key], targets = {} }
+                properties[key] = group
+            end
+            instance[property] = self[key]
+            return subscribe(group.targets, instance, { property = property })
         end
 
         local current
@@ -232,7 +235,7 @@ local Theme = (function()
         end
         function methods:Set(value)
             local overrides = type(value) == "table" and value
-            local overlay = overrides and overrides.Overlay or self.Overlay
+            local overlay = overrides and typeof(overrides.Overlay) == "Color3" and overrides.Overlay or self.Overlay
             local nextColors = resolve(overrides and overrides.Preset or value, overlay)
             if not nextColors then return false end
             if not overrides and current == nextColors then return true end
@@ -242,12 +245,20 @@ local Theme = (function()
                 end
                 self.Selection = self.LineStrong
             end
-            current = nextColors
+            current = not overrides and nextColors or nil
             self.Preset = type(value) == "string" and presets[value] and value or overrides and overrides.Preset or nil
             for key, color in pairs(nextColors) do self[key] = color end
-            if overrides and overrides.AccentHover then self.AccentHover = overrides.AccentHover end
-            for binding in pairs(listeners) do
-                if binding.instance.Parent then binding.update(binding.instance) end
+            if overrides and typeof(overrides.AccentHover) == "Color3" then self.AccentHover = overrides.AccentHover end
+            for key, group in pairs(properties) do
+                local color = self[key]
+                if color == group.color then continue end
+                group.color = color
+                for binding, object in pairs(group.targets) do
+                    object[binding.property] = color
+                end
+            end
+            for binding, object in pairs(listeners) do
+                if object.Parent then binding.update(object) end
             end
             return true
         end
@@ -2813,7 +2824,49 @@ local createComponentContext = (function()
             return label, display
         end
 
+        local function dividerLines(parent, label, left, right)
+            local function line(name, anchor)
+                return New("Frame", {
+                    Name = name, AnchorPoint = Vector2.new(anchor, 0.5),
+                    BackgroundColor3 = theme:Slot("LineStrong"), BorderSizePixel = 0,
+                    Visible = false, Parent = parent,
+                })
+            end
+            local first = line("Rule", 1)
+            local last = label and line("EndRule", 0)
+            local active = true
+            local function layout()
+                local scale = math.max(state.scale or 1, 0.01)
+                local width = parent.AbsoluteSize.X / scale - left - right
+                local mid = (left - right) / 2
+                local named = label and label.Text ~= ""
+                local gap = named and math.ceil(label.TextBounds.X / scale / 2) + 10 or 0
+                local limit = math.max(8, math.floor(42 - gap / 3))
+                local length = math.clamp(math.floor(width / 2 - gap), 0, limit)
+                first.Visible = active and length >= 8 and (not named or label.TextFits)
+                first.Size = UDim2.fromOffset(named and length or 2 * length, 1)
+                first.Position = UDim2.new(0.5, mid + (named and -gap or length), 0.5, 0)
+                if last then
+                    last.Visible = first.Visible and named
+                    last.Size = UDim2.fromOffset(length, 1)
+                    last.Position = UDim2.new(0.5, mid + gap, 0.5, 0)
+                end
+            end
+            parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+            if label then
+                label:GetPropertyChangedSignal("Text"):Connect(layout)
+                label:GetPropertyChangedSignal("TextBounds"):Connect(layout)
+                label:GetPropertyChangedSignal("TextFits"):Connect(layout)
+            end
+            layout()
+            return first, last, function(visible)
+                active = visible
+                layout()
+            end
+        end
+
         local context = {
+            dividerLines = dividerLines,
             meterHeader = meterHeader,
             meterRange = meterRange,
             initialRange = initialRange,
@@ -2873,7 +2926,7 @@ local createComponentContext = (function()
         context.addToggle = Components.Toggle(context)
         context.addSlider = Components.Slider(context)
         context.addProgressBar = Components.ProgressBar(context)
-        context.addDropdown = Components.Dropdown(context)
+        context.addDropdown = Components.Dropdown(context, Components.DropdownModel, Components.DropdownRows)
         context.addKeybind = Components.Keybind(context)
         context.addColorPicker = Components.ColorPicker(context)
         context.addInput = Components.Input(context)
@@ -6296,24 +6349,21 @@ Components.Controls = (function()
             local margin = math.max(0, tonumber(cfg.Margin) or 3)
             local left = math.max(0, tonumber(cfg.LeftMargin) or geo.RowPad)
             local right = math.max(0, tonumber(cfg.RightMargin) or geo.RowPad)
-            local lineY = margin + (caption and 24 or 0)
+            local height = 2 * margin + (caption and 20 or 1)
             local frame = ctx.New("Frame", {
-                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, lineY + 1 + margin), Parent = section.Rows,
-            })
-            local line = ctx.New("Frame", {
-                Name = "Rule", Position = UDim2.fromOffset(left, lineY), Size = UDim2.new(1, -left - right, 0, 1),
-                BorderSizePixel = 0, BackgroundColor3 = theme:Slot("LineStrong"), Parent = frame,
+                BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height), Parent = section.Rows,
             })
             local label
             if caption then
                 label = ctx.rowLabel(frame, cfg.Text, right)
                 label.TextXAlignment = Enum.TextXAlignment.Center
-                label.Position = UDim2.fromOffset(left, margin + 8)
+                label.Position = UDim2.new(0, left, 0.5, 0)
                 label.Size = UDim2.new(1, -left - right, 0, 16)
                 theme:Bind(label, "TextColor3", "TextMuted")
             end
+            local line, endLine = ctx.dividerLines(frame, label, left, right)
             ctx.registerSearch(frame, cfg.Text or "", section)
-            return ctx.finishElement("Divider", { Label = label, Line = line }, cfg, frame)
+            return ctx.finishElement("Divider", { Label = label, Line = line, EndLine = endLine }, cfg, frame)
         end
 
         local function arguments(a, b)
@@ -10771,36 +10821,278 @@ Components.Slider = (function()
         return addSlider
     end
 end)()
+Components.DropdownModel = (function()
+    local function isDivider(value)
+        return type(value) == "table" and value.DropdownDivider
+    end
+
+    local function format(value, formatter)
+        if isDivider(value) then return tostring(value.Title or "") end
+        if formatter then
+            local ok, result = pcall(formatter, value)
+            if ok then return tostring(result) end
+        end
+        return tostring(value)
+    end
+
+    local function disabledSet(values)
+        local set = {}
+        for k, v in pairs(values or {}) do
+            if v == true then set[k] = true
+            elseif type(k) == "number" then set[v] = true end
+        end
+        return set
+    end
+
+    local function score(label, query)
+        if query == "" then return 1 end
+        if label == query then return 3 end
+        local pos = label:find(query, 1, true)
+        if pos then return pos == 1 and 2 or 1 end
+        return 0
+    end
+
+    local function appendGroup(results, title, matches, search, keepOrder)
+        if #matches == 0 then return end
+        if title then table.insert(results, title) end
+        if search then
+            table.sort(matches, function(a, b)
+                if a.rank ~= b.rank then return a.rank > b.rank end
+                return a.order < b.order
+            end)
+        end
+        for _, item in ipairs(matches) do
+            if keepOrder or not item.disabled then table.insert(results, item) end
+        end
+        if not keepOrder then
+            for _, item in ipairs(matches) do
+                if item.disabled then table.insert(results, item) end
+            end
+        end
+        table.clear(matches)
+    end
+
+    return function(cfg)
+        local model = {}
+        function model:Replace(values)
+            self.values = table.clone(values)
+            self.items, self.byValue = {}, {}
+            local labels = { tostring(cfg.Text or "") }
+            for i, value in ipairs(self.values) do
+                local title = format(value, cfg.FormatListValue or cfg.Format)
+                local item = {
+                    value = value, label = title, order = i,
+                    divider = isDivider(value), search = title:lower(),
+                }
+                self.items[i] = item
+                if not item.divider then self.byValue[value] = item end
+                table.insert(labels, title)
+                if not item.divider and title ~= tostring(value) then table.insert(labels, tostring(value)) end
+            end
+            self.searchText = table.concat(labels, " ")
+            self:Disable(cfg.DisabledValues)
+        end
+
+        function model:Disable(values)
+            local disabled = disabledSet(values)
+            self.first = nil
+            for _, item in ipairs(self.items) do
+                local key = tostring(item.value)
+                item.disabled = item.divider or disabled[item.value] or (not self.byValue[key] and disabled[key]) or false
+                if self.first == nil and not item.disabled then self.first = item.value end
+            end
+        end
+
+        function model:Filter(query)
+            query = query:lower()
+            local results, matches = {}, {}
+            local title
+            for _, item in ipairs(self.items) do
+                if item.divider then
+                    appendGroup(results, title, matches, query ~= "", cfg.KeepDisabledValuePosition)
+                    title = item
+                else
+                    item.rank = score(item.search, query)
+                    if item.rank > 0 then table.insert(matches, item) end
+                end
+            end
+            appendGroup(results, title, matches, query ~= "", cfg.KeepDisabledValuePosition)
+            return results
+        end
+
+        function model:Display(value)
+            return format(value, cfg.FormatDisplayValue or cfg.Format)
+        end
+        function model:Default()
+            if cfg.AllowNull or self.first == nil then return "" end
+            return self.first
+        end
+        model:Replace(type(cfg.Options) == "table" and cfg.Options or {})
+        return model
+    end
+end)()
+Components.DropdownRows = (function()
+    local function accessory(ctx, cfg, slot, item)
+        local value = item.value
+        local image = cfg.Images and (cfg.Images[value] or cfg.Images[tostring(value)])
+        local color = cfg.Swatches and (cfg.Swatches[value] or cfg.Swatches[tostring(value)])
+        if image and not slot.image then
+            slot.image = ctx.New("ImageLabel", {
+                Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0, 7, 0.5, -9),
+                BackgroundTransparency = 1, Parent = slot.button,
+            })
+            ctx.corner(slot.image, 9)
+        end
+        if slot.image then
+            slot.image.Visible = image ~= nil
+            slot.image.Image = tonumber(image) and "rbxassetid://" .. image or image or ""
+        end
+        if color and not slot.swatch then
+            slot.swatch = ctx.New("Frame", {
+                Position = UDim2.new(0, 10, 0.5, -6), Size = UDim2.fromOffset(12, 12),
+                BorderSizePixel = 0, Parent = slot.button,
+            })
+            ctx.corner(slot.swatch, 6)
+            ctx.New("UIStroke", { Color = ctx.theme:Slot("Text"), Transparency = 0.82, Parent = slot.swatch })
+        end
+        if slot.swatch then
+            slot.swatch.Visible = color ~= nil and not image
+            if color then slot.swatch.BackgroundColor3 = color end
+        end
+        local rule = cfg.Divider == value
+            or type(cfg.Divider) == "table" and table.find(cfg.Divider, value) ~= nil
+        if rule and not slot.rule then
+            slot.rule = ctx.New("Frame", {
+                Size = UDim2.new(0.4, 0, 0, 1), Position = UDim2.fromScale(0.3, 0), BorderSizePixel = 0,
+                BackgroundColor3 = ctx.theme:Slot("LineStrong"), Parent = slot.button,
+            })
+        end
+        if slot.rule then slot.rule.Visible = rule == true and not item.divider end
+        local inset = (image or color) and 30 or 10
+        slot.label.Position = UDim2.fromOffset(inset, 0)
+        slot.label.Size = UDim2.new(1, -inset - (item.divider and 10 or 34), 1, 0)
+        slot.label.TextXAlignment = item.divider and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+        if item.divider and not slot.showLines then
+            local _, _, showLines = ctx.dividerLines(slot.button, slot.label, 10, 10)
+            slot.showLines = showLines
+        end
+        if slot.showLines then slot.showLines(item.divider == true) end
+    end
+
+    local function makeSlot(ctx, scroll, cfg, handlers)
+        local geo, theme = ctx.GEO, ctx.theme
+        local button = ctx.New("TextButton", {
+            Name = "Option", Size = UDim2.new(1, 0, 0, geo.OptH), BorderSizePixel = 0,
+            BackgroundTransparency = 1, BackgroundColor3 = theme:Slot("OptionHover"),
+            Text = "", AutoButtonColor = false, Parent = scroll,
+        })
+        ctx.corner(button, geo.ControlRadius)
+        local label = ctx.New("TextLabel", {
+            Name = "Caption", BackgroundTransparency = 1, FontFace = ctx.F.Medium, TextSize = 14,
+            TextTruncate = Enum.TextTruncate.AtEnd, Parent = button,
+        })
+        local check = ctx.icon(button, "check", 16, theme.Text)
+        if check then
+            check.AnchorPoint = Vector2.new(1, 0.5)
+            check.Position = UDim2.new(1, -10, 0.5, 0)
+        end
+
+        local slot = { button = button, label = label }
+        function slot:Paint()
+            local item = self.item
+            if not item then return end
+            local selected = not item.divider and handlers.selected(item.value)
+            local hover = self.hovered and not item.disabled
+            button.BackgroundTransparency = hover and 0 or selected and 0.35 or 1
+            label.TextColor3 = (selected or hover) and theme.Text or theme.TextMuted
+            label.TextTransparency = item.disabled and not item.divider and 0.48 or 0
+            if check then
+                check.Visible = selected
+                check.ImageColor3 = theme.Text
+            end
+        end
+        function slot:Bind(item, index)
+            self.item, self.hovered = item, false
+            button.Visible = item ~= nil
+            if not item then return end
+            button.Position = UDim2.fromOffset(0, (index - 1) * (geo.OptH + geo.PopupGap))
+            button.LayoutOrder = index
+            label.Text = item.label
+            accessory(ctx, cfg, self, item)
+            self:Paint()
+        end
+
+        button.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseMovement then return end
+            slot.pressed = slot.item
+            handlers.press(slot.item, input)
+        end)
+        button.MouseEnter:Connect(function()
+            slot.hovered = true
+            handlers.enter(slot.item)
+            slot:Paint()
+        end)
+        button.MouseLeave:Connect(function()
+            slot.hovered = false
+            slot:Paint()
+        end)
+        button.Activated:Connect(function(input)
+            if not input or not slot.pressed or slot.pressed == slot.item then handlers.activate(slot.item, input) end
+            slot.pressed = nil
+        end)
+        return slot
+    end
+
+    return function(ctx, scroll, cfg, limit, handlers)
+        local pool, items = {}, {}
+        local stride = ctx.GEO.OptH + ctx.GEO.PopupGap
+        local capacity = limit + 2
+        local first
+        local function draw()
+            local offset = scroll.CanvasPosition.Y / math.max(ctx.state.scale or 1, 0.01)
+            local start = math.clamp(math.floor(offset / stride), 1, math.max(1, #items - capacity + 1))
+            if start == first then return end
+            first = start
+            local count = math.min(capacity, #items)
+            for i = start, start + count - 1 do
+                local slotIndex = (i - 1) % capacity + 1
+                local slot = pool[slotIndex]
+                if not slot then
+                    slot = makeSlot(ctx, scroll, cfg, handlers)
+                    pool[slotIndex] = slot
+                end
+                if slot.item ~= items[i] or slot.button.LayoutOrder ~= i then slot:Bind(items[i], i) end
+            end
+            for i = count + 1, #pool do pool[i]:Bind(nil) end
+        end
+        local function reset(nextItems)
+            items = nextItems
+            for _, slot in ipairs(pool) do slot.item = nil end
+            first = nil
+            draw()
+        end
+        local function paint()
+            for _, slot in ipairs(pool) do slot:Paint() end
+        end
+        scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(draw)
+        ctx.theme:Watch(scroll, paint)
+        return { Reset = reset, Paint = paint, Scroll = draw }
+    end
+end)()
 Components.Dropdown = (function()
-    return function(ctx)
-        local clamp = ctx.clamp
-        local toWidth = ctx.toWidth
-        local New = ctx.New
-        local corner = ctx.corner
-        local list = ctx.list
-        local tween = ctx.tween
-        local measureText = ctx.measureText
-        local theme = ctx.theme
-        local GEO = ctx.GEO
-        local F = ctx.F
-        local icon = ctx.icon
-        local closeAllPops = ctx.closeAllPops
-        local makeRow = ctx.makeRow
-        local setRowDim = ctx.setRowDim
-        local rowLabel = ctx.rowLabel
-        local overlayBtn = ctx.overlayBtn
-        local registerSearch = ctx.registerSearch
-        local finishElement = ctx.finishElement
+    return function(ctx, createModel, createRows)
+        local New, corner, tween = ctx.New, ctx.corner, ctx.tween
+        local GEO, F, theme = ctx.GEO, ctx.F, ctx.theme
 
         local function addDropdown(section, cfg)
             cfg = cfg or {}
-            local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
+            local row, face = ctx.makeRow(section, GEO.RowH, ctx.toWidth(cfg.Width, nil))
             face.Size = UDim2.new(1, 0, 0, GEO.RowH)
             local iconSize = 16
             local iconGap = 6
-            local lbl = rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
+            local lbl = ctx.rowLabel(row, cfg.Text, GEO.RowPad + iconSize + iconGap + GEO.ControlGap)
 
-            local chev = icon(row, "chevron-down", iconSize, theme.TextFaint)
+            local chev = ctx.icon(row, "chevron-down", iconSize, theme.TextFaint)
             chev.AnchorPoint = Vector2.new(1, 0.5)
             chev.Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH / 2)
 
@@ -10841,42 +11133,29 @@ Components.Dropdown = (function()
                 service = game:GetService(cfg.SpecialType .. "s")
                 cfg.Options = collect()
             end
-            local function format(option, listItem)
-                if type(option) == "table" and option.DropdownDivider then return option.Title end
-                local formatter = (listItem and cfg.FormatListValue or cfg.FormatDisplayValue) or cfg.Format
-                if formatter then
-                    local ok, result = pcall(formatter, option)
-                    if ok then return tostring(result) end
+            local model = createModel(cfg)
+            local multi = cfg.Multi == true
+            local selected = {}
+            local dd = { _open = false, Values = model.values, Multi = multi }
+            local function selectMany(values)
+                table.clear(selected)
+                if type(values) ~= "table" then return end
+                for key, value in pairs(values) do
+                    if value == true and model.byValue[key] then selected[key] = true
+                    elseif model.byValue[value] then selected[value] = true end
                 end
-                return tostring(option)
             end
-            local options = type(cfg.Options) == "table" and table.clone(cfg.Options) or {}
-            local multi = cfg.Multi and true or false
-            local origOf = {}
-            local optTexts = {}
-            for i, opt in ipairs(options) do
-                local t = tostring(opt)
-                optTexts[i] = t
-                if origOf[t] == nil then origOf[t] = opt end
-            end
-            local sel = {}
-            local dd
             if multi then
-                for _, value in ipairs(type(cfg.Value) == "table" and cfg.Value or {}) do
-                    sel[tostring(value)] = true
-                end
-                dd = { Value = {} }
+                selectMany(cfg.Value)
             else
                 local initial = cfg.Value
-                if cfg.Default and type(initial) == "number" and not table.find(options, initial) then initial = options[initial] end
-                if initial == nil and not cfg.AllowNull then
-                    for _, value in ipairs(options) do
-                        if type(value) ~= "table" or not value.DropdownDivider then initial = value break end
-                    end
+                if cfg.Default and type(initial) == "number" and not model.byValue[initial] then
+                    initial = model.values[initial]
                 end
-                if initial == nil then initial = "" end
-                dd = { Value = initial }
+                if initial == nil or type(initial) == "table" and initial.DropdownDivider then initial = model:Default() end
+                dd.Value = initial
             end
+
             local searchHeight = (cfg.Searchable or cfg.Search) and GEO.OptH + GEO.PopupGap or 0
             local maxRows = math.max(1, math.floor(tonumber(cfg.MaxVisibleDropdownItems) or GEO.PopupMaxRows))
             local function listHeight(count)
@@ -10908,7 +11187,6 @@ Components.Dropdown = (function()
                 AutomaticCanvasSize = Enum.AutomaticSize.None,
                 Parent = pop,
             })
-            list(listScroll, GEO.PopupGap)
             local emptyLbl = New("TextLabel", {
                 Size = UDim2.new(1, 0, 0, GEO.OptH),
                 BackgroundTransparency = 1,
@@ -10917,13 +11195,11 @@ Components.Dropdown = (function()
                 TextColor3 = theme:Slot("TextFaint"),
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = "No options",
-                Visible = #options == 0,
+                Visible = false,
                 Parent = listScroll,
             })
             ctx.padding(emptyLbl, 0, 8, 0, 8)
-            dd._open = false
-            local optBtns = {}
-            local search
+            local rows, search
             local function updateScroll()
                 local ready = dd._open and overflow and pop.Size.Y.Offset >= popH - 1
                 listScroll.ScrollBarThickness = ready and 3 or 0
@@ -10931,13 +11207,8 @@ Components.Dropdown = (function()
             end
             pop:GetPropertyChangedSignal("Size"):Connect(updateScroll)
             local function filter()
-                local query = search and search.Text:lower() or ""
-                local count = 0
-                for _, option in ipairs(optBtns) do
-                    local match = option._name:lower():find(query, 1, true) ~= nil
-                    option._btn.Visible = match
-                    if match then count += 1 end
-                end
+                local results = model:Filter(search and search.Text or "")
+                local count = #results
                 emptyLbl.Visible = count == 0
                 overflow = count > maxRows
                 listScroll.CanvasSize = UDim2.fromOffset(0, overflow and listHeight(count) or 0)
@@ -10951,6 +11222,7 @@ Components.Dropdown = (function()
                 popH = nextHeight
                 updateScroll()
                 listScroll.CanvasPosition = Vector2.zero
+                rows.Reset(results)
             end
             if searchHeight > 0 then
                 search = New("TextBox", {
@@ -10964,33 +11236,18 @@ Components.Dropdown = (function()
                 ctx.padding(search, 0, 8, 0, 8)
                 search:GetPropertyChangedSignal("Text"):Connect(filter)
             end
-            local function syncValue()
-                local vals = {}
-                for i, opt in ipairs(options) do
-                    if sel[optTexts[i]] then table.insert(vals, origOf[optTexts[i]]) end
-                end
-                dd.Value = vals
-            end
-            local function displayText()
-                if multi then
-                    local names = {}
-                    for i = 1, #optTexts do
-                        if sel[optTexts[i]] then table.insert(names, format(options[i])) end
-                    end
-                    return table.concat(names, ", ")
-                end
-                return dd.Value == "" and "" or format(dd.Value)
-            end
-            local function isSelected(text)
-                if multi then return sel[text] == true end
-                return text == tostring(dd.Value)
-            end
 
-            local function refreshChecks()
-                for _, option in ipairs(optBtns) do
-                    local selected = isSelected(option._text)
-                    option._render(selected)
+            local function displayText()
+                if not multi then return dd.Value == "" and "" or model:Display(dd.Value) end
+                local values, labels = {}, {}
+                for _, item in ipairs(model.items) do
+                    if selected[item.value] and not item.divider then
+                        table.insert(values, item.value)
+                        table.insert(labels, model:Display(item.value))
+                    end
                 end
+                dd.Value = values
+                return table.concat(labels, ", ")
             end
 
             local displayedText = nil
@@ -11005,14 +11262,13 @@ Components.Dropdown = (function()
             end
             row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutValue)
             local function syncAll()
-                if multi then syncValue() end
-                refreshChecks()
+                rows.Paint()
                 local text = displayText()
                 if text == "" then text = cfg.Placeholder or "None" end
                 if displayedText == text then return end
                 displayedText = text
                 val.Text = text
-                local width = clamp(math.ceil(measureText(text, 14, F.Medium)), 24, 160)
+                local width = ctx.clamp(math.ceil(ctx.measureText(text, 14, F.Medium)), 24, 160)
                 if not row.Parent or displayedText ~= text then return end
                 desiredWidth = width
                 layoutValue()
@@ -11024,13 +11280,13 @@ Components.Dropdown = (function()
             end
 
             local transition = 0
-            local function setOpen(o)
-                if dd._open == o or (o and #options == 0) then return end
-                if o then
+            local function setOpen(open)
+                if dd._open == open or (open and #model.values == 0) then return end
+                if open then
                     if search then search.Text = "" end
                     filter()
                 end
-                dd._open = o
+                dd._open = open
                 updateScroll()
                 transition = transition + 1
                 local generation = transition
@@ -11038,15 +11294,15 @@ Components.Dropdown = (function()
                     ctx.killTween(pop, "Size")
                     ctx.killTween(row, "Size")
                     ctx.killTween(chev, "Rotation")
-                    if o then closeAllPops() end
-                    pop.Visible, pop.Interactable = o, o
-                    pop.Size = UDim2.new(1, 0, 0, o and popH or 0)
-                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + (o and popH + 4 or 0))
-                    chev.Rotation = o and 180 or 0
+                    if open then ctx.closeAllPops() end
+                    pop.Visible, pop.Interactable = open, open
+                    pop.Size = UDim2.new(1, 0, 0, open and popH or 0)
+                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + (open and popH + 4 or 0))
+                    chev.Rotation = open and 180 or 0
                     return
                 end
-                if o then
-                    closeAllPops()
+                if open then
+                    ctx.closeAllPops()
                     listScroll.CanvasPosition = Vector2.new(0, 0)
                     pop.Visible = true
                     pop.Interactable = true
@@ -11068,133 +11324,59 @@ Components.Dropdown = (function()
             end
 
             local drag
-            local function blocked(key)
-                if type(origOf[key]) == "table" and origOf[key].DropdownDivider then return true end
-                local entries = cfg.DisabledValues or {}
-                return entries[key] == true or table.find(entries, key) ~= nil
+            local function canSelect(item)
+                return dd._open and item and not item.disabled
             end
-            local function buildOption(i, opt)
-                local otext = tostring(opt)
-                local ob = New("TextButton", {
-                    Size = UDim2.new(1, 0, 0, GEO.OptH),
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = theme:Slot("OptionHover"),
-                    Text = "",
-                    AutoButtonColor = false,
-                    LayoutOrder = i,
-                    Parent = listScroll,
-                })
-                corner(ob, GEO.ControlRadius)
-                local swatch = cfg.Swatches and cfg.Swatches[otext]
-                if swatch then
-                    local dot = New("Frame", {
-                        Position = UDim2.new(0, 10, 0.5, -6), Size = UDim2.fromOffset(12, 12),
-                        BackgroundColor3 = swatch, BorderSizePixel = 0, Parent = ob,
-                    })
-                    corner(dot, 6)
-                    New("UIStroke", { Color = theme.Text, Transparency = 0.82, Parent = dot })
+            local function change(item, value)
+                if multi then
+                    selected[item.value] = value or nil
+                elseif cfg.AllowNull and dd.Value == item.value then
+                    dd.Value = ""
+                else
+                    dd.Value = item.value
                 end
-                local image = cfg.Images and cfg.Images[otext]
-                if image then
-                    local thumbnail = New("ImageLabel", {
-                        Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0, 7, 0.5, -9),
-                        Image = tonumber(image) and "rbxassetid://" .. image or image, BackgroundTransparency = 1, Parent = ob,
-                    })
-                    corner(thumbnail, 9)
-                end
-                local divider = cfg.Divider and (cfg.Divider == opt or type(cfg.Divider) == "table" and table.find(cfg.Divider, opt))
-                if divider then
-                    New("Frame", { Size = UDim2.new(1, 0, 0, 1), BorderSizePixel = 0, BackgroundColor3 = theme.Line, Parent = ob })
-                end
-                local ot = New("TextLabel", {
-                    Position = UDim2.new(0, (swatch or image) and 30 or 10, 0, 0),
-                    Size = UDim2.new(1, (swatch or image) and -64 or -44, 1, 0),
-                    BackgroundTransparency = 1,
-                    FontFace = F.Medium,
-                    TextSize = 14,
-                    TextColor3 = theme:Slot("TextMuted"),
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Text = format(opt, true),
-                    Parent = ob,
-                })
-                local chk = icon(ob, "check", 16, theme.Text)
-                chk.AnchorPoint = Vector2.new(1, 0.5)
-                chk.Position = UDim2.new(1, -10, 0.5, 0)
-                chk.Visible = false
-
-                local hovered = false
-                local function renderOption(selected)
-                    ot.TextTransparency = blocked(otext) and 0.55 or 0
-                    chk.Visible = selected
-                    tween(ob, 0.1, {
-                        BackgroundTransparency = hovered and 0 or selected and 0.35 or 1,
-                    })
-                    tween(ot, 0.1, { TextColor3 = (selected or hovered) and theme.Text or theme.TextMuted })
-                end
-                if multi and cfg.DragSelect then
-                    ob.InputBegan:Connect(function(input)
-                        if not dd._open or blocked(otext) or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-                        if ctx.input.Begin(row, input, function() end, function() drag = nil end) then
-                            drag = not sel[otext]
-                            sel[otext] = drag or nil
-                            syncAll()
-                            emitSelection()
-                        end
-                    end)
-                end
-                ob.MouseEnter:Connect(function()
-                    if drag ~= nil and not blocked(otext) and isSelected(otext) ~= drag then
-                        sel[otext] = drag or nil
-                        syncAll()
-                        emitSelection()
+                syncAll()
+                if not multi then setOpen(false) end
+                emitSelection()
+            end
+            local function usesDrag(input)
+                return multi and cfg.DragSelect and input and input.UserInputType == Enum.UserInputType.MouseButton1
+            end
+            rows = createRows(ctx, listScroll, cfg, maxRows, {
+                selected = function(value)
+                    if multi then return selected[value] == true end
+                    return dd.Value == value
+                end,
+                press = function(item, input)
+                    if not usesDrag(input) or not canSelect(item) then return end
+                    if ctx.input.Begin(row, input, function() end, function() drag = nil end) then
+                        drag = not selected[item.value]
+                        change(item, drag)
                     end
-                    hovered = true
-                    renderOption(isSelected(otext))
-                end)
-                ob.MouseLeave:Connect(function()
-                    hovered = false
-                    renderOption(isSelected(otext))
-                end)
-                ob.Activated:Connect(function(input)
-                    if not dd._open or blocked(otext) then return end
-                    if multi and cfg.DragSelect and input and input.UserInputType == Enum.UserInputType.MouseButton1 then return end
-                    if multi then
-                        sel[otext] = not sel[otext] or nil
-                    else
-                        local original = origOf[otext]
-                        if original == nil then original = otext end
-                        if cfg.AllowNull and dd.Value == original then original = "" end
-                        dd.Value = original
+                end,
+                enter = function(item)
+                    if drag ~= nil and canSelect(item) and (selected[item.value] == true) ~= drag then
+                        change(item, drag)
                     end
-                    syncAll()
-                    if not multi then setOpen(false) end
-                    emitSelection()
-                end)
-                table.insert(optBtns, { _btn = ob, _name = ot.Text, _text = otext, _render = renderOption })
-            end
-            for i, opt in ipairs(options) do
-                buildOption(i, opt)
-            end
-            filter()
+                end,
+                activate = function(item, input)
+                    if canSelect(item) and not usesDrag(input) then change(item, not selected[item.value]) end
+                end,
+            })
             syncAll()
 
             local disabled = false
-            local btn = overlayBtn(row)
+            local btn = ctx.overlayBtn(row)
             btn.Size = UDim2.new(1, 0, 0, GEO.RowH)
             btn.Activated:Connect(function()
                 if disabled then return end
                 setOpen(not dd._open)
             end)
-            local searchText = tostring(cfg.Text or "")
-            if #optTexts > 0 then searchText = searchText .. " " .. table.concat(optTexts, " ") end
-            registerSearch(row, searchText, section)
+            ctx.registerSearch(row, model.searchText, section)
 
             function dd:Set(v, fire)
                 if multi then
-                    sel = {}
-                    for _, x in ipairs(type(v) == "table" and v or {}) do sel[tostring(x)] = true end
+                    selectMany(v)
                 else
                     if v == nil then v = "" end
                     dd.Value = v
@@ -11205,66 +11387,43 @@ Components.Dropdown = (function()
             end
             function dd:SetOptions(opts, rebuild)
                 if type(opts) ~= "table" then return end
-                local unchanged = #opts == #options
-                if unchanged then
-                    for index, option in ipairs(options) do
-                        if opts[index] ~= option then
-                            unchanged = false
-                            break
-                        end
+                if not rebuild and #opts == #model.items then
+                    local same = true
+                    for i, value in ipairs(opts) do
+                        if value ~= model.items[i].value then same = false break end
                     end
+                    if same then return end
                 end
-                if unchanged and not rebuild then return end
                 if #opts == 0 then setOpen(false) end
-                options = {}
-                origOf, optTexts = {}, {}
-                for i, opt in ipairs(opts) do
-                    options[i] = opt
-                    local t = tostring(opt)
-                    optTexts[i] = t
-                    if origOf[t] == nil then origOf[t] = opt end
-                end
+                model:Replace(opts)
+                self.Values = model.values
                 if multi then
-                    local keep = {}
-                    for _, t in ipairs(optTexts) do
-                        if sel[t] then keep[t] = true end
+                    for value in pairs(selected) do
+                        if not model.byValue[value] then selected[value] = nil end
                     end
-                    sel = keep
-                else
-                    local cur = tostring(dd.Value)
-                    if not table.find(optTexts, cur) then
-                        local first = if cfg.AllowNull then "" else options[1]
-                        if first == nil then first = "" end
-                        dd.Value = first
-                    end
+                elseif not model.byValue[self.Value] then
+                    self.Value = model:Default()
                 end
-                for _, b in ipairs(optBtns) do
-                    b._btn:Destroy()
-                end
-                optBtns = {}
-                for i, opt in ipairs(options) do
-                    buildOption(i, opt)
-                end
-                filter()
+                if self._open then filter() end
                 syncAll()
-                local searchText = tostring(cfg.Text or "")
-                if #optTexts > 0 then searchText = searchText .. " " .. table.concat(optTexts, " ") end
-                registerSearch(row, searchText, section)
+                ctx.registerSearch(row, model.searchText, section)
             end
             dd.SetValues = dd.SetOptions
-            function dd:GetValues() return table.clone(options) end
+            function dd:GetValues() return table.clone(model.values) end
             function dd:AddValues(values)
-                local expanded = table.clone(options)
+                local expanded = table.clone(model.values)
+                local seen = {}
+                for _, value in ipairs(expanded) do seen[value] = true end
                 for _, value in ipairs(values) do
-                    if not table.find(expanded, value) then table.insert(expanded, value) end
+                    if not seen[value] then
+                        table.insert(expanded, value)
+                        seen[value] = true
+                    end
                 end
                 self:SetOptions(expanded)
             end
             function dd:GetActiveValues() return multi and table.clone(self.Value) or self.Value end
-            function dd:SetDragSelect(value)
-                cfg.DragSelect = value
-                self:SetOptions(options, true)
-            end
+            function dd:SetDragSelect(value) cfg.DragSelect = value end
             function dd:AddDisabledValues(values)
                 local nextValues = table.clone(cfg.DisabledValues or {})
                 for _, value in ipairs(values) do table.insert(nextValues, value) end
@@ -11272,17 +11431,19 @@ Components.Dropdown = (function()
             end
             function dd:SetValueImages(values)
                 cfg.Images = values
-                self:SetOptions(options, true)
+                if self._open then filter() end
             end
             function dd:AddValueImages(values)
                 local nextImages = table.clone(cfg.Images or {})
                 for key, value in pairs(values) do nextImages[key] = value end
                 self:SetValueImages(nextImages)
             end
-            function dd:RecalculateListSize() filter() end
+            function dd:RecalculateListSize() if self._open then filter() end end
+            function dd:RefreshPool() rows.Scroll() rows.Paint() end
             function dd:SetDisabledValues(values)
                 cfg.DisabledValues = values
-                refreshChecks()
+                model:Disable(values)
+                if self._open then filter() end
             end
             function dd:Open() if not disabled then setOpen(true) end end
             function dd:Close() setOpen(false) end
@@ -11294,14 +11455,14 @@ Components.Dropdown = (function()
             end
             local function setEnabled(v)
                 disabled = not v
-                setRowDim(row, face, disabled)
+                ctx.setRowDim(row, face, disabled)
                 if disabled and dd._open then setOpen(false) end
                 lbl.TextTransparency = disabled and 0.5 or 0
                 val.TextTransparency = disabled and 0.5 or 0
                 chev.ImageTransparency = disabled and 0.5 or 0
             end
             lbl.Position = UDim2.new(0, GEO.RowPad, 0, GEO.RowH / 2)
-            return finishElement("Dropdown", dd, cfg, row, { btn }, nil, setEnabled)
+            return ctx.finishElement("Dropdown", dd, cfg, row, { btn }, nil, setEnabled)
         end
 
         return addDropdown
@@ -13135,7 +13296,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.13.0",
+    Version = "0.14.0",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

@@ -157,7 +157,49 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         return label, display
     end
 
+    local function dividerLines(parent, label, left, right)
+        local function line(name, anchor)
+            return New("Frame", {
+                Name = name, AnchorPoint = Vector2.new(anchor, 0.5),
+                BackgroundColor3 = theme:Slot("LineStrong"), BorderSizePixel = 0,
+                Visible = false, Parent = parent,
+            })
+        end
+        local first = line("Rule", 1)
+        local last = label and line("EndRule", 0)
+        local active = true
+        local function layout()
+            local scale = math.max(state.scale or 1, 0.01)
+            local width = parent.AbsoluteSize.X / scale - left - right
+            local mid = (left - right) / 2
+            local named = label and label.Text ~= ""
+            local gap = named and math.ceil(label.TextBounds.X / scale / 2) + 10 or 0
+            local limit = math.max(8, math.floor(42 - gap / 3))
+            local length = math.clamp(math.floor(width / 2 - gap), 0, limit)
+            first.Visible = active and length >= 8 and (not named or label.TextFits)
+            first.Size = UDim2.fromOffset(named and length or 2 * length, 1)
+            first.Position = UDim2.new(0.5, mid + (named and -gap or length), 0.5, 0)
+            if last then
+                last.Visible = first.Visible and named
+                last.Size = UDim2.fromOffset(length, 1)
+                last.Position = UDim2.new(0.5, mid + gap, 0.5, 0)
+            end
+        end
+        parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+        if label then
+            label:GetPropertyChangedSignal("Text"):Connect(layout)
+            label:GetPropertyChangedSignal("TextBounds"):Connect(layout)
+            label:GetPropertyChangedSignal("TextFits"):Connect(layout)
+        end
+        layout()
+        return first, last, function(visible)
+            active = visible
+            layout()
+        end
+    end
+
     local context = {
+        dividerLines = dividerLines,
         meterHeader = meterHeader,
         meterRange = meterRange,
         initialRange = initialRange,
@@ -217,7 +259,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     context.addToggle = Components.Toggle(context)
     context.addSlider = Components.Slider(context)
     context.addProgressBar = Components.ProgressBar(context)
-    context.addDropdown = Components.Dropdown(context)
+    context.addDropdown = Components.Dropdown(context, Components.DropdownModel, Components.DropdownRows)
     context.addKeybind = Components.Keybind(context)
     context.addColorPicker = Components.ColorPicker(context)
     context.addInput = Components.Input(context)

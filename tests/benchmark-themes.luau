@@ -7,13 +7,18 @@ local Theme = assert(loadstring("local Color3, Font, Enum = ...\n" .. source))(r
     fromEnum = function() end,
 }, {FontWeight = {}, Font = {}})
 
-local function measure(name, listeners, sequence)
+local function measure(name, listeners, sequence, bindings)
     local theme = Theme.Create()
     for _ = 1, listeners do
         local owner = { Parent = true, Destroying = { Once = function() end } }
         theme:Watch(owner, function(frame)
             frame.BackgroundColor3 = theme.Accent
         end)
+    end
+
+    for i = 1, bindings or 0 do
+        local owner = { Parent = true, Destroying = { Once = function() end } }
+        theme:Bind(owner, "TextColor3", i % 10 == 0 and "Accent" or "Text")
     end
 
     local times = {}
@@ -28,6 +33,7 @@ local function measure(name, listeners, sequence)
     print(string.format("%s (5000 calls, median of 7): %.2f ms", name, times[4]))
 end
 
+measure("Mixed bindings", 0, Theme.Names, 500)
 measure("Preset changes", 100, Theme.Names)
 measure("Repeated preset", 100, {"Yellow"})
 measure("Custom colors", 0, {"#AB9381", "#151525", "#FFFFFF", "#332255"})

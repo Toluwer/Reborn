@@ -208,11 +208,15 @@ Filters:Set({ "Recent", "Favorites" })
 | `Width` | Full width | Row width. |
 | `Callback` | nil | Receives the selected value or a copy of the selected array. |
 
-`Value` holds the selection. `Set(value, fire?)` changes it. Multi mode expects an array. `SetOptions(options)` replaces the choices, retaining available selections. In single mode it falls back to the first new option, or an empty string, when the previous choice disappears.
+`Set(value, fire?)` changes the selection. In multi mode, pass an array or a set keyed by value. The callback receives a copy of the selected array in list order.
 
-Options are identified by their string representations. Use distinct labels; for example, the number 1 and string "1" are not distinct choices in the current implementation.
+`SetOptions(options)` replaces the choices and retains selections still present. Single selection falls back to the first enabled choice or an empty string with `AllowNull = true`. Values keep their original type. Use `FormatListValue` to distinguish options with identical text.
 
-Use `Searchable = true` to filter the list. `MaxVisibleDropdownItems` defaults to seven. The menu only scrolls if the visible results exceed that limit. `SetOptions` refreshes an open menu.
+Use `Searchable = true` to search each group. Exact matches come first, followed by prefixes and other matches. Empty groups disappear. Disabled options move to the end of their group unless `KeepDisabledValuePosition = true`.
+
+Insert `Reborn:DropdownDivider("Weekend")` into the options to start a group. As with `Section:Divider("Selection")`, two short lines flank the title. They shrink together as the text grows and disappear when space runs out.
+
+`MaxVisibleDropdownItems` defaults to seven. Longer lists reuse a fixed set of buttons as you scroll. `SetOptions` refreshes an open list.
 
 ## Input
 

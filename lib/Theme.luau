@@ -200,29 +200,32 @@ local function create(initial)
         end
     end
     colors.Selection = colors.LineStrong
-    local listeners = {}
+    local listeners, properties = {}, {}
     local methods = {}
 
-    function methods:Watch(instance, update)
-        local binding = { instance = instance, update = update }
-        listeners[binding] = true
+    local function subscribe(group, instance, binding)
+        group[binding] = instance
         local connection = instance.Destroying:Once(function()
-            listeners[binding] = nil
+            group[binding] = nil
         end)
         return function()
             if connection then connection:Disconnect() end
-            listeners[binding] = nil
+            group[binding] = nil
         end
     end
 
+    function methods:Watch(instance, update)
+        return subscribe(listeners, instance, { update = update })
+    end
+
     function methods:Bind(instance, property, key)
-        local previous = self[key]
-        instance[property] = previous
-        return self:Watch(instance, function(object)
-            if self[key] == previous then return end
-            previous = self[key]
-            object[property] = previous
-        end)
+        local group = properties[key]
+        if not group then
+            group = { color = self[key], targets = {} }
+            properties[key] = group
+        end
+        instance[property] = self[key]
+        return subscribe(group.targets, instance, { property = property })
     end
 
     local current
@@ -231,7 +234,7 @@ local function create(initial)
     end
     function methods:Set(value)
         local overrides = type(value) == "table" and value
-        local overlay = overrides and overrides.Overlay or self.Overlay
+        local overlay = overrides and typeof(overrides.Overlay) == "Color3" and overrides.Overlay or self.Overlay
         local nextColors = resolve(overrides and overrides.Preset or value, overlay)
         if not nextColors then return false end
         if not overrides and current == nextColors then return true end
@@ -241,12 +244,20 @@ local function create(initial)
             end
             self.Selection = self.LineStrong
         end
-        current = nextColors
+        current = not overrides and nextColors or nil
         self.Preset = type(value) == "string" and presets[value] and value or overrides and overrides.Preset or nil
         for key, color in pairs(nextColors) do self[key] = color end
-        if overrides and overrides.AccentHover then self.AccentHover = overrides.AccentHover end
-        for binding in pairs(listeners) do
-            if binding.instance.Parent then binding.update(binding.instance) end
+        if overrides and typeof(overrides.AccentHover) == "Color3" then self.AccentHover = overrides.AccentHover end
+        for key, group in pairs(properties) do
+            local color = self[key]
+            if color == group.color then continue end
+            group.color = color
+            for binding, object in pairs(group.targets) do
+                object[binding.property] = color
+            end
+        end
+        for binding, object in pairs(listeners) do
+            if object.Parent then binding.update(object) end
         end
         return true
     end

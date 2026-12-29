@@ -40,6 +40,8 @@ local Components = {
     Toggle = require(script.Components.Toggle),
     ProgressBar = require(script.Components.ProgressBar),
     Slider = require(script.Components.Slider),
+    DropdownModel = require(script.Components.DropdownModel),
+    DropdownRows = require(script.Components.DropdownRows),
     Dropdown = require(script.Components.Dropdown),
     Keybind = require(script.Components.Keybind),
     ColorPicker = require(script.Components.ColorPicker),
@@ -51,7 +53,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.13.0",
+    Version = "0.14.0",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

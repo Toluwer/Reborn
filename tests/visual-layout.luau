@@ -15,7 +15,7 @@ return function(Reborn)
         local toggle = section:Toggle({ Text = "Enabled", Value = true })
         local key = toggle:AddKeyPicker("shortcut", { Text = "Enabled", Value = "E" })
         toggle:AddSettings():Checkbox({ Text = "Alerts" })
-        section:Divider("Selection")
+        local divider = section:Divider("Selection")
         local picker = section:Label("Preview"):AddColorPicker("caption", { Value = Color3.new(1, 1, 1) })
         for _, scale in ipairs({ 85, 100, 125 }) do
             window:SetCompact(false)
@@ -23,19 +23,28 @@ return function(Reborn)
             task.wait(0.25)
             window:SetCompact(true)
             task.wait(0.35)
+            local left, right, title = divider.Line, divider.EndLine, divider.Label
+            assert(left.Visible and right.Visible and left.AbsoluteSize.X <= 35 * scale / 100)
+            assert(math.abs(center(left).Y - center(title).Y) < 1)
+            assert(math.abs((center(left).X + center(right).X) / 2 - center(title).X) < 1)
+            assert(math.abs((right.AbsolutePosition.X - left.AbsolutePosition.X - left.AbsoluteSize.X - title.TextBounds.X) * 100 / scale - 20) <= 3)
             for _, item in ipairs(window.Tabs) do
                 assert((center(item.Icon) - center(item.Button)).Magnitude < 1, "Compact icon is off center")
                 assert(item.Button.AbsoluteSize.X - item.Icon.AbsoluteSize.X > 10, "Compact icon needs padding")
             end
         end
+        local original = divider.Line.AbsoluteSize.X
+        divider.Label.Text = "Advanced display settings"
+        task.wait(0.1)
+        assert(divider.Line.AbsoluteSize.X < original)
+        assert(divider.Line.AbsoluteSize.X == divider.EndLine.AbsoluteSize.X)
+        divider.Label.Text = string.rep("Long heading ", 10)
+        task.wait(0.1)
+        assert(not divider.Line.Visible and not divider.EndLine.Visible)
+        divider.Label.Text = "Selection"
         window:SetDPIScale(100)
         task.wait(0.25)
         assert(key.Chip.AbsolutePosition.X + key.Chip.AbsoluteSize.X < toggle.Track.AbsolutePosition.X)
-        local line = section.Rows:FindFirstChild("Rule", true)
-        local label = line.Parent.RowLabel
-        assert(label.TextXAlignment == Enum.TextXAlignment.Center)
-        assert(math.abs(center(line).X - center(label).X) < 1)
-        assert(line.AbsolutePosition.Y - label.AbsolutePosition.Y - label.AbsoluteSize.Y >= 6)
         local swatch = picker._row:FindFirstChildWhichIsA("TextButton", true):FindFirstChildOfClass("Frame")
         assert((center(swatch) - center(picker._row)).Magnitude < 1)
         assert(swatch.AbsoluteSize.X <= picker._row.AbsoluteSize.X - 8)

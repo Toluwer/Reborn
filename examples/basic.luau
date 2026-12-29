@@ -30,7 +30,7 @@ general:Dropdown("mode", {
     DisabledValues = { "Automatic" }, AllowNull = true,
 })
 general:Dropdown("days", {
-    Text = "Days", Multi = true, Searchable = true, DragSelect = true,
+    Text = "Days", Multi = true, Searchable = true, DragSelect = true, MaxVisibleDropdownItems = 5,
     Options = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
         Reborn:DropdownDivider("Weekend"), "Saturday", "Sunday" },
 })
