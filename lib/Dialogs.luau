@@ -88,18 +88,26 @@ return function(owner, ctx, root)
         local view, cover = modal(cfg.WindowWidth or cfg.ContentWidth or 380, cfg.AlwaysOnTop)
         self.ActiveLoading = view
         cover.Destroying:Once(function() if self.ActiveLoading == view then self.ActiveLoading = nil end end)
-        local title = view:Label({ Text = cfg.Title or owner.Title, Size = 17, Icon = cfg.Icon })
+        local columns = view:DependencyBox()
+        columns.Rows:FindFirstChildOfClass("UIListLayout"):Destroy()
+        local main = columns:DependencyBox()
+        view.Sidebar = columns:DependencyBox()
+        view.Content = main
+        view.WindowWidth = cfg.WindowWidth or 380
+        view.ContentWidth = cfg.ContentWidth or view.WindowWidth
+        view.SidebarWidth = cfg.SidebarWidth or 174
+        view.ShowSidebar = cfg.ShowSidebar == true
+        local title = main:Label({ Text = cfg.Title or owner.Title, Size = 17, Icon = cfg.Icon })
         title.Label.TextColor3 = theme.Text
-        local message = view:Label("Loading")
-        local desc = view:Label("")
-        desc:SetVisible(false)
-        local bar = view:ProgressBar({ Text = "Progress", Min = 0, Max = 1 })
+        local message = main:Label(cfg.Message or "Loading")
+        local desc = main:Label(cfg.Description or "")
+        desc:SetVisible(desc.Label.Text ~= "")
+        local bar = main:ProgressBar({ Text = "Progress", Min = 0, Max = 1 })
         local errors = view:DependencyBox()
         local errorLabel = errors:Label("")
         errorLabel.Label.TextColor3 = theme.Error
         errors:SetVisible(false)
-        view.Sidebar = view:DependencyBox()
-        view.Sidebar:SetVisible(cfg.ShowSidebar == true)
+
         view.CurrentStep, view.TotalSteps = 0, 1
         local spinner, rotation
         local seconds = cfg.LoadingIconTweenTime or 1.2
@@ -134,10 +142,37 @@ return function(owner, ctx, root)
             bar:SetRange(0, self.TotalSteps)
             self:SetCurrentStep(self.CurrentStep)
         end
-        function view:SetWindowHeight(value) self.MaxHeight = value self:Resize() end
-        view.SetWindowWidth = view.SetWidth
-        view.SetContentWidth = view.SetWidth
-        function view:ShowSidebarPage(value) self.Sidebar:SetVisible(value ~= false) end
+        local function layout()
+            if view.Destroyed then return end
+            local holder = view.Sidebar.Frame
+            local width = columns.Frame.AbsoluteSize.X / (ctx.state.rootScale or 1)
+            local split = view.ShowSidebar and not view.IsError
+            local side = math.min(view.SidebarWidth, math.floor(width * 0.42))
+            local stack = split and width - side < 214
+            main.Frame.Size = UDim2.new(1, split and not stack and -side - 12 or 0, 0, 0)
+            if stack then
+                holder.Size = UDim2.new(1, 0, 0, 0)
+                holder.Position = UDim2.fromOffset(0, math.ceil(main.Frame.AbsoluteSize.Y / (ctx.state.rootScale or 1)) + 10)
+            else
+                holder.Size = UDim2.fromOffset(side, 0)
+                holder.Position = UDim2.new(1, -side, 0, 0)
+            end
+        end
+        columns.Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+        main.Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+        function view:UpdateLayout()
+            local show = self.ShowSidebar and not self.IsError
+            if columns.Visible == self.IsError then columns:SetVisible(not self.IsError) end
+            if self.Sidebar.Visible ~= show then self.Sidebar:SetVisible(show) end
+            self.MaxHeight = self.IsError and cfg.WindowErrorHeight or self.WindowHeight
+            self:SetWidth(show and self.ContentWidth + self.SidebarWidth or self.WindowWidth)
+            layout()
+        end
+        function view:SetWindowHeight(value) self.WindowHeight = value self:UpdateLayout() end
+        function view:SetWindowWidth(value) self.WindowWidth = math.max(188, value) self:UpdateLayout() end
+        function view:SetContentWidth(value) self.ContentWidth = math.max(188, value) self:UpdateLayout() end
+        function view:SetSidebarWidth(value) self.SidebarWidth = math.max(108, value) self:UpdateLayout() end
+        function view:ShowSidebarPage(value) self.ShowSidebar = value ~= false self:UpdateLayout() end
         function view:SetErrorMessage(text) errorLabel:Set(text) end
         local actions
         function view:SetErrorButtons(options)
@@ -148,19 +183,27 @@ return function(owner, ctx, root)
             end
         end
         function view:ShowErrorPage(text, options)
+            if text == false then self:Continue() return end
             self.IsError = true
+            self:UpdateLayout()
             errors:SetVisible(true)
             bar:SetVisible(false)
             if spinner then spinner.Visible = false end
-            self:SetErrorMessage(text or "Loading failed")
-            self:SetErrorButtons(options or { { Title = "Continue", Callback = function() self:Continue() end } })
+            if type(text) == "string" or errorLabel.Label.Text == "" then
+                self:SetErrorMessage(type(text) == "string" and text or "Loading failed")
+            end
+            if options or not actions then
+                self:SetErrorButtons(options or { { Title = "Continue", Callback = function() self:Continue() end } })
+            end
         end
         function view:Continue()
             self.IsError = false
+            self:UpdateLayout()
             if spinner then spinner.Visible = true end
             errors:SetVisible(false)
             bar:SetVisible(true)
         end
+        view.IsError = false
         view:SetLoadingIcon(cfg.LoadingIcon or "loader")
         view:SetTotalSteps(cfg.TotalSteps or 1)
         view:SetCurrentStep(cfg.CurrentStep or 0)

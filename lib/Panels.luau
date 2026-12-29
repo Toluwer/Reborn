@@ -2,21 +2,21 @@ return function(window, ctx, root)
     local theme, geo = ctx.theme, ctx.GEO
     local function panel(options)
         local card = ctx.New("Frame", {
-            Size = UDim2.fromOffset(options.Width or 260, 0),
+            ClipsDescendants = true, Size = UDim2.fromOffset(options.Width or 260, 0),
             Position = options.Position or UDim2.fromOffset(20, 90),
             BackgroundColor3 = theme:Slot("Surface"), BorderSizePixel = 0,
             ZIndex = options.ZIndex or 35, Parent = options.Parent or root,
         })
         ctx.corner(card, geo.WindowRadius)
         local scroll = ctx.New("ScrollingFrame", {
-            BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+            BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingEnabled = false,
             ScrollBarImageColor3 = theme.LineStrong, CanvasSize = UDim2.new(),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
-            Size = UDim2.fromScale(1, 1), Parent = card,
+            ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true,
+            Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, -4, 1, -16), Parent = card,
         })
         local rows = ctx.New("Frame", {
-            BackgroundTransparency = 1, Size = UDim2.new(1, -24, 0, 0),
-            Position = UDim2.fromOffset(12, 12), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
+            BackgroundTransparency = 1, Size = UDim2.new(1, -20, 0, 0),
+            Position = UDim2.fromOffset(12, 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
         })
         local layout = ctx.list(rows, geo.RowGap)
         local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset }
@@ -28,8 +28,11 @@ return function(window, ctx, root)
             local bounds = root.AbsoluteSize / scale
             card.Size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
                 math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
-            scroll.ScrollBarThickness = height > card.Size.Y.Offset and 3 or 0
-            scroll.CanvasSize = UDim2.fromOffset(0, height)
+            local overflow = height > card.Size.Y.Offset + 1
+            scroll.ScrollingEnabled = overflow
+            scroll.ScrollBarThickness = overflow and not rows:GetAttribute("Resizing") and 3 or 0
+            scroll.CanvasSize = UDim2.fromOffset(0, overflow and height - 16 or 0)
+            if not overflow then scroll.CanvasPosition = Vector2.zero end
         end
         function view:SetWidth(value) self.Width = value self:Resize() end
         function view:SetVisible(value) self.Visible, card.Visible = value, value end
@@ -38,6 +41,7 @@ return function(window, ctx, root)
             self.Destroyed = true
             card:Destroy()
         end
+        rows:GetAttributeChangedSignal("Resizing"):Connect(function() view:Resize() end)
         layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() view:Resize() end)
         ctx.connect(card, root:GetPropertyChangedSignal("AbsoluteSize"), function() view:Resize() end)
         card.Destroying:Once(function() view.Destroyed = true end)
@@ -62,6 +66,21 @@ return function(window, ctx, root)
         end)
     end
     function window:MakeDraggable(frame, handle, section) return draggable(frame, handle or frame, section) end
+    function window:MakeResizable(frame, handle, callback)
+        handle.Active = true
+        frame.Destroying:Once(function() ctx.input.Cancel(frame) end)
+        return ctx.connect(frame, handle.InputBegan, function(input)
+            local start, origin = input.Position, frame.AbsoluteSize
+            ctx.input.Begin(frame, input, function(movement)
+                local delta = movement.Position - start
+                local scale = ctx.state.rootScale or 1
+                local bounds = root.AbsoluteSize - (frame.AbsolutePosition - root.AbsolutePosition)
+                frame.Size = UDim2.fromOffset(math.clamp(origin.X + delta.X, 1, math.max(1, bounds.X)) / scale,
+                    math.clamp(origin.Y + delta.Y, 1, math.max(1, bounds.Y)) / scale)
+                if callback then callback(frame.Size) end
+            end)
+        end)
+    end
     function window:DraggableMenu(title, options)
         local menu = panel(options or {})
         menu.Header = menu:Label({ Text = title, Size = 15 })
@@ -185,8 +204,24 @@ return function(window, ctx, root)
     end)
 
     function window:KeybindMenu()
-        local menu = self:DraggableMenu("Keybinds", { Width = 220, Position = UDim2.new(0, 20, 0.3, 0) })
+        if self.KeybindPanel and not self.KeybindPanel.Destroyed then return self.KeybindPanel end
+        local menu = self:DraggableMenu("Keybinds", { Width = 232, Position = UDim2.new(0, 20, 0.3, 0) })
+        self.KeybindPanel = menu
         local labels = {}
+        local function headerButton(name, offset, callback)
+            local button = ctx.New("TextButton", {
+                Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -offset, 0.5, 0), BackgroundTransparency = 1, Text = "",
+                Parent = menu.Header.Label, ZIndex = 2,
+            })
+            local image = ctx.icon(button, name, 16, theme.TextMuted)
+            if image then image.Position = UDim2.fromOffset(4, 4) end
+            button.Activated:Connect(callback)
+            return button, image
+        end
+        local gear = headerButton("settings", 28, function() menu:ToggleSettings() end)
+        local _, arrow = headerButton("chevron-up", 0, function() menu:ToggleCollapsed() end)
+        menu.VisibilityControl = true
         function menu:Refresh()
             if self.Destroyed then return end
             for _, kb in ipairs(ctx.state.keybinds) do
@@ -198,25 +233,66 @@ return function(window, ctx, root)
                     end)
                 end
                 local label = labels[kb]
-                label:Set((kb.Text or "Action") .. "  |  " .. kb.Name .. "  " .. kb.Mode)
+                local text = (kb.Text or "Action") .. "  |  " .. kb.Name .. "  " .. kb.Mode
+                if label.Label.Text ~= text then label:Set(text) end
                 label.Label.TextColor3 = kb.Active and theme.AccentText or theme.TextMuted
-                label:SetVisible(not self.Collapsed and not kb.Disabled and (not self.ActiveOnly or kb:GetState()))
+                local visible = not self.Collapsed and not self.SettingsOpen and not kb.Disabled
+                    and not kb.MenuHidden and (not self.ActiveOnly or kb:GetState())
+                if label.Visible ~= visible then label:SetVisible(visible) end
             end
         end
-        function menu:SetCollapsed(value) self.Collapsed = value self:Refresh() end
+        function menu:SetCollapsed(value)
+            self.Collapsed = value == true
+            if arrow then arrow.Rotation = self.Collapsed and 180 or 0 end
+            if self.Collapsed and self.SettingsOpen then self:SetSettingsOpen(false) else self:Refresh() end
+        end
         function menu:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
-        function menu:SetSettingsOpen(value)
-            if not self.Settings then
-                self.Settings = self:Checkbox("Active only", function(active) self.ActiveOnly = active self:Refresh() end)
+        local switches = {}
+        function menu:RefreshSettings()
+            if not self.Settings or self.Destroyed then return end
+            for _, kb in ipairs(ctx.state.keybinds) do
+                if kb.NoUI then continue end
+                if not switches[kb] then
+                    local option = self.Settings:Checkbox({ Text = kb.Text or kb.Name, Value = not kb.MenuHidden,
+                        Callback = function(show) kb.MenuHidden = not show end })
+                    switches[kb] = option
+                    ctx.connect(menu.Frame, kb._row.Destroying, function()
+                        option:Destroy()
+                        switches[kb] = nil
+                    end)
+                end
+                switches[kb]:SetText(kb.Text or kb.Name)
             end
-            self.Settings:SetVisible(value)
+        end
+        function menu:SetVisibilityControl(value)
+            self.VisibilityControl = value == true
+            gear.Visible = self.VisibilityControl
+            if not gear.Visible then self:SetSettingsOpen(false) end
+        end
+        function menu:SetSettingsOpen(value)
+            value = value == true and self.VisibilityControl
+            if value then
+                if self.Collapsed then self:SetCollapsed(false) end
+                if not self.Settings then
+                    self.Settings = self:DependencyBox()
+                    self.Settings:Checkbox("Active only", function(active) self.ActiveOnly = active end)
+                    self.Settings:Divider("Show shortcuts")
+                end
+                self:RefreshSettings()
+            end
             self.SettingsOpen = value
+            if self.Settings then self.Settings:SetVisible(value) end
+            self:Refresh()
         end
         function menu:ToggleSettings() self:SetSettingsOpen(not self.SettingsOpen) end
         menu.Header.Label.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton2 then menu:ToggleSettings() end
         end)
-        ctx.state.refreshKeys = function() menu:Refresh() end
+        ctx.theme:Watch(menu.Frame, function() menu:Refresh() end)
+        ctx.state.refreshKeys = function()
+            if menu.SettingsOpen then menu:RefreshSettings() end
+            menu:Refresh()
+        end
         menu.Frame.Destroying:Once(function() ctx.state.refreshKeys = nil end)
         menu:Refresh()
         return menu

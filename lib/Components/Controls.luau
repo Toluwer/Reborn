@@ -29,6 +29,7 @@ return function(ctx, modules)
         local label
         if caption then
             label = ctx.rowLabel(frame, cfg.Text, right)
+            label.TextXAlignment = Enum.TextXAlignment.Center
             label.Position = UDim2.fromOffset(left, margin + 8)
             label.Size = UDim2.new(1, -left - right, 0, 16)
             theme:Bind(label, "TextColor3", "TextMuted")
@@ -118,6 +119,7 @@ return function(ctx, modules)
                 label.Size = UDim2.new(labelSize.X.Scale, reserve, labelSize.Y.Scale, labelSize.Y.Offset)
             end
         end
+        el.UpdateAddons = function() if #slots > 0 then align() end end
         local function attach(kind, a, b)
             local options = arguments(a, b)
             local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
@@ -201,6 +203,7 @@ return function(ctx, modules)
             local function create(_, a, b)
                 if state.destroyed then return end
                 local cfg = arguments(a, b)
+                if name == "Toggle" and state.library and state.library.ForceCheckbox then cfg.Checkbox = true end
                 local el = factory(section, cfg)
                 if el then
                     extend(section, el, cfg)
@@ -208,8 +211,10 @@ return function(ctx, modules)
                 end
                 return el
             end
-            target[name], target["Add" .. name] = create, create
+            if target[name] == nil then target[name] = create end
+            target["Add" .. name] = create
         end
+        target.AddDependencyGroupbox = target.DependencyBox
         target.AddKeyPicker = target.Keybind
         target.AddTextbox = target.Input
         target.AddUIPassthrough = target.Custom

@@ -62,6 +62,7 @@ return function(window, ctx, config)
         end
     end
     function cursor:ChangeIconSize(size)
+        if typeof(size) == "UDim2" then size = math.max(size.X.Offset, size.Y.Offset) end
         self.Size = math.clamp(size, 4, 128)
         if cross then cross.Size = UDim2.fromOffset(self.Size, self.Size) end
         if image then image.Size = cross.Size end

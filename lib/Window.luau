@@ -207,6 +207,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function fitScale(viewport, width, height)
+            if width <= viewport.X * 0.98 and height <= viewport.Y * 0.93 then return 1 end
             return math.max(0.01, math.min(1,
                 viewport.X * 0.96 / math.max(1, width),
                 viewport.Y * 0.88 / math.max(1, height)))
@@ -294,6 +295,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             searchRows = {},
             sections = {},
             tabs = {},
+            library = Reborn,
+            controls = #Reborn._windows == 0 and Reborn.Options or {},
+            toggles = #Reborn._windows == 0 and Reborn.Toggles or {},
             elements = {},
         }
 
@@ -649,13 +653,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function updateTabCanvas()
             if state.deviceMode == "mobile" then
-                local count = #state.tabs
-                local width = 0
+                local count, width = 0, 0
                 for _, tab in ipairs(state.tabs) do
-                    width = width + math.max(0, tab.Button.Size.X.Offset)
+                    if tab.Button.Visible then
+                        count += 1
+                        width += tab._mobileWidth or tab.Button.Size.X.Offset
+                    end
                 end
-                width = width + math.max(0, count - 1) * tabLayout.Padding.Offset
-                tabsHolder.Size = UDim2.fromOffset(width, 40)
+                width += math.max(0, count - 1) * tabLayout.Padding.Offset
 
                 local margin = 14
                 local titleWidth = math.min(
@@ -664,6 +669,15 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 mobileTitle.Size = UDim2.fromOffset(titleWidth, 60)
                 local left = margin + titleWidth + 12
                 local available = math.max(0, W - margin - left)
+                local trim = math.min(12, math.max(0, math.ceil((width + 8 - available) / math.max(count, 1))))
+                for _, tab in ipairs(state.tabs) do
+                    if tab.Button.Visible and tab._mobileWidth then
+                        local size = UDim2.fromOffset(tab._mobileWidth - trim, 40)
+                        if tab.Button.Size ~= size then tab.Button.Size = size end
+                        width -= trim
+                    end
+                end
+                tabsHolder.Size = UDim2.fromOffset(width, 40)
                 local pillWidth = count > 0 and math.min(width + 8, available) or 0
                 local centeredX = (W - pillWidth) / 2
                 local pillX = math.max(left, math.min(centeredX, W - margin - pillWidth))
@@ -702,7 +716,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             local width = math.max(84, math.min(220,
                 math.ceil(measureText(tostring(tab.Name or "Tab"), 16, F.Semibold)) + 36))
             tab.Compact = false
-            tab:SetTooltip(tab.Description)
+            tab._mobileWidth = width
+            tab:SetTooltip(tab.Tooltip)
             button.Text = tostring(tab.Name or "Tab")
             button.Size = UDim2.fromOffset(width, 40)
             button.TextSize = 16
@@ -727,7 +742,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
 
         local function applyMobileLayout()
-            Window.IsSidebarCompacted = false
+            Window.SidebarCompacted = false
             header.Visible = false
             mobileHeader.Visible = true
             bodyGroup.Position = UDim2.fromOffset(0, 60)
@@ -1683,6 +1698,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local addTab = createNavigation(context, tabsHolder, content, popovers)
 
         state.onTabSelected = function(tab)
+            Window.ActiveTab = tab
+            tab:UpdateTabInfo()
             syncSegmentIndicator(true)
             if state.deviceMode ~= "mobile" then return end
             local x, width = tabGeometry(tab)
@@ -1961,12 +1978,19 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             table.insert(state.cleanups, fn)
         end
 
-        function Window:Tab(name, iconName)
+        function Window:Tab(name, iconName, description, order)
             local info = type(name) == "table" and name or {}
-            local tab = addTab(info.Name or info.Title or info.Text or name, info.Icon or iconName)
-            if info.Order then tab:SetOrder(info.Order) end
-            if info.Description then tab:SetTooltip(info.Description) end
-            if self.IsSidebarCompacted then self:SetCompact(true) end
+            local tab = addTab(info.Name or info.Title or info.Text or type(name) == "string" and name or "Tab", info.Icon or iconName)
+            tab.Window, tab.Container = self, tab.Page
+            if info.Order or order then tab:SetOrder(info.Order or order) end
+            tab.Description = info.Description or description
+            tab:SetTooltip(info.Tooltip)
+            if state.activeTab == tab then
+                self.ActiveTab = tab
+                tab:UpdateTabInfo()
+            end
+            if info.Visible == false then tab:SetVisible(false) end
+            if self:IsSidebarCompacted() then self:SetCompact(true) end
             if state.deviceMode == "mobile" then
                 styleMobileTab(tab)
                 tab._setActive(tab == state.activeTab)
@@ -2028,6 +2052,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
         end
 
+        function Window:UpdateDependencyBoxes()
+            for _, item in ipairs(table.clone(state.elements)) do
+                if item.kind == "Group" and item.el.Update and not item.destroyed then item.el:Update() end
+            end
+        end
+        function Window:UpdateNotificationPositions(snap)
+            if toastLayer then toastLayer.Relayout(not snap) end
+        end
         function Window:SetTheme(value) return theme:Set(value) end
 
         function Window:SetBackground(options)
@@ -2056,7 +2088,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             end
         end
 
-        function Window:Toggle()
+        function Window:Toggle(value)
+            if value ~= nil then
+                if value == self:IsVisible() then return end
+                if not value then setMinimized(true) return end
+            end
             if state.min then
                 setMinimized(false)
             elseif state.closed then
@@ -2247,10 +2283,20 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             root = root, sidebar = sidebar, tabs = tabScroller, content = content, title = titleLbl,
             divider = sidebarDivider, order = gui.DisplayOrder, corners = { winCorner, faceCorner },
         }, config)
-        Window.AddTab, Window.AddCustomTab = Window.Tab, Window.Tab
-        function Window:AddKeyTab(name, icon)
-            local tab = self:Tab(name, icon)
-            local width = type(name) == "table" and tonumber(name.MaxWidth) or 300
+        Window.AddTab = Window.Tab
+        function Window:AddCustomTab(...)
+            local tab = self:Tab(...)
+            tab.IsCustomTab = true
+            tab._pageList:Destroy()
+            tab.Page.AutomaticSize = Enum.AutomaticSize.None
+            tab.Page.Size = UDim2.fromScale(1, 1)
+            return tab
+        end
+        function Window:AddKeyTab(name, icon, description, order)
+            local tab = self:Tab(name or "Key", icon or "key", description, order)
+            local width = math.clamp(type(name) == "table" and tonumber(name.MaxWidth) or 320, 216, 520)
+            tab.IsKeyTab, tab.Rows, tab._tab = true, tab.Page, tab
+            context.install(tab)
             tab.Page.AnchorPoint = Vector2.new(0.5, 0)
             local function center()
                 local free = tab._scroller.AbsoluteSize.Y - tab.Page.AbsoluteSize.Y
@@ -2260,12 +2306,15 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             tab.Page:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
             tab._scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
             center()
-            tab._pageList.Padding = UDim.new(0, 14)
+            tab._pageList.Padding = UDim.new(0, 10)
             New("UISizeConstraint", {
                 MaxSize = Vector2.new(width + GEO.ContentPadS * 2, math.huge), Parent = tab.Page,
             })
             return tab
         end
+        local keys = Window:KeybindMenu()
+        keys:SetVisible(false)
+        self.KeybindMenu, self.KeybindFrame = keys, keys.Frame
         Window.ChangeTitle = Window.SetTitle
         Window.OnUnload = Window.AddCleanup
         self.Window, self.Toggles, self.Options, self.Cursor = Window, state.toggles, Window.Controls, Window.Cursor
@@ -2273,9 +2322,11 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if self.Window ~= Window then return end
             local previous = self._windows[#self._windows - 1]
             self.Window = previous
-            self.Options = previous and previous.Controls
-            self.Toggles = previous and previous.Toggles
+            self.Options = previous and previous.Controls or {}
+            self.Toggles = previous and previous.Toggles or {}
             self.Cursor = previous and previous.Cursor
+            self.KeybindMenu = previous and previous.KeybindPanel
+            self.KeybindFrame = self.KeybindMenu and self.KeybindMenu.Frame
         end)
         function Window:Tooltip(host, text)
             local options = { Tooltip = text }

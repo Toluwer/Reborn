@@ -31,35 +31,33 @@ return function(Reborn, Core, Theme, Icons)
             Parent = gui,
         })
         local state = { items = {} }
+        local relayout
         local function setSide(side)
-            local left = side == "Left"
-            layer.AnchorPoint = Vector2.new(left and 0 or 1, 0)
-            layer.Position = UDim2.new(left and 0 or 1, left and 18 or -18, 0, 18)
+            local left = side == "Left" or side == "TopLeft" or side == "BottomLeft"
+            local bottom = side == "BottomLeft" or side == "BottomRight"
+            if state.left == left and state.bottom == bottom then return end
+            state.left, state.bottom = left, bottom
+            local x, y = left and 0 or 1, bottom and 1 or 0
+            layer.AnchorPoint = Vector2.new(x, y)
+            layer.Position = UDim2.new(x, left and 18 or -18, y, bottom and -18 or 18)
             state.offset = (left and -1 or 1) * (GEO.ToastW + 18)
+            if relayout then relayout(false) end
         end
         setSide(Reborn.NotifySide)
 
-        local function toastHeight(cfg)
-            local desc = tostring(cfg.Description or "")
-            if desc == "" then return 38 end
-            local lines = 1
-            local w = measureText(desc, 12, F.Regular)
-            lines = math.max(1, math.ceil(w / math.max(GEO.ToastW - 39, 40)))
-            return 22 + math.max(16, 18 + (lines * 15 + 4))
-        end
-
-        local function relayout(animate)
-            local y = 0
+        relayout = function(animate)
+            local side = state.left and 0 or 1
+            local y, edge = 0, state.bottom and 1 or 0
             for _, item in ipairs(state.items) do
-                local h = item.toast.AbsoluteSize.Y / (getScale and getScale() or 1)
-                if h < 12 then h = item.estH or 46 end
+                item.toast.AnchorPoint = Vector2.new(side, edge)
+                local h = item.toast.Size.Y.Offset
                 if animate then
-                    tween(item.toast, 0.18, { Position = UDim2.new(0, 0, 0, y) })
+                    tween(item.toast, 0.18, { Position = UDim2.new(side, 0, edge, y) })
                 else
                     killTween(item.toast, "Position")
-                    item.toast.Position = UDim2.new(0, 0, 0, y)
+                    item.toast.Position = UDim2.new(side, 0, edge, y)
                 end
-                y = y + h + 8
+                y += (state.bottom and -1 or 1) * (h + 8)
             end
         end
 
@@ -77,7 +75,7 @@ return function(Reborn, Core, Theme, Icons)
             local index = table.find(state.items, item)
             if index then table.remove(state.items, index) end
             if not item.toast.Parent or not layer.Parent then return end
-            local exit = tween(item.toast, 0.22, { Position = UDim2.new(0, state.offset, 0, item.toast.Position.Y.Offset) })
+            local exit = tween(item.toast, 0.22, { Position = UDim2.new(item.toast.AnchorPoint.X, state.offset, item.toast.AnchorPoint.Y, item.toast.Position.Y.Offset) })
             completed(exit, function()
                 if item.toast.Parent then item.toast:Destroy() end
             end)
@@ -87,40 +85,42 @@ return function(Reborn, Core, Theme, Icons)
         local function notify(cfg)
             if not layer.Parent then return end
             cfg = cfg or {}
-            local estimatedHeight = toastHeight(cfg)
-            if not layer.Parent then return end
+            local iconSize = cfg.BigIcon and 22 or 16
+            local inset = iconSize + 10
             local kind = TOAST_TYPES[cfg.Type] or TOAST_TYPES.info
             local toast = New("Frame", {
                 Position = UDim2.new(0, state.offset, 0, 0),
-                Size = UDim2.new(0, GEO.ToastW, 0, 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
+                Size = UDim2.fromOffset(84, iconSize + 22),
                 BackgroundColor3 = theme.Overlay,
-                BackgroundTransparency = 0.06,
+                BackgroundTransparency = 0,
                 BorderSizePixel = 0,
                 Parent = layer,
             })
             corner(toast, 8)
             padding(toast, 11, 12, 11, 12)
 
-            local ic = icon(toast, cfg.Icon or kind.name, cfg.BigIcon and 22 or 16, cfg.IconColor or kind.color)
+            local ic = icon(toast, cfg.Icon or kind.name, iconSize, cfg.IconColor or kind.color)
                 or icon(toast, kind.name, 16, kind.color)
-            ic.Position = UDim2.new(0, 0, 0, 0)
-
+            if ic then ic.Position = UDim2.fromOffset(0, 1) end
+            local copy = New("Frame", {
+                Position = UDim2.fromOffset(inset, 0), Size = UDim2.new(1, -inset, 0, 0),
+                BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y, Parent = toast,
+            })
+            local lines = Core.list(copy, 3)
             local title = New("TextLabel", {
-                Position = UDim2.new(0, 27, 0, 0),
-                Size = UDim2.new(1, -27, 0, 16),
+                Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 13,
                 TextColor3 = cfg.TitleColor or theme.Text,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Text = tostring(cfg.Title or "Notification"),
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Parent = toast,
+                TextWrapped = true, LayoutOrder = 1,
+                Parent = copy,
             })
             local desc = New("TextLabel", {
-                Position = UDim2.new(0, 27, 0, 18),
-                Size = UDim2.new(1, -27, 0, 0),
+                LayoutOrder = 2,
+                Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
@@ -130,7 +130,7 @@ return function(Reborn, Core, Theme, Icons)
                 TextYAlignment = Enum.TextYAlignment.Top,
                 TextWrapped = true,
                 Text = tostring(cfg.Description or ""),
-                Parent = toast,
+                Parent = copy,
             })
             desc.Visible = desc.Text ~= ""
 
@@ -143,13 +143,36 @@ return function(Reborn, Core, Theme, Icons)
                 ZIndex = 10,
                 Parent = toast,
             })
-            local item = { toast = toast, closed = false, estH = estimatedHeight }
-            item.Destroyed = false
+            local item = { toast = toast, closed = false, Destroyed = false }
+            local generation, preferred = 0, 84
+            local function fit()
+                if item.closed or not toast.Parent then return end
+                local scale = math.max(0.01, getScale and getScale() or 1)
+                local available = math.max(72, gui.AbsoluteSize.X / scale - 36)
+                local height = math.max(iconSize, math.ceil(lines.AbsoluteContentSize.Y / scale))
+                local size = UDim2.fromOffset(math.min(preferred, GEO.ToastW, available), height + 22)
+                if toast.Size == size then return end
+                toast.Size = size
+                relayout(true)
+            end
+            lines:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+            local resized = layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+            toast.Destroying:Once(function() resized:Disconnect() end)
             function item:Destroy() dismiss(self) end
-            function item:Resize() if not self.closed then task.defer(relayout, true) end end
+            function item:Resize()
+                if self.closed then return end
+                generation += 1
+                local version = generation
+                local width = measureText(title.Text, title.TextSize, title.FontFace)
+                if desc.Visible then width = math.max(width, measureText(desc.Text, desc.TextSize, desc.FontFace)) end
+                if self.closed or version ~= generation then return end
+                preferred = math.ceil(width) + inset + 28
+                fit()
+            end
             function item:ChangeTitle(value)
                 if self.closed then return end
                 title.Text = tostring(value)
+                self:Resize()
             end
             function item:ChangeDescription(value)
                 if self.closed then return end
@@ -181,17 +204,17 @@ return function(Reborn, Core, Theme, Icons)
                 if cfg.Callback then task.spawn(cfg.Callback, item) end
                 dismiss(item)
             end)
+            item:Resize()
+            if not layer.Parent or not toast.Parent then return end
             table.insert(state.items, item)
             while #state.items > 5 do
                 dismiss(state.items[1])
             end
             relayout(false)
             local targetY = toast.Position.Y.Offset
-            toast.Position = UDim2.new(0, state.offset, 0, targetY)
-            tween(toast, 0.24, { Position = UDim2.new(0, 0, 0, targetY) }, Enum.EasingStyle.Quint)
-            task.defer(function()
-                if not item.closed and layer.Parent and item.toast.Parent then relayout(true) end
-            end)
+            local side, edge = toast.AnchorPoint.X, toast.AnchorPoint.Y
+            toast.Position = UDim2.new(side, state.offset, edge, targetY)
+            tween(toast, 0.24, { Position = UDim2.new(side, 0, edge, targetY) }, Enum.EasingStyle.Quint)
             local dur = cfg.Persist and 0 or tonumber(cfg.Duration or cfg.Time) or 3.6
             if dur > 0 and dur < 3600 then
                 item.expiry = task.delay(dur, function()
@@ -210,7 +233,7 @@ return function(Reborn, Core, Theme, Icons)
             table.clear(state.items)
         end)
 
-        return { Layer = layer, Notify = notify, SetSide = setSide }
+        return { Layer = layer, Notify = notify, SetSide = setSide, Relayout = relayout }
     end
 
     local function normNotify(a, b)

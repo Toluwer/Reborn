@@ -571,7 +571,28 @@ return function(ctx)
             txt.TextTransparency = disabled and 0.5 or 0
             syncMobileMode()
         end
-        return finishElement("Keybind", kb, cfg, row, { chip, mobileToggle }, nil, setEnabled)
+        finishElement("Keybind", kb, cfg, row, { chip, mobileToggle }, nil, setEnabled)
+        function kb:SetValue(data, fire)
+            if type(data) ~= "table" then return self:Set(data, fire ~= false) end
+            local names = {}
+            for _, modifier in ipairs(data[3] or data.Modifiers or {}) do
+                table.insert(names, typeof(modifier) == "EnumItem" and modifier.Name or modifier)
+            end
+            local key = data[1] or data.Key or "None"
+            table.insert(names, typeof(key) == "EnumItem" and key.Name or key)
+            local name = table.concat(names, "+")
+            if not parse(name) then return false end
+            local nextMode = data[2] or data.Mode
+            if nextMode and not self:SetMode(nextMode) then return false end
+            return self:Set(name, fire ~= false)
+        end
+        function kb:SetText(value)
+            self.Text = tostring(value or "")
+            if not cfg.Inline then lbl.Text = self.Text end
+            registerSearch(row, self.Text, section)
+            if state.refreshKeys then state.refreshKeys() end
+        end
+        return kb
     end
 
     return addKeybind

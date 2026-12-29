@@ -2,7 +2,7 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local window = Reborn:CreateWindow({
     Title = "Reborn",
-    Size = Vector2.new(710, 530),
+    Size = Vector2.new(696, 504),
     Footer = Reborn.Version,
     ToggleKeybind = "RightShift",
     AutoScale = true,
@@ -169,16 +169,13 @@ end })
 view:Toggle({ Text = "Custom cursor", Callback = function(v) window.Cursor:SetEnabled(v) end })
 view:Toggle({ Text = "Compact sidebar", Callback = function(v) window:SetCompact(v) end })
 view:Slider({ Text = "Scale", Min = 75, Max = 125, Value = 100, Suffix = "%", Callback = function(v) window:SetDPIScale(v) end })
-view:Dropdown({ Text = "Alerts", Options = { "Right", "Left" }, Callback = function(v) window:SetNotifySide(v) end })
+view:Dropdown({ Text = "Alerts", Options = { "Right", "Left", "BottomRight", "BottomLeft" }, Callback = function(v) window:SetNotifySide(v) end })
 
-local access = window:AddKeyTab({ Name = "Access", Icon = "key", MaxWidth = 288 })
-access:AddKeyBox({
-    Title = "Access", Description = "Enter 1234 to try the key check.",
-    Text = "Key", Placeholder = "4 digits", ButtonText = "Check key",
-    Callback = function(value)
-        window:Notify(value == "1234" and "Key accepted" or "Invalid key")
-    end,
-})
+local access = window:AddKeyTab("Access", "key")
+access:AddLabel({ Text = "Enter 1234 to try the key check", Size = 15 })
+access:AddKeyBox(function(value)
+    window:Notify(value == "1234" and "Key accepted" or "Invalid key")
+end)
 window:Appearance("Controls")
 local preferences = window:Tab("Settings", "settings")
 preferences:SetColumns(2)

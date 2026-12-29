@@ -104,16 +104,17 @@ return function(ctx)
             dd = { Value = initial }
         end
         local searchHeight = (cfg.Searchable or cfg.Search) and GEO.OptH + GEO.PopupGap or 0
-        local function popupHeight()
-            local count = math.clamp(#options, 1, math.max(1, tonumber(cfg.MaxVisibleDropdownItems) or GEO.PopupMaxRows))
-            return searchHeight + GEO.PopupInset * 2 + count * GEO.OptH + (count - 1) * GEO.PopupGap
+        local maxRows = math.max(1, math.floor(tonumber(cfg.MaxVisibleDropdownItems) or GEO.PopupMaxRows))
+        local function listHeight(count)
+            return count * GEO.OptH + (count - 1) * GEO.PopupGap
         end
-        local popH = popupHeight()
+        local popH, overflow = 0, false
         local pop = New("Frame", {
             ClipsDescendants = true,
             Position = UDim2.new(0, 0, 0, GEO.RowH + 4),
             Size = UDim2.new(1, 0, 0, 0),
-            BackgroundColor3 = Color3.fromRGB(43, 43, 43),
+            Name = "DropdownMenu", BackgroundTransparency = 0,
+            BackgroundColor3 = theme:Slot("Overlay"),
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 25,
@@ -125,12 +126,12 @@ return function(ctx)
             Size = UDim2.new(1, -GEO.PopupInset * 2, 1, -GEO.PopupInset * 2 - searchHeight),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 0, ScrollingEnabled = false,
             VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
             ScrollBarImageColor3 = theme:Slot("LineStrong"),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            AutomaticCanvasSize = Enum.AutomaticSize.None,
             Parent = pop,
         })
         list(listScroll, GEO.PopupGap)
@@ -149,23 +150,40 @@ return function(ctx)
         dd._open = false
         local optBtns = {}
         local search
+        local function updateScroll()
+            local ready = dd._open and overflow and pop.Size.Y.Offset >= popH - 1
+            listScroll.ScrollBarThickness = ready and 3 or 0
+            listScroll.ScrollingEnabled = ready
+        end
+        pop:GetPropertyChangedSignal("Size"):Connect(updateScroll)
         local function filter()
             local query = search and search.Text:lower() or ""
-            local found = false
+            local count = 0
             for _, option in ipairs(optBtns) do
                 local match = option._name:lower():find(query, 1, true) ~= nil
                 option._btn.Visible = match
-                found = found or match
+                if match then count += 1 end
             end
-            emptyLbl.Visible = not found
+            emptyLbl.Visible = count == 0
+            overflow = count > maxRows
+            listScroll.CanvasSize = UDim2.fromOffset(0, overflow and listHeight(count) or 0)
+            local nextHeight = searchHeight + GEO.PopupInset * 2 + listHeight(math.clamp(count, 1, maxRows))
+            if nextHeight ~= popH and dd._open then
+                ctx.killTween(pop, "Size")
+                ctx.killTween(row, "Size")
+                pop.Size = UDim2.new(1, 0, 0, nextHeight)
+                row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + nextHeight)
+            end
+            popH = nextHeight
+            updateScroll()
             listScroll.CanvasPosition = Vector2.zero
         end
         if searchHeight > 0 then
             search = New("TextBox", {
                 Size = UDim2.new(1, -GEO.PopupInset * 2, 0, GEO.OptH),
                 Position = UDim2.fromOffset(GEO.PopupInset, GEO.PopupInset),
-                BackgroundColor3 = theme.Surface, BorderSizePixel = 0, PlaceholderText = "Search",
-                Text = "", TextColor3 = theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundColor3 = theme:Slot("Surface"), BorderSizePixel = 0, PlaceholderText = "Search",
+                Text = "", TextColor3 = theme:Slot("Text"), TextXAlignment = Enum.TextXAlignment.Left,
                 ClearTextOnFocus = false, FontFace = F.Regular, TextSize = 13, Parent = pop,
             })
             corner(search, GEO.ControlRadius)
@@ -234,10 +252,18 @@ return function(ctx)
         local transition = 0
         local function setOpen(o)
             if dd._open == o or (o and #options == 0) then return end
+            if o then
+                if search then search.Text = "" end
+                filter()
+            end
             dd._open = o
+            updateScroll()
             transition = transition + 1
             local generation = transition
             if ctx.state.motion == false or ctx.state.animations and ctx.state.animations.Dropdown == false then
+                ctx.killTween(pop, "Size")
+                ctx.killTween(row, "Size")
+                ctx.killTween(chev, "Rotation")
                 if o then closeAllPops() end
                 pop.Visible, pop.Interactable = o, o
                 pop.Size = UDim2.new(1, 0, 0, o and popH or 0)
@@ -246,7 +272,6 @@ return function(ctx)
                 return
             end
             if o then
-                if search then search.Text = "" end
                 closeAllPops()
                 listScroll.CanvasPosition = Vector2.new(0, 0)
                 pop.Visible = true
@@ -378,6 +403,7 @@ return function(ctx)
         for i, opt in ipairs(options) do
             buildOption(i, opt)
         end
+        filter()
         syncAll()
 
         local disabled = false
@@ -414,8 +440,8 @@ return function(ctx)
                     end
                 end
             end
-            setOpen(false)
             if unchanged and not rebuild then return end
+            if #opts == 0 then setOpen(false) end
             options = {}
             origOf, optTexts = {}, {}
             for i, opt in ipairs(opts) do
@@ -445,12 +471,7 @@ return function(ctx)
             for i, opt in ipairs(options) do
                 buildOption(i, opt)
             end
-            popH = popupHeight()
-            if dd._open then
-                pop.Size = UDim2.new(1, 0, 0, popH)
-                row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH)
-            end
-            emptyLbl.Visible = #options == 0
+            filter()
             syncAll()
             local searchText = tostring(cfg.Text or "")
             if #optTexts > 0 then searchText = searchText .. " " .. table.concat(optTexts, " ") end
@@ -484,6 +505,7 @@ return function(ctx)
             for key, value in pairs(values) do nextImages[key] = value end
             self:SetValueImages(nextImages)
         end
+        function dd:RecalculateListSize() filter() end
         function dd:SetDisabledValues(values)
             cfg.DisabledValues = values
             refreshChecks()

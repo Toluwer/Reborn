@@ -33,6 +33,8 @@ return function(Reborn)
         assert(key.Chip.AbsolutePosition.X + key.Chip.AbsoluteSize.X < toggle.Track.AbsolutePosition.X)
         local line = section.Rows:FindFirstChild("Rule", true)
         local label = line.Parent.RowLabel
+        assert(label.TextXAlignment == Enum.TextXAlignment.Center)
+        assert(math.abs(center(line).X - center(label).X) < 1)
         assert(line.AbsolutePosition.Y - label.AbsolutePosition.Y - label.AbsoluteSize.Y >= 6)
         local swatch = picker._row:FindFirstChildWhichIsA("TextButton", true):FindFirstChildOfClass("Frame")
         assert((center(swatch) - center(picker._row)).Magnitude < 1)

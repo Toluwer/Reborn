@@ -26,6 +26,7 @@ return function(ctx)
             Frame = container,
             Rows = container,
             _parent = section,
+            _tab = section._tab,
             _isRow = true,
             _cells = {},
             _children = {},

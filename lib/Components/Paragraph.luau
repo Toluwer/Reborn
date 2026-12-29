@@ -18,7 +18,7 @@ return function(ctx)
             RichText = cfg.RichText == true,
             LineHeight = 1.2,
             TextColor3 = theme:Slot("TextMuted"),
-            TextXAlignment = Enum.TextXAlignment.Left,
+            TextXAlignment = section.IsKeyTab and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Top,
             TextWrapped = cfg.DoesWrap ~= false,
             Text = tostring(cfg.Text or ""),

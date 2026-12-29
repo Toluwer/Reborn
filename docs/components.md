@@ -212,6 +212,8 @@ Filters:Set({ "Recent", "Favorites" })
 
 Options are identified by their string representations. Use distinct labels; for example, the number 1 and string "1" are not distinct choices in the current implementation.
 
+Use `Searchable = true` to filter the list. `MaxVisibleDropdownItems` defaults to seven. The menu only scrolls if the visible results exceed that limit. `SetOptions` refreshes an open menu.
+
 ## Input
 
 A single-line text field whose width adapts to the contents within the available row width.
@@ -303,6 +305,8 @@ Accent:Set(Color3.fromRGB(30, 120, 200), true)
 | `Callback` | nil | `function(hex: string, color: Color3)` |
 
 `Hex` exposes the current hexadecimal color. `Set(color, fire?)` accepts the same formats as Value. Invalid inputs are ignored.
+
+`SetHSV(hue, saturation, value, fire)` takes three numbers between 0 and 1. `SetValue({ h, s, v }, transparency)` and `SetValueRGB(color, transparency)` set the color and optional transparency. The marker retains hue when saturation is zero and both hue and saturation when brightness is zero. The theme editor shows the selected accent. Reborn keeps a separate contrast-adjusted color for controls on dark surfaces.
 
 ## Paragraph
 

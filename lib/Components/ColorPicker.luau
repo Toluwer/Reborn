@@ -111,6 +111,7 @@ return function(ctx)
         })
 
         local sv = New("Frame", {
+            Name = "SaturationValue",
             Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10 - extra),
             Active = true,
             BackgroundColor3 = Color3.new(0, 0, 0),
@@ -146,24 +147,27 @@ return function(ctx)
             Parent = svDark,
         })
         local dot = New("Frame", {
+            Name = "Marker",
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(14, 14),
+            Size = UDim2.fromOffset(16, 16),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             ZIndex = 3,
             Parent = sv,
         })
-        corner(dot, 7)
+        corner(dot, 8)
         local dotFace = New("Frame", {
-            Position = UDim2.new(0, 1, 0, 1),
-            Size = UDim2.new(1, -2, 1, -2),
+            Position = UDim2.new(0, 2, 0, 2),
+            Size = UDim2.new(1, -4, 1, -4),
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             Parent = dot,
         })
         corner(dotFace, 6)
+        New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Parent = dotFace })
 
         local hue = New("Frame", {
+            Name = "Hue",
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, 0, 0, 0),
             Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10 - extra),
@@ -187,6 +191,7 @@ return function(ctx)
             Parent = hue,
         })
         local hdot = New("Frame", {
+            Name = "Marker",
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0),
             Size = UDim2.fromOffset(GEO.HueW + 4, 8),
@@ -255,6 +260,7 @@ return function(ctx)
         local alpha, indicator
         if extra > 0 then
             alpha = New("Frame", {
+                Name = "Transparency",
                 Position = UDim2.new(0, 0, 1, -GEO.Swatch - 22), Size = UDim2.new(1, 0, 0, 12),
                 Active = true, BorderSizePixel = 0, Parent = popFace,
             })
@@ -279,10 +285,8 @@ return function(ctx)
             dotFace.BackgroundColor3 = color
             swatch.BackgroundColor3 = color
             previewFace.BackgroundColor3 = color
-            if hexLbl.Text ~= hex then
-                hexLbl.Text = hex
-                hexVal.Text = hex
-            end
+            if hexLbl.Text ~= hex then hexLbl.Text = hex end
+            if hexVal.Text ~= hex and not hexVal:IsFocused() then hexVal.Text = hex end
             if alpha then
                 alpha.BackgroundColor3 = color
                 indicator.Position = UDim2.fromScale(cp.Transparency, 0)
@@ -298,6 +302,7 @@ return function(ctx)
         local function bindPad(el, apply)
             el.InputBegan:Connect(function(input)
                 if not open then return end
+                ctx.killTween(pop, "Position")
                 if inputRouter.Begin(row, input, apply) then
                     apply(input)
                 end
@@ -384,7 +389,10 @@ return function(ctx)
         function cp:Set(hex, fire)
             local color = hexToColor(hex)
             if not color then return end
-            h, s, v = Color3.toHSV(color)
+            local hueValue, saturation, brightness = Color3.toHSV(color)
+            if saturation > 0 then h = hueValue end
+            if brightness > 0 then s = saturation end
+            v = brightness
             render(fire and true or false)
         end
         function cp:SetTransparency(value, fire)
@@ -392,11 +400,15 @@ return function(ctx)
             render(fire)
         end
         function cp:SetValueRGB(color, transparency)
-            if transparency then self:SetTransparency(transparency) end
+            if not hexToColor(color) then return end
+            if transparency ~= nil then self.Transparency = clamp(ctx.finiteNumber(transparency) or 0, 0, 1) end
             self:Set(color, true)
         end
         function cp:SetHSV(hueValue, saturation, brightness, fire)
-            self:Set(Color3.fromHSV(hueValue, saturation, brightness), fire)
+            h = clamp(ctx.finiteNumber(hueValue) or h, 0, 1)
+            s = clamp(ctx.finiteNumber(saturation) or s, 0, 1)
+            v = clamp(ctx.finiteNumber(brightness) or v, 0, 1)
+            render(fire)
         end
         function cp:GetConfigValue()
             if not alpha then return self.Hex end
@@ -451,7 +463,17 @@ return function(ctx)
             hexLbl.TextTransparency = disabled and 0.5 or 0
             swatch.BackgroundTransparency = disabled and 0.45 or cp.Transparency
         end
-        return finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
+        finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
+        function cp:SetValue(value, amount)
+            if type(amount) == "number" then self.Transparency = clamp(amount, 0, 1) end
+            if type(value) == "table" then
+                self:SetHSV(value[1], value[2], value[3], amount ~= false)
+            else
+                self:Set(value, amount ~= false)
+            end
+        end
+        function cp:SetHSVFromRGB(value) self:Set(value, false) end
+        return cp
     end
 
     return addColorPicker

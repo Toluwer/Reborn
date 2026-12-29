@@ -11,7 +11,7 @@ return function(Reborn, Core, owner, state, config, context, modules)
     local manager = { AutoSave = settings.AutoSave == true, IncludeTheme = settings.IncludeTheme ~= false }
     owner.Config = manager
     state.controls = state.controls or {}
-    state.toggles = {}
+    state.toggles = state.toggles or {}
     owner.Toggles, owner.Controls = state.toggles, state.controls
     function owner:GetControl(flag) return self.Controls[flag] end
 

@@ -54,7 +54,9 @@ return function(state, popovers, inputRouter)
             local frame = record.frame
             if frame.Parent then
                 local visible = isVisible(frame)
-                local match = visible and (query == "" or record.text:find(query, 1, true) ~= nil)
+                local owner = record.section and record.section._tab
+                local match = visible and (query == "" or not owner or owner.IsKeyTab
+                    or record.text:find(query, 1, true) ~= nil)
                 if record.group then
                     local group = record.group
                     frame.Visible = visible

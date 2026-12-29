@@ -29,9 +29,9 @@ return function(owner, ctx, themeModule, http)
         local color = ctx.hexToColor(value)
         if not color then return false end
         if key == "Accent" then return theme:Set(color) end
-        local palette = http:JSONDecode(encode())
-        palette[key] = ctx.colorToHex(color)
-        return self:Import(http:JSONEncode(palette))
+        local palette = { Accent = theme.Root, Preset = theme.Preset, AccentHover = theme.AccentHover }
+        palette[key] = color
+        return theme:Set(palette)
     end
     function manager:Save(name) return pcall(store().Write, store(), name, encode()) end
     function manager:Load(name)
@@ -75,14 +75,19 @@ return function(owner, ctx, themeModule, http)
         for key in pairs(themeModule.Default) do table.insert(keys, key) end
         table.sort(keys)
         local picker
+        local function source(name)
+            return name == "Accent" and theme.Root or theme[name]
+        end
         local key = group:Dropdown({ Text = "Color", Searchable = true, Options = keys,
-            Callback = function(value) picker:Set(theme[value]) end })
-        picker = group:ColorPicker({ Text = "Value", Value = theme[key.Value],
-            Callback = function(value) manager:SetColor(key.Value, value) end })
+            Callback = function(value) picker:Set(source(value)) end })
+        picker = group:ColorPicker({ Text = "Value", Value = source(key.Value),
+            Callback = function(_, color) manager:SetColor(key.Value, color) end })
+        group.ValuePicker, group.ColorKey = picker, key
         local contrast = group:Paragraph("")
         local function refresh()
             if picker.Destroyed then return end
-            picker:Set(theme[key.Value])
+            local color = source(key.Value)
+            if picker.Value ~= color then picker:Set(color) end
             contrast:Set(string.format("Text %.1f:1   |   Accent %.1f:1",
                 manager:Contrast("Text", "Surface"), manager:Contrast("OnAccent", "Accent")))
         end

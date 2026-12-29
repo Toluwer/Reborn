@@ -9,7 +9,7 @@ return function(window, ctx, ui, config)
     })
     function window:SetFooter(value)
         footer.Text = tostring(value or "")
-        footer.Visible = footer.Text ~= "" and not self.IsSidebarCompacted
+        footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
         if state.deviceMode ~= "mobile" then
             ui.tabs.Size = UDim2.new(1, 0, 1, footer.Visible and -44 or -20)
         end
@@ -17,7 +17,7 @@ return function(window, ctx, ui, config)
     function window:GetSidebarWidth() return width end
     function window:SetSidebarWidth(value)
         if state.deviceMode == "mobile" then return end
-        local compact = self.IsSidebarCompacted
+        local compact = self.SidebarCompacted
         local maximum = frame.Size.X.Offset - (config.MinContainerWidth or 275)
         local minimum = config.MinSidebarWidth or 112
         if compact then
@@ -31,13 +31,14 @@ return function(window, ctx, ui, config)
         ui.content.Position = UDim2.fromOffset(width + 1, 0)
         ui.content.Size = UDim2.new(1, -width - 1, 1, 0)
     end
+    function window:IsSidebarCompacted() return self.SidebarCompacted == true end
     function window:SetCompact(value)
         if state.deviceMode == "mobile" then return end
-        self.IsSidebarCompacted = value == true
+        self.SidebarCompacted = value == true
         self:SetSidebarWidth(full)
         for _, tab in ipairs(state.tabs) do
-            tab.Compact = self.IsSidebarCompacted
-            tab:SetTooltip(tab.Description)
+            tab.Compact = self.SidebarCompacted
+            tab:SetTooltip(tab.Tooltip)
             tab._layoutTab(tab.Compact)
         end
         self:SetFooter(footer.Text)
@@ -53,7 +54,7 @@ return function(window, ctx, ui, config)
                 local value = origin + (moved.Position.X - start) / (state.scale or 1)
                 if config.EnableCompacting and not config.DisableCompactingSnap then
                     local compact = value < (config.SidebarCollapseThreshold or 86)
-                    if window.IsSidebarCompacted ~= compact then window:SetCompact(compact) end
+                    if window:IsSidebarCompacted() ~= compact then window:SetCompact(compact) end
                 end
                 window:SetSidebarWidth(value)
             end)
@@ -82,7 +83,9 @@ return function(window, ctx, ui, config)
     function window:SetAnimations(value, duration, offset, direction)
         state.animations = type(value) == "table" and value or {}
         state.motion = value ~= false
-        state.tabTime, state.swipe, state.direction = duration, offset, direction
+        state.tabTime = duration and math.max(0, duration) or nil
+        state.swipe = offset and math.max(0, offset) or nil
+        state.direction = type(direction) == "string" and direction:lower() or nil
     end
     function window:SetFont(value)
         local font = typeof(value) == "EnumItem" and Font.fromEnum(value) or value
@@ -105,6 +108,19 @@ return function(window, ctx, ui, config)
             if image then image.Position = UDim2.new(0, 0, 0.5, -size / 2) end
             ui.title.Position += UDim2.fromOffset(size + 7, 0)
         end
+    end
+    function window:RefreshTitleSize()
+        if ui.resizeTitle then ui.resizeTitle() end
+    end
+    function window:ShowTabInfo(name, description)
+        local text = tostring(name or "")
+        if description and description ~= "" then text ..= "   |   " .. description end
+        ui.title.Text = text
+        self:RefreshTitleSize()
+    end
+    function window:HideTabInfo()
+        ui.title.Text = self.Title
+        self:RefreshTitleSize()
     end
     if config.GlobalSearch and not config.DisableSearch then
         local title, zone = ui.title, ui.title.Parent
@@ -153,6 +169,7 @@ return function(window, ctx, ui, config)
             container.Size = UDim2.fromOffset(width, 26)
             title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
         end
+        ui.resizeTitle = resize
         zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
         resize()
         field.Focused:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.52 }) end)

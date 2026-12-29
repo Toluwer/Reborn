@@ -31,10 +31,10 @@ local Theme = (function()
     }
 
     local GEO = {
-        WindowMaxW   = 740,
-        WindowMaxH   = 550,
-        MobileWindowMaxW = 640,
-        MobileWindowMaxH = 480,
+        WindowMaxW   = 696,
+        WindowMaxH   = 504,
+        MobileWindowMaxW = 608,
+        MobileWindowMaxH = 448,
         WidgetMaxW   = 420,
         WidgetMaxH   = 420,
         WindowRadius = 8,
@@ -881,35 +881,33 @@ local createNotifications = (function()
                 Parent = gui,
             })
             local state = { items = {} }
+            local relayout
             local function setSide(side)
-                local left = side == "Left"
-                layer.AnchorPoint = Vector2.new(left and 0 or 1, 0)
-                layer.Position = UDim2.new(left and 0 or 1, left and 18 or -18, 0, 18)
+                local left = side == "Left" or side == "TopLeft" or side == "BottomLeft"
+                local bottom = side == "BottomLeft" or side == "BottomRight"
+                if state.left == left and state.bottom == bottom then return end
+                state.left, state.bottom = left, bottom
+                local x, y = left and 0 or 1, bottom and 1 or 0
+                layer.AnchorPoint = Vector2.new(x, y)
+                layer.Position = UDim2.new(x, left and 18 or -18, y, bottom and -18 or 18)
                 state.offset = (left and -1 or 1) * (GEO.ToastW + 18)
+                if relayout then relayout(false) end
             end
             setSide(Reborn.NotifySide)
 
-            local function toastHeight(cfg)
-                local desc = tostring(cfg.Description or "")
-                if desc == "" then return 38 end
-                local lines = 1
-                local w = measureText(desc, 12, F.Regular)
-                lines = math.max(1, math.ceil(w / math.max(GEO.ToastW - 39, 40)))
-                return 22 + math.max(16, 18 + (lines * 15 + 4))
-            end
-
-            local function relayout(animate)
-                local y = 0
+            relayout = function(animate)
+                local side = state.left and 0 or 1
+                local y, edge = 0, state.bottom and 1 or 0
                 for _, item in ipairs(state.items) do
-                    local h = item.toast.AbsoluteSize.Y / (getScale and getScale() or 1)
-                    if h < 12 then h = item.estH or 46 end
+                    item.toast.AnchorPoint = Vector2.new(side, edge)
+                    local h = item.toast.Size.Y.Offset
                     if animate then
-                        tween(item.toast, 0.18, { Position = UDim2.new(0, 0, 0, y) })
+                        tween(item.toast, 0.18, { Position = UDim2.new(side, 0, edge, y) })
                     else
                         killTween(item.toast, "Position")
-                        item.toast.Position = UDim2.new(0, 0, 0, y)
+                        item.toast.Position = UDim2.new(side, 0, edge, y)
                     end
-                    y = y + h + 8
+                    y += (state.bottom and -1 or 1) * (h + 8)
                 end
             end
 
@@ -927,7 +925,7 @@ local createNotifications = (function()
                 local index = table.find(state.items, item)
                 if index then table.remove(state.items, index) end
                 if not item.toast.Parent or not layer.Parent then return end
-                local exit = tween(item.toast, 0.22, { Position = UDim2.new(0, state.offset, 0, item.toast.Position.Y.Offset) })
+                local exit = tween(item.toast, 0.22, { Position = UDim2.new(item.toast.AnchorPoint.X, state.offset, item.toast.AnchorPoint.Y, item.toast.Position.Y.Offset) })
                 completed(exit, function()
                     if item.toast.Parent then item.toast:Destroy() end
                 end)
@@ -937,40 +935,42 @@ local createNotifications = (function()
             local function notify(cfg)
                 if not layer.Parent then return end
                 cfg = cfg or {}
-                local estimatedHeight = toastHeight(cfg)
-                if not layer.Parent then return end
+                local iconSize = cfg.BigIcon and 22 or 16
+                local inset = iconSize + 10
                 local kind = TOAST_TYPES[cfg.Type] or TOAST_TYPES.info
                 local toast = New("Frame", {
                     Position = UDim2.new(0, state.offset, 0, 0),
-                    Size = UDim2.new(0, GEO.ToastW, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    Size = UDim2.fromOffset(84, iconSize + 22),
                     BackgroundColor3 = theme.Overlay,
-                    BackgroundTransparency = 0.06,
+                    BackgroundTransparency = 0,
                     BorderSizePixel = 0,
                     Parent = layer,
                 })
                 corner(toast, 8)
                 padding(toast, 11, 12, 11, 12)
 
-                local ic = icon(toast, cfg.Icon or kind.name, cfg.BigIcon and 22 or 16, cfg.IconColor or kind.color)
+                local ic = icon(toast, cfg.Icon or kind.name, iconSize, cfg.IconColor or kind.color)
                     or icon(toast, kind.name, 16, kind.color)
-                ic.Position = UDim2.new(0, 0, 0, 0)
-
+                if ic then ic.Position = UDim2.fromOffset(0, 1) end
+                local copy = New("Frame", {
+                    Position = UDim2.fromOffset(inset, 0), Size = UDim2.new(1, -inset, 0, 0),
+                    BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y, Parent = toast,
+                })
+                local lines = Core.list(copy, 3)
                 local title = New("TextLabel", {
-                    Position = UDim2.new(0, 27, 0, 0),
-                    Size = UDim2.new(1, -27, 0, 16),
+                    Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
                     FontFace = F.Semibold,
                     TextSize = 13,
                     TextColor3 = cfg.TitleColor or theme.Text,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = tostring(cfg.Title or "Notification"),
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    Parent = toast,
+                    TextWrapped = true, LayoutOrder = 1,
+                    Parent = copy,
                 })
                 local desc = New("TextLabel", {
-                    Position = UDim2.new(0, 27, 0, 18),
-                    Size = UDim2.new(1, -27, 0, 0),
+                    LayoutOrder = 2,
+                    Size = UDim2.new(1, 0, 0, 0),
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
@@ -980,7 +980,7 @@ local createNotifications = (function()
                     TextYAlignment = Enum.TextYAlignment.Top,
                     TextWrapped = true,
                     Text = tostring(cfg.Description or ""),
-                    Parent = toast,
+                    Parent = copy,
                 })
                 desc.Visible = desc.Text ~= ""
 
@@ -993,13 +993,36 @@ local createNotifications = (function()
                     ZIndex = 10,
                     Parent = toast,
                 })
-                local item = { toast = toast, closed = false, estH = estimatedHeight }
-                item.Destroyed = false
+                local item = { toast = toast, closed = false, Destroyed = false }
+                local generation, preferred = 0, 84
+                local function fit()
+                    if item.closed or not toast.Parent then return end
+                    local scale = math.max(0.01, getScale and getScale() or 1)
+                    local available = math.max(72, gui.AbsoluteSize.X / scale - 36)
+                    local height = math.max(iconSize, math.ceil(lines.AbsoluteContentSize.Y / scale))
+                    local size = UDim2.fromOffset(math.min(preferred, GEO.ToastW, available), height + 22)
+                    if toast.Size == size then return end
+                    toast.Size = size
+                    relayout(true)
+                end
+                lines:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+                local resized = layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+                toast.Destroying:Once(function() resized:Disconnect() end)
                 function item:Destroy() dismiss(self) end
-                function item:Resize() if not self.closed then task.defer(relayout, true) end end
+                function item:Resize()
+                    if self.closed then return end
+                    generation += 1
+                    local version = generation
+                    local width = measureText(title.Text, title.TextSize, title.FontFace)
+                    if desc.Visible then width = math.max(width, measureText(desc.Text, desc.TextSize, desc.FontFace)) end
+                    if self.closed or version ~= generation then return end
+                    preferred = math.ceil(width) + inset + 28
+                    fit()
+                end
                 function item:ChangeTitle(value)
                     if self.closed then return end
                     title.Text = tostring(value)
+                    self:Resize()
                 end
                 function item:ChangeDescription(value)
                     if self.closed then return end
@@ -1031,17 +1054,17 @@ local createNotifications = (function()
                     if cfg.Callback then task.spawn(cfg.Callback, item) end
                     dismiss(item)
                 end)
+                item:Resize()
+                if not layer.Parent or not toast.Parent then return end
                 table.insert(state.items, item)
                 while #state.items > 5 do
                     dismiss(state.items[1])
                 end
                 relayout(false)
                 local targetY = toast.Position.Y.Offset
-                toast.Position = UDim2.new(0, state.offset, 0, targetY)
-                tween(toast, 0.24, { Position = UDim2.new(0, 0, 0, targetY) }, Enum.EasingStyle.Quint)
-                task.defer(function()
-                    if not item.closed and layer.Parent and item.toast.Parent then relayout(true) end
-                end)
+                local side, edge = toast.AnchorPoint.X, toast.AnchorPoint.Y
+                toast.Position = UDim2.new(side, state.offset, edge, targetY)
+                tween(toast, 0.24, { Position = UDim2.new(side, 0, edge, targetY) }, Enum.EasingStyle.Quint)
                 local dur = cfg.Persist and 0 or tonumber(cfg.Duration or cfg.Time) or 3.6
                 if dur > 0 and dur < 3600 then
                     item.expiry = task.delay(dur, function()
@@ -1060,7 +1083,7 @@ local createNotifications = (function()
                 table.clear(state.items)
             end)
 
-            return { Layer = layer, Notify = notify, SetSide = setSide }
+            return { Layer = layer, Notify = notify, SetSide = setSide, Relayout = relayout }
         end
 
         local function normNotify(a, b)
@@ -1113,7 +1136,7 @@ local attachConfig = (function()
         local manager = { AutoSave = settings.AutoSave == true, IncludeTheme = settings.IncludeTheme ~= false }
         owner.Config = manager
         state.controls = state.controls or {}
-        state.toggles = {}
+        state.toggles = state.toggles or {}
         owner.Toggles, owner.Controls = state.toggles, state.controls
         function owner:GetControl(flag) return self.Controls[flag] end
 
@@ -1435,11 +1458,11 @@ local createNavigation = (function()
 
         local closeAllPops = popovers.CloseAll
 
-        local function newSection(tab, name, badge)
+        local function newSection(tab, name, badge, host)
             local options = type(name) == "table" and name or {}
             if type(name) == "table" then name, badge = options.Name or options.Title or options.Text, options.Badge end
-            local parent = tab.Page
-            if tab.Columns then
+            local parent = host and host.Rows or tab.Page
+            if not host and tab.Columns then
                 parent = tab.Columns[tab._nextCol]
                 tab._nextCol = tab._nextCol == 1 and 2 or 1
             end
@@ -1476,7 +1499,8 @@ local createNavigation = (function()
                 Text = titleText,
                 Parent = head,
             })
-            local headingIcon = options.Icon and icon(head, options.Icon, 16, theme.TextMuted)
+            local headingName = options.Icon or options.IconName
+            local headingIcon = headingName and icon(head, headingName, 16, theme.TextMuted)
             local updateBadge
             if badge then
                 local btext = tostring(badge)
@@ -1512,7 +1536,7 @@ local createNavigation = (function()
             end
 
             local sectionInset = 8
-            local body = New("CanvasGroup", {
+            local body = New("Frame", {
                 LayoutOrder = 2,
                 Size = UDim2.new(1, 0, 0, 0),
                 BackgroundColor3 = theme:Slot("SectionSurface"),
@@ -1524,11 +1548,12 @@ local createNavigation = (function()
             local clip = New("ScrollingFrame", {
                 BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
                 ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(),
-                Size = UDim2.fromScale(1, 1), ScrollingEnabled = false, Parent = body,
+                Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, -3, 1, -10),
+                ClipsDescendants = true, ScrollingEnabled = false, Parent = body,
             })
             local rows = New("Frame", {
-                Position = UDim2.fromOffset(sectionInset, sectionInset),
-                Size = UDim2.new(1, -sectionInset * 2, 0, 0),
+                Position = UDim2.fromOffset(sectionInset, sectionInset - 5),
+                Size = UDim2.new(1, 3 - sectionInset * 2, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 Parent = clip,
@@ -1553,6 +1578,7 @@ local createNavigation = (function()
             end
 
             local section = { Frame = sec, Rows = rows, Body = body, Header = head, _tab = tab, Collapsed = false }
+            section._parent = host
             function section:_layoutHeader(floating)
                 local inset = floating and 0 or 2
                 local size = floating and 20 or 16
@@ -1568,6 +1594,7 @@ local createNavigation = (function()
                 title.Size = UDim2.new(1, -inset - arrow - 8, 1, 0)
                 title.TextSize = floating and 16 or 13
                 local indicator = chevron or chevronFallback
+                indicator.Visible = not options.DisableCollapsing
                 indicator.AnchorPoint = Vector2.new(1, 0.5)
                 indicator.Size = UDim2.fromOffset(arrow, arrow)
                 indicator.Position = UDim2.fromScale(1, 0.5)
@@ -1577,37 +1604,54 @@ local createNavigation = (function()
             section:_layoutHeader(false)
             table.insert(state.sections, section)
 
+            local sectionAnimating = false
+            local function setResizing(value)
+                if sectionAnimating == value then return end
+                sectionAnimating = value
+                if value then
+                    clip.ScrollBarThickness = 0
+                    if section.PoppedOut then
+                        section._resizingParent = sec.Parent
+                        sec.Parent:SetAttribute("Resizing", true)
+                    else
+                        tab._resizing = (tab._resizing or 0) + 1
+                        tab._scroller.ScrollBarThickness = 0
+                    end
+                elseif section._resizingParent then
+                    local holder = section._resizingParent
+                    section._resizingParent = nil
+                    if holder.Parent then holder:SetAttribute("Resizing", nil) end
+                else
+                    tab._resizing = math.max(0, (tab._resizing or 1) - 1)
+                    tab._refreshScroll()
+                end
+            end
+
             local function contentHeight()
                 local scale = math.max(0.01, state.scale or 1)
                 local rowsHeight = math.ceil(rowLayout.AbsoluteContentSize.Y / scale)
                 local height = rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
-                clip.CanvasSize = UDim2.fromOffset(0, height)
                 clip.ScrollingEnabled = height > (section.MaxHeight or math.huge)
-                clip.ScrollBarThickness = clip.ScrollingEnabled and 3 or 0
+                clip.ScrollBarThickness = clip.ScrollingEnabled and not sectionAnimating and 3 or 0
+                clip.CanvasSize = UDim2.fromOffset(0, clip.ScrollingEnabled and math.max(0, height - 10) or 0)
+                if not clip.ScrollingEnabled then clip.CanvasPosition = Vector2.zero end
                 return math.min(height, section.MaxHeight or math.huge)
             end
 
             local sectionAnimationGeneration = 0
-            local sectionAnimating = false
 
             local function resizeBody(animate)
                 if not body.Parent then return end
+                setResizing(animate)
                 local height = section.Collapsed and 0 or contentHeight()
                 local target = UDim2.new(1, 0, 0, height)
                 if animate then
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
                     local generation = sectionAnimationGeneration
-                    sectionAnimating = true
-                    if section.Collapsed then
-                        tween(body, 0.16, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
-                    else
-                        body.GroupTransparency = 1
-                        tween(body, 0.22, { GroupTransparency = 0 }, Enum.EasingStyle.Sine)
-                    end
                     local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
                     completed(animation, function()
                         if generation ~= sectionAnimationGeneration or not body.Parent then return end
-                        sectionAnimating = false
+                        setResizing(false)
                         body.Visible = not section.Collapsed
                         local finalHeight = section.Collapsed and 0 or contentHeight()
                         local finalTarget = UDim2.new(1, 0, 0, finalHeight)
@@ -1617,11 +1661,8 @@ local createNavigation = (function()
                     end)
                 else
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
-                    sectionAnimating = false
                     killTween(body, "Size")
-                    killTween(body, "GroupTransparency")
                     body.Visible = not section.Collapsed
-                    body.GroupTransparency = section.Collapsed and 1 or 0
                     body.Size = target
                 end
             end
@@ -1666,7 +1707,7 @@ local createNavigation = (function()
             end
 
             head.Activated:Connect(function()
-                if section._dragged then return end
+                if section._dragged or options.DisableCollapsing then return end
                 section:ToggleCollapsed()
             end)
             head.MouseEnter:Connect(function()
@@ -1692,14 +1733,20 @@ local createNavigation = (function()
 
             context.install(section)
             section.Title = title
-            function section:SetText(value) title.Text = tostring(value) end
+            function section:Resize(instant) resizeBody(instant == false) end
+            function section:SetText(value)
+                title.Text = tostring(value)
+                self:RefreshPopOutPlaceholder()
+            end
             function section:SetVisible(value)
                 self.Hidden = not value
                 sec.Visible = not self.Hidden
+                self:RefreshPopOutPlaceholder()
             end
-            function section:SetOrder(value) sec.LayoutOrder = value end
+            function section:SetOrder(value) sec.LayoutOrder = value self:RefreshPopOutPlaceholder() end
             function section:Destroy() sec:Destroy() end
             sec.Destroying:Once(function()
+                setResizing(false)
                 local index = table.find(state.sections, section)
                 if index then table.remove(state.sections, index) end
             end)
@@ -1709,6 +1756,29 @@ local createNavigation = (function()
             end
             context.decorateSection(section, options)
             return section
+        end
+
+        function context.decorateSubTab(sub, tab)
+            function sub:AddGroupbox(value, side)
+                local info = type(value) == "table" and value or { Name = value }
+                local target = self
+                side = side or info.Side
+                if side then
+                    if not self.Sides then
+                        local holder = self:DependencyBox()
+                        local layout = holder.Frame:FindFirstChildOfClass("UIListLayout")
+                        layout.FillDirection = Enum.FillDirection.Horizontal
+                        layout.Padding = UDim.new(0, GEO.GridGap)
+                        self.Sides = { holder:DependencyBox(), holder:DependencyBox() }
+                        for _, column in ipairs(self.Sides) do column.Frame.Size = UDim2.new(0.5, -GEO.GridGap / 2, 0, 0) end
+                    end
+                    target = self.Sides[(side == 2 or side == "Right") and 2 or 1]
+                end
+                return newSection(tab, info, nil, target)
+            end
+            sub.Section = sub.AddGroupbox
+            function sub:AddLeftGroupbox(name) return self:AddGroupbox(name, 1) end
+            function sub:AddRightGroupbox(name) return self:AddGroupbox(name, 2) end
         end
 
         local tabGeneration = 0
@@ -1724,8 +1794,15 @@ local createNavigation = (function()
             local incoming = tab._scroller
             local outgoing = previous and previous._scroller
             local direction = previous and (tab._index > previous._index and 1 or -1) or 1
-            if state.direction == "Left" then direction = -1 elseif state.direction == "Right" then direction = 1 end
-            direction *= state.swipe or 1
+            local side = state.direction
+            local vertical = side == "top" or side == "bottom"
+            if side == "left" or side == "top" then direction = -1
+            elseif side == "right" or side == "bottom" then direction = 1 end
+            local span = vertical and content.AbsoluteSize.Y or content.AbsoluteSize.X
+            local offset = state.swipe
+            if offset and offset > 1 then offset = offset * (state.scale or 1) / math.max(1, span) end
+            direction *= math.min(1, offset or 1)
+            local shift = UDim2.fromScale(vertical and 0 or direction, vertical and direction or 0)
             local reversing = outgoing and incoming.Visible
 
             for _, other in ipairs(state.tabs) do
@@ -1756,7 +1833,7 @@ local createNavigation = (function()
             end
 
             if not reversing then
-                incoming.Position = UDim2.new(outgoing.Position.X.Scale + direction, outgoing.Position.X.Offset, 0, 0)
+                incoming.Position = outgoing.Position + shift
                 incoming.CanvasPosition = Vector2.new(0, 0)
             end
 
@@ -1764,8 +1841,8 @@ local createNavigation = (function()
             incoming.Visible = true
             outgoing.Visible = true
 
-            local duration = state.tabTime or math.clamp(0.28 * math.abs(incoming.Position.X.Scale), 0.12, 0.28)
-            tween(outgoing, duration, { Position = UDim2.new(-direction, 0, 0, 0) }, Enum.EasingStyle.Quart)
+            local duration = state.tabTime or math.clamp(0.28 * math.max(math.abs(incoming.Position.X.Scale), math.abs(incoming.Position.Y.Scale)), 0.12, 0.28)
+            tween(outgoing, duration, { Position = UDim2.new() - shift }, Enum.EasingStyle.Quart)
             local arrival = tween(incoming, duration, { Position = UDim2.new(0, 0, 0, 0) }, Enum.EasingStyle.Quart)
             completed(arrival, function()
                 if generation ~= tabGeneration or state.destroyed or not incoming.Parent then return end
@@ -1821,7 +1898,7 @@ local createNavigation = (function()
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
-                ScrollBarThickness = 4,
+                ScrollBarThickness = 0,
                 ScrollBarImageColor3 = theme:Slot("LineStrong"),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
@@ -1854,6 +1931,13 @@ local createNavigation = (function()
                 _pageList = pageList,
             }
 
+            function tab._refreshScroll()
+                if not scroller.Parent then return end
+                local overflow = page.AbsoluteSize.Y > scroller.AbsoluteSize.Y + 1
+                scroller.ScrollBarThickness = overflow and (tab._resizing or 0) == 0 and 4 or 0
+            end
+            page:GetPropertyChangedSignal("AbsoluteSize"):Connect(tab._refreshScroll)
+            scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(tab._refreshScroll)
             local hovered = false
             local selected = false
             local function render()
@@ -1884,6 +1968,7 @@ local createNavigation = (function()
                 selected = active
                 render()
             end
+            function tab:Hover(value) hovered = value == true render() end
             btn.MouseEnter:Connect(function()
                 hovered = true
                 render()
@@ -1908,6 +1993,7 @@ local createNavigation = (function()
 
             local empty
             function tab._searchLayout(query, matches)
+                if tab.IsKeyTab or tab.IsCustomTab then return end
                 local any = matches[page]
                 if tab.Columns then
                     local left, right = tab.Columns[1], tab.Columns[2]
@@ -1943,7 +2029,7 @@ local createNavigation = (function()
                 end
                 local nextColumn = 1
                 for _, section in ipairs(state.sections) do
-                    if section._tab == tab and not section.PoppedOut then
+                    if section._tab == tab and not section._parent and not section.PoppedOut then
                         local frame = section.Frame
                         frame.Size = UDim2.new(1, 0, 0, 0)
                         frame.Position = UDim2.new(0, 0, 0, 0)
@@ -1955,6 +2041,13 @@ local createNavigation = (function()
 
             end
 
+            function tab:RefreshSides()
+                for _, section in ipairs(state.sections) do
+                    if section._tab == self and section.Frame.Parent then section:Resize(true) end
+                end
+                self._refreshScroll()
+            end
+            tab.Resize = tab.RefreshSides
             function tab:Section(name2, badge2)
                 return newSection(tab, name2, badge2)
             end
@@ -1962,7 +2055,7 @@ local createNavigation = (function()
             context.decorateTab(tab)
             table.insert(state.tabs, tab)
             popovers.TrackScroll(tab)
-            if #state.tabs == 1 then
+            if not state.activeTab then
                 state.activeTab = tab
                 page.Visible = true
                 scroller.Visible = true
@@ -2172,7 +2265,9 @@ local createLifecycle = (function()
                 local frame = record.frame
                 if frame.Parent then
                     local visible = isVisible(frame)
-                    local match = visible and (query == "" or record.text:find(query, 1, true) ~= nil)
+                    local owner = record.section and record.section._tab
+                    local match = visible and (query == "" or not owner or owner.IsKeyTab
+                        or record.text:find(query, 1, true) ~= nil)
                     if record.group then
                         local group = record.group
                         frame.Visible = visible
@@ -2895,31 +2990,35 @@ local createTooltip = (function()
         local completed = Core.completed
 
         local tipWrap = New("Frame", {
-            Size = UDim2.new(0, 0, 0, 28),
+            Name = "RebornTooltip",
+            AnchorPoint = Vector2.new(0, 0.5),
+            Size = UDim2.fromOffset(0, 32),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Visible = false,
             ZIndex = 60,
             Parent = root or gui,
         })
-        corner(tipWrap, 6)
+        corner(tipWrap, 8)
         local tipScaler = New("UIScale", { Scale = 1, Parent = tipWrap })
         local tipFace = New("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme.Overlay,
+            BackgroundColor3 = theme:Slot("SectionSurface"),
             BorderSizePixel = 0,
             Parent = tipWrap,
         })
-        corner(tipFace, 6)
+        corner(tipFace, 8)
+        local edge = New("UIStroke", { Color = theme:Slot("LineStrong"), Thickness = 1, Parent = tipFace })
         local tipTxt = New("TextLabel", {
             Position = UDim2.new(0, 10, 0, 0),
             Size = UDim2.new(1, -20, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = F.Regular,
-            TextSize = 12,
-            TextColor3 = theme.TextMuted,
-            TextXAlignment = Enum.TextXAlignment.Left,
+            FontFace = F.Medium,
+            TextSize = 14,
+            TextColor3 = theme:Slot("Text"),
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = "",
             Parent = tipFace,
@@ -2930,6 +3029,7 @@ local createTooltip = (function()
             tipState.gen = tipState.gen + 1
             if not tipState.armed then return end
             tipState.armed = false
+            tween(edge, 0.1, { Transparency = 1 })
             tween(tipFace, 0.1, { BackgroundTransparency = 1 })
             local exit = tween(tipTxt, 0.1, { TextTransparency = 1 })
             completed(exit, function()
@@ -2943,25 +3043,26 @@ local createTooltip = (function()
             local rp, rs = (row.AbsolutePosition - (root or gui).AbsolutePosition) / scale, row.AbsoluteSize / scale
             local vy = viewportSize()
             local generation = tipState.gen
-            local tw = clamp(measureText(clean, 12, F.Regular) + 22, 44, 320)
+            local tw = math.min(math.max(52, math.ceil(measureText(clean, 14, F.Medium)) + 26), 320, math.max(1, vy.X - 20))
             local sizeScale = math.max(0.01, state.contentScale or 1)
             tipScaler.Scale = sizeScale
             if generation ~= tipState.gen or state.destroyed or state.closed or state.min or not gui.Enabled or not row.Parent then return end
             local x = rp.X + rs.X + 12 * sizeScale
             if x + tw * sizeScale > vy.X - 10 then x = rp.X - 12 * sizeScale - tw * sizeScale end
             if x < 10 then x = 10 end
-            local cy = clamp(rp.Y + rs.Y / 2, 22, vy.Y - 22)
+            local cy = clamp(rp.Y + rs.Y / 2, 22, math.max(22, vy.Y - 22))
+            killTween(edge, "Transparency")
+            edge.Transparency = 0
             killTween(tipFace, "BackgroundTransparency")
             killTween(tipTxt, "TextTransparency")
             killTween(tipWrap, "Position")
             tipTxt.Text = clean
-            tipWrap.Size = UDim2.new(0, tw, 0, 28)
-            tipWrap.Position = UDim2.new(0, x, 0, cy + 4)
+            tipWrap.Size = UDim2.fromOffset(tw, 32)
+            tipWrap.Position = UDim2.fromOffset(math.round(x), math.round(cy))
             tipWrap.Rotation = 0
             tipWrap.Visible = true
             tipFace.BackgroundTransparency = 0
             tipTxt.TextTransparency = 0
-            tween(tipWrap, 0.14, { Position = UDim2.new(0, x, 0, cy) }, Enum.EasingStyle.Quint)
         end
         local function tipHover(row, cfg, hosts)
             for _, host in ipairs(hosts) do
@@ -3796,6 +3897,7 @@ local createWindow = (function()
             end
 
             local function fitScale(viewport, width, height)
+                if width <= viewport.X * 0.98 and height <= viewport.Y * 0.93 then return 1 end
                 return math.max(0.01, math.min(1,
                     viewport.X * 0.96 / math.max(1, width),
                     viewport.Y * 0.88 / math.max(1, height)))
@@ -3883,6 +3985,9 @@ local createWindow = (function()
                 searchRows = {},
                 sections = {},
                 tabs = {},
+                library = Reborn,
+                controls = #Reborn._windows == 0 and Reborn.Options or {},
+                toggles = #Reborn._windows == 0 and Reborn.Toggles or {},
                 elements = {},
             }
 
@@ -4238,13 +4343,14 @@ local createWindow = (function()
 
             local function updateTabCanvas()
                 if state.deviceMode == "mobile" then
-                    local count = #state.tabs
-                    local width = 0
+                    local count, width = 0, 0
                     for _, tab in ipairs(state.tabs) do
-                        width = width + math.max(0, tab.Button.Size.X.Offset)
+                        if tab.Button.Visible then
+                            count += 1
+                            width += tab._mobileWidth or tab.Button.Size.X.Offset
+                        end
                     end
-                    width = width + math.max(0, count - 1) * tabLayout.Padding.Offset
-                    tabsHolder.Size = UDim2.fromOffset(width, 40)
+                    width += math.max(0, count - 1) * tabLayout.Padding.Offset
 
                     local margin = 14
                     local titleWidth = math.min(
@@ -4253,6 +4359,15 @@ local createWindow = (function()
                     mobileTitle.Size = UDim2.fromOffset(titleWidth, 60)
                     local left = margin + titleWidth + 12
                     local available = math.max(0, W - margin - left)
+                    local trim = math.min(12, math.max(0, math.ceil((width + 8 - available) / math.max(count, 1))))
+                    for _, tab in ipairs(state.tabs) do
+                        if tab.Button.Visible and tab._mobileWidth then
+                            local size = UDim2.fromOffset(tab._mobileWidth - trim, 40)
+                            if tab.Button.Size ~= size then tab.Button.Size = size end
+                            width -= trim
+                        end
+                    end
+                    tabsHolder.Size = UDim2.fromOffset(width, 40)
                     local pillWidth = count > 0 and math.min(width + 8, available) or 0
                     local centeredX = (W - pillWidth) / 2
                     local pillX = math.max(left, math.min(centeredX, W - margin - pillWidth))
@@ -4291,7 +4406,8 @@ local createWindow = (function()
                 local width = math.max(84, math.min(220,
                     math.ceil(measureText(tostring(tab.Name or "Tab"), 16, F.Semibold)) + 36))
                 tab.Compact = false
-                tab:SetTooltip(tab.Description)
+                tab._mobileWidth = width
+                tab:SetTooltip(tab.Tooltip)
                 button.Text = tostring(tab.Name or "Tab")
                 button.Size = UDim2.fromOffset(width, 40)
                 button.TextSize = 16
@@ -4316,7 +4432,7 @@ local createWindow = (function()
             end
 
             local function applyMobileLayout()
-                Window.IsSidebarCompacted = false
+                Window.SidebarCompacted = false
                 header.Visible = false
                 mobileHeader.Visible = true
                 bodyGroup.Position = UDim2.fromOffset(0, 60)
@@ -5272,6 +5388,8 @@ local createWindow = (function()
             local addTab = createNavigation(context, tabsHolder, content, popovers)
 
             state.onTabSelected = function(tab)
+                Window.ActiveTab = tab
+                tab:UpdateTabInfo()
                 syncSegmentIndicator(true)
                 if state.deviceMode ~= "mobile" then return end
                 local x, width = tabGeometry(tab)
@@ -5550,12 +5668,19 @@ local createWindow = (function()
                 table.insert(state.cleanups, fn)
             end
 
-            function Window:Tab(name, iconName)
+            function Window:Tab(name, iconName, description, order)
                 local info = type(name) == "table" and name or {}
-                local tab = addTab(info.Name or info.Title or info.Text or name, info.Icon or iconName)
-                if info.Order then tab:SetOrder(info.Order) end
-                if info.Description then tab:SetTooltip(info.Description) end
-                if self.IsSidebarCompacted then self:SetCompact(true) end
+                local tab = addTab(info.Name or info.Title or info.Text or type(name) == "string" and name or "Tab", info.Icon or iconName)
+                tab.Window, tab.Container = self, tab.Page
+                if info.Order or order then tab:SetOrder(info.Order or order) end
+                tab.Description = info.Description or description
+                tab:SetTooltip(info.Tooltip)
+                if state.activeTab == tab then
+                    self.ActiveTab = tab
+                    tab:UpdateTabInfo()
+                end
+                if info.Visible == false then tab:SetVisible(false) end
+                if self:IsSidebarCompacted() then self:SetCompact(true) end
                 if state.deviceMode == "mobile" then
                     styleMobileTab(tab)
                     tab._setActive(tab == state.activeTab)
@@ -5617,6 +5742,14 @@ local createWindow = (function()
                 end
             end
 
+            function Window:UpdateDependencyBoxes()
+                for _, item in ipairs(table.clone(state.elements)) do
+                    if item.kind == "Group" and item.el.Update and not item.destroyed then item.el:Update() end
+                end
+            end
+            function Window:UpdateNotificationPositions(snap)
+                if toastLayer then toastLayer.Relayout(not snap) end
+            end
             function Window:SetTheme(value) return theme:Set(value) end
 
             function Window:SetBackground(options)
@@ -5645,7 +5778,11 @@ local createWindow = (function()
                 end
             end
 
-            function Window:Toggle()
+            function Window:Toggle(value)
+                if value ~= nil then
+                    if value == self:IsVisible() then return end
+                    if not value then setMinimized(true) return end
+                end
                 if state.min then
                     setMinimized(false)
                 elseif state.closed then
@@ -5836,10 +5973,20 @@ local createWindow = (function()
                 root = root, sidebar = sidebar, tabs = tabScroller, content = content, title = titleLbl,
                 divider = sidebarDivider, order = gui.DisplayOrder, corners = { winCorner, faceCorner },
             }, config)
-            Window.AddTab, Window.AddCustomTab = Window.Tab, Window.Tab
-            function Window:AddKeyTab(name, icon)
-                local tab = self:Tab(name, icon)
-                local width = type(name) == "table" and tonumber(name.MaxWidth) or 300
+            Window.AddTab = Window.Tab
+            function Window:AddCustomTab(...)
+                local tab = self:Tab(...)
+                tab.IsCustomTab = true
+                tab._pageList:Destroy()
+                tab.Page.AutomaticSize = Enum.AutomaticSize.None
+                tab.Page.Size = UDim2.fromScale(1, 1)
+                return tab
+            end
+            function Window:AddKeyTab(name, icon, description, order)
+                local tab = self:Tab(name or "Key", icon or "key", description, order)
+                local width = math.clamp(type(name) == "table" and tonumber(name.MaxWidth) or 320, 216, 520)
+                tab.IsKeyTab, tab.Rows, tab._tab = true, tab.Page, tab
+                context.install(tab)
                 tab.Page.AnchorPoint = Vector2.new(0.5, 0)
                 local function center()
                     local free = tab._scroller.AbsoluteSize.Y - tab.Page.AbsoluteSize.Y
@@ -5849,12 +5996,15 @@ local createWindow = (function()
                 tab.Page:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
                 tab._scroller:GetPropertyChangedSignal("AbsoluteSize"):Connect(center)
                 center()
-                tab._pageList.Padding = UDim.new(0, 14)
+                tab._pageList.Padding = UDim.new(0, 10)
                 New("UISizeConstraint", {
                     MaxSize = Vector2.new(width + GEO.ContentPadS * 2, math.huge), Parent = tab.Page,
                 })
                 return tab
             end
+            local keys = Window:KeybindMenu()
+            keys:SetVisible(false)
+            self.KeybindMenu, self.KeybindFrame = keys, keys.Frame
             Window.ChangeTitle = Window.SetTitle
             Window.OnUnload = Window.AddCleanup
             self.Window, self.Toggles, self.Options, self.Cursor = Window, state.toggles, Window.Controls, Window.Cursor
@@ -5862,9 +6012,11 @@ local createWindow = (function()
                 if self.Window ~= Window then return end
                 local previous = self._windows[#self._windows - 1]
                 self.Window = previous
-                self.Options = previous and previous.Controls
-                self.Toggles = previous and previous.Toggles
+                self.Options = previous and previous.Controls or {}
+                self.Toggles = previous and previous.Toggles or {}
                 self.Cursor = previous and previous.Cursor
+                self.KeybindMenu = previous and previous.KeybindPanel
+                self.KeybindFrame = self.KeybindMenu and self.KeybindMenu.Frame
             end)
             function Window:Tooltip(host, text)
                 local options = { Tooltip = text }
@@ -6155,6 +6307,7 @@ Components.Controls = (function()
             local label
             if caption then
                 label = ctx.rowLabel(frame, cfg.Text, right)
+                label.TextXAlignment = Enum.TextXAlignment.Center
                 label.Position = UDim2.fromOffset(left, margin + 8)
                 label.Size = UDim2.new(1, -left - right, 0, 16)
                 theme:Bind(label, "TextColor3", "TextMuted")
@@ -6244,6 +6397,7 @@ Components.Controls = (function()
                     label.Size = UDim2.new(labelSize.X.Scale, reserve, labelSize.Y.Scale, labelSize.Y.Offset)
                 end
             end
+            el.UpdateAddons = function() if #slots > 0 then align() end end
             local function attach(kind, a, b)
                 local options = arguments(a, b)
                 local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
@@ -6327,6 +6481,7 @@ Components.Controls = (function()
                 local function create(_, a, b)
                     if state.destroyed then return end
                     local cfg = arguments(a, b)
+                    if name == "Toggle" and state.library and state.library.ForceCheckbox then cfg.Checkbox = true end
                     local el = factory(section, cfg)
                     if el then
                         extend(section, el, cfg)
@@ -6334,8 +6489,10 @@ Components.Controls = (function()
                     end
                     return el
                 end
-                target[name], target["Add" .. name] = create, create
+                if target[name] == nil then target[name] = create end
+                target["Add" .. name] = create
             end
+            target.AddDependencyGroupbox = target.DependencyBox
             target.AddKeyPicker = target.Keybind
             target.AddTextbox = target.Input
             target.AddUIPassthrough = target.Custom
@@ -6374,6 +6531,7 @@ Components.Groups = (function()
                     end
                     if self.Visible ~= show then self:SetVisible(show) end
                 end
+                self.Update = update
                 for _, pair in ipairs(conditions) do
                     table.insert(subscriptions, pair[1]:Observe(update))
                     local signal = pair[1]._row.Destroying:Connect(function() self:SetVisible(false) end)
@@ -6391,17 +6549,43 @@ Components.Groups = (function()
             local box = group(parent, cfg)
             local bar = box:Row({ Gap = 4 })
             box.Tabs = {}
-            function box:AddTab(name)
+            function box:AddTab(name, icon, maxHeight)
+                local cfg = type(name) == "table" and name or { Name = name, Icon = icon, MaxHeight = maxHeight }
                 local page = group(self, {})
+                page.Name = cfg.Name or cfg.Title or "Tab"
+                page.Description = cfg.Description
+                page.MaxHeight = cfg.MaxHeight
                 table.insert(self.Tabs, page)
+                function page:SetMaxHeight(height)
+                    self.MaxHeight = height
+                    if box.ActiveTab == self and box.Group then box.Group:SetMaxHeight(height or box.MaxHeight) end
+                end
                 function page:Select()
                     for _, tab in ipairs(box.Tabs) do
                         tab:SetVisible(tab == self)
                         tab.Button:SetSelected(tab == self)
                     end
                     box.ActiveTab = self
+                    if box.OnSelect then box.OnSelect(self) end
+                    if box.Group and box.Group.MaxHeight ~= (self.MaxHeight or box.MaxHeight) then
+                        box.Group:SetMaxHeight(self.MaxHeight or box.MaxHeight)
+                    end
                 end
-                page.Button = bar:Button(name, function() page:Select() end)
+                function page:Show() self:Select() end
+                function page:Hide() self:SetVisible(false) end
+                page.Button = bar:Button({ Text = page.Name, Icon = cfg.Icon or cfg.IconName, Callback = function() page:Select() end })
+                local destroy = page.Destroy
+                function page:Destroy()
+                    if self.Destroyed then return end
+                    local i = table.find(box.Tabs, self)
+                    if i then table.remove(box.Tabs, i) end
+                    self.Button:Destroy()
+                    destroy(self)
+                    if box.ActiveTab == self then
+                        box.ActiveTab = nil
+                        if box.Tabs[1] then box.Tabs[1]:Select() end
+                    end
+                end
                 page:SetVisible(false)
                 if not self.ActiveTab then page:Select() end
                 return page
@@ -6616,9 +6800,9 @@ Components.ThemeManager = (function()
             local color = ctx.hexToColor(value)
             if not color then return false end
             if key == "Accent" then return theme:Set(color) end
-            local palette = http:JSONDecode(encode())
-            palette[key] = ctx.colorToHex(color)
-            return self:Import(http:JSONEncode(palette))
+            local palette = { Accent = theme.Root, Preset = theme.Preset, AccentHover = theme.AccentHover }
+            palette[key] = color
+            return theme:Set(palette)
         end
         function manager:Save(name) return pcall(store().Write, store(), name, encode()) end
         function manager:Load(name)
@@ -6662,14 +6846,19 @@ Components.ThemeManager = (function()
             for key in pairs(themeModule.Default) do table.insert(keys, key) end
             table.sort(keys)
             local picker
+            local function source(name)
+                return name == "Accent" and theme.Root or theme[name]
+            end
             local key = group:Dropdown({ Text = "Color", Searchable = true, Options = keys,
-                Callback = function(value) picker:Set(theme[value]) end })
-            picker = group:ColorPicker({ Text = "Value", Value = theme[key.Value],
-                Callback = function(value) manager:SetColor(key.Value, value) end })
+                Callback = function(value) picker:Set(source(value)) end })
+            picker = group:ColorPicker({ Text = "Value", Value = source(key.Value),
+                Callback = function(_, color) manager:SetColor(key.Value, color) end })
+            group.ValuePicker, group.ColorKey = picker, key
             local contrast = group:Paragraph("")
             local function refresh()
                 if picker.Destroyed then return end
-                picker:Set(theme[key.Value])
+                local color = source(key.Value)
+                if picker.Value ~= color then picker:Set(color) end
                 contrast:Set(string.format("Text %.1f:1   |   Accent %.1f:1",
                     manager:Contrast("Text", "Surface"), manager:Contrast("OnAccent", "Accent")))
             end
@@ -6712,21 +6901,21 @@ Components.Panels = (function()
         local theme, geo = ctx.theme, ctx.GEO
         local function panel(options)
             local card = ctx.New("Frame", {
-                Size = UDim2.fromOffset(options.Width or 260, 0),
+                ClipsDescendants = true, Size = UDim2.fromOffset(options.Width or 260, 0),
                 Position = options.Position or UDim2.fromOffset(20, 90),
                 BackgroundColor3 = theme:Slot("Surface"), BorderSizePixel = 0,
                 ZIndex = options.ZIndex or 35, Parent = options.Parent or root,
             })
             ctx.corner(card, geo.WindowRadius)
             local scroll = ctx.New("ScrollingFrame", {
-                BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3,
+                BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingEnabled = false,
                 ScrollBarImageColor3 = theme.LineStrong, CanvasSize = UDim2.new(),
-                AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
-                Size = UDim2.fromScale(1, 1), Parent = card,
+                ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true,
+                Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, -4, 1, -16), Parent = card,
             })
             local rows = ctx.New("Frame", {
-                BackgroundTransparency = 1, Size = UDim2.new(1, -24, 0, 0),
-                Position = UDim2.fromOffset(12, 12), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
+                BackgroundTransparency = 1, Size = UDim2.new(1, -20, 0, 0),
+                Position = UDim2.fromOffset(12, 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
             })
             local layout = ctx.list(rows, geo.RowGap)
             local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset }
@@ -6738,8 +6927,11 @@ Components.Panels = (function()
                 local bounds = root.AbsoluteSize / scale
                 card.Size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
                     math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
-                scroll.ScrollBarThickness = height > card.Size.Y.Offset and 3 or 0
-                scroll.CanvasSize = UDim2.fromOffset(0, height)
+                local overflow = height > card.Size.Y.Offset + 1
+                scroll.ScrollingEnabled = overflow
+                scroll.ScrollBarThickness = overflow and not rows:GetAttribute("Resizing") and 3 or 0
+                scroll.CanvasSize = UDim2.fromOffset(0, overflow and height - 16 or 0)
+                if not overflow then scroll.CanvasPosition = Vector2.zero end
             end
             function view:SetWidth(value) self.Width = value self:Resize() end
             function view:SetVisible(value) self.Visible, card.Visible = value, value end
@@ -6748,6 +6940,7 @@ Components.Panels = (function()
                 self.Destroyed = true
                 card:Destroy()
             end
+            rows:GetAttributeChangedSignal("Resizing"):Connect(function() view:Resize() end)
             layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() view:Resize() end)
             ctx.connect(card, root:GetPropertyChangedSignal("AbsoluteSize"), function() view:Resize() end)
             card.Destroying:Once(function() view.Destroyed = true end)
@@ -6772,6 +6965,21 @@ Components.Panels = (function()
             end)
         end
         function window:MakeDraggable(frame, handle, section) return draggable(frame, handle or frame, section) end
+        function window:MakeResizable(frame, handle, callback)
+            handle.Active = true
+            frame.Destroying:Once(function() ctx.input.Cancel(frame) end)
+            return ctx.connect(frame, handle.InputBegan, function(input)
+                local start, origin = input.Position, frame.AbsoluteSize
+                ctx.input.Begin(frame, input, function(movement)
+                    local delta = movement.Position - start
+                    local scale = ctx.state.rootScale or 1
+                    local bounds = root.AbsoluteSize - (frame.AbsolutePosition - root.AbsolutePosition)
+                    frame.Size = UDim2.fromOffset(math.clamp(origin.X + delta.X, 1, math.max(1, bounds.X)) / scale,
+                        math.clamp(origin.Y + delta.Y, 1, math.max(1, bounds.Y)) / scale)
+                    if callback then callback(frame.Size) end
+                end)
+            end)
+        end
         function window:DraggableMenu(title, options)
             local menu = panel(options or {})
             menu.Header = menu:Label({ Text = title, Size = 15 })
@@ -6895,8 +7103,24 @@ Components.Panels = (function()
         end)
 
         function window:KeybindMenu()
-            local menu = self:DraggableMenu("Keybinds", { Width = 220, Position = UDim2.new(0, 20, 0.3, 0) })
+            if self.KeybindPanel and not self.KeybindPanel.Destroyed then return self.KeybindPanel end
+            local menu = self:DraggableMenu("Keybinds", { Width = 232, Position = UDim2.new(0, 20, 0.3, 0) })
+            self.KeybindPanel = menu
             local labels = {}
+            local function headerButton(name, offset, callback)
+                local button = ctx.New("TextButton", {
+                    Size = UDim2.fromOffset(24, 24), AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -offset, 0.5, 0), BackgroundTransparency = 1, Text = "",
+                    Parent = menu.Header.Label, ZIndex = 2,
+                })
+                local image = ctx.icon(button, name, 16, theme.TextMuted)
+                if image then image.Position = UDim2.fromOffset(4, 4) end
+                button.Activated:Connect(callback)
+                return button, image
+            end
+            local gear = headerButton("settings", 28, function() menu:ToggleSettings() end)
+            local _, arrow = headerButton("chevron-up", 0, function() menu:ToggleCollapsed() end)
+            menu.VisibilityControl = true
             function menu:Refresh()
                 if self.Destroyed then return end
                 for _, kb in ipairs(ctx.state.keybinds) do
@@ -6908,25 +7132,66 @@ Components.Panels = (function()
                         end)
                     end
                     local label = labels[kb]
-                    label:Set((kb.Text or "Action") .. "  |  " .. kb.Name .. "  " .. kb.Mode)
+                    local text = (kb.Text or "Action") .. "  |  " .. kb.Name .. "  " .. kb.Mode
+                    if label.Label.Text ~= text then label:Set(text) end
                     label.Label.TextColor3 = kb.Active and theme.AccentText or theme.TextMuted
-                    label:SetVisible(not self.Collapsed and not kb.Disabled and (not self.ActiveOnly or kb:GetState()))
+                    local visible = not self.Collapsed and not self.SettingsOpen and not kb.Disabled
+                        and not kb.MenuHidden and (not self.ActiveOnly or kb:GetState())
+                    if label.Visible ~= visible then label:SetVisible(visible) end
                 end
             end
-            function menu:SetCollapsed(value) self.Collapsed = value self:Refresh() end
+            function menu:SetCollapsed(value)
+                self.Collapsed = value == true
+                if arrow then arrow.Rotation = self.Collapsed and 180 or 0 end
+                if self.Collapsed and self.SettingsOpen then self:SetSettingsOpen(false) else self:Refresh() end
+            end
             function menu:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
-            function menu:SetSettingsOpen(value)
-                if not self.Settings then
-                    self.Settings = self:Checkbox("Active only", function(active) self.ActiveOnly = active self:Refresh() end)
+            local switches = {}
+            function menu:RefreshSettings()
+                if not self.Settings or self.Destroyed then return end
+                for _, kb in ipairs(ctx.state.keybinds) do
+                    if kb.NoUI then continue end
+                    if not switches[kb] then
+                        local option = self.Settings:Checkbox({ Text = kb.Text or kb.Name, Value = not kb.MenuHidden,
+                            Callback = function(show) kb.MenuHidden = not show end })
+                        switches[kb] = option
+                        ctx.connect(menu.Frame, kb._row.Destroying, function()
+                            option:Destroy()
+                            switches[kb] = nil
+                        end)
+                    end
+                    switches[kb]:SetText(kb.Text or kb.Name)
                 end
-                self.Settings:SetVisible(value)
+            end
+            function menu:SetVisibilityControl(value)
+                self.VisibilityControl = value == true
+                gear.Visible = self.VisibilityControl
+                if not gear.Visible then self:SetSettingsOpen(false) end
+            end
+            function menu:SetSettingsOpen(value)
+                value = value == true and self.VisibilityControl
+                if value then
+                    if self.Collapsed then self:SetCollapsed(false) end
+                    if not self.Settings then
+                        self.Settings = self:DependencyBox()
+                        self.Settings:Checkbox("Active only", function(active) self.ActiveOnly = active end)
+                        self.Settings:Divider("Show shortcuts")
+                    end
+                    self:RefreshSettings()
+                end
                 self.SettingsOpen = value
+                if self.Settings then self.Settings:SetVisible(value) end
+                self:Refresh()
             end
             function menu:ToggleSettings() self:SetSettingsOpen(not self.SettingsOpen) end
             menu.Header.Label.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton2 then menu:ToggleSettings() end
             end)
-            ctx.state.refreshKeys = function() menu:Refresh() end
+            ctx.theme:Watch(menu.Frame, function() menu:Refresh() end)
+            ctx.state.refreshKeys = function()
+                if menu.SettingsOpen then menu:RefreshSettings() end
+                menu:Refresh()
+            end
             menu.Frame.Destroying:Once(function() ctx.state.refreshKeys = nil end)
             menu:Refresh()
             return menu
@@ -7024,18 +7289,26 @@ Components.Dialogs = (function()
             local view, cover = modal(cfg.WindowWidth or cfg.ContentWidth or 380, cfg.AlwaysOnTop)
             self.ActiveLoading = view
             cover.Destroying:Once(function() if self.ActiveLoading == view then self.ActiveLoading = nil end end)
-            local title = view:Label({ Text = cfg.Title or owner.Title, Size = 17, Icon = cfg.Icon })
+            local columns = view:DependencyBox()
+            columns.Rows:FindFirstChildOfClass("UIListLayout"):Destroy()
+            local main = columns:DependencyBox()
+            view.Sidebar = columns:DependencyBox()
+            view.Content = main
+            view.WindowWidth = cfg.WindowWidth or 380
+            view.ContentWidth = cfg.ContentWidth or view.WindowWidth
+            view.SidebarWidth = cfg.SidebarWidth or 174
+            view.ShowSidebar = cfg.ShowSidebar == true
+            local title = main:Label({ Text = cfg.Title or owner.Title, Size = 17, Icon = cfg.Icon })
             title.Label.TextColor3 = theme.Text
-            local message = view:Label("Loading")
-            local desc = view:Label("")
-            desc:SetVisible(false)
-            local bar = view:ProgressBar({ Text = "Progress", Min = 0, Max = 1 })
+            local message = main:Label(cfg.Message or "Loading")
+            local desc = main:Label(cfg.Description or "")
+            desc:SetVisible(desc.Label.Text ~= "")
+            local bar = main:ProgressBar({ Text = "Progress", Min = 0, Max = 1 })
             local errors = view:DependencyBox()
             local errorLabel = errors:Label("")
             errorLabel.Label.TextColor3 = theme.Error
             errors:SetVisible(false)
-            view.Sidebar = view:DependencyBox()
-            view.Sidebar:SetVisible(cfg.ShowSidebar == true)
+
             view.CurrentStep, view.TotalSteps = 0, 1
             local spinner, rotation
             local seconds = cfg.LoadingIconTweenTime or 1.2
@@ -7070,10 +7343,37 @@ Components.Dialogs = (function()
                 bar:SetRange(0, self.TotalSteps)
                 self:SetCurrentStep(self.CurrentStep)
             end
-            function view:SetWindowHeight(value) self.MaxHeight = value self:Resize() end
-            view.SetWindowWidth = view.SetWidth
-            view.SetContentWidth = view.SetWidth
-            function view:ShowSidebarPage(value) self.Sidebar:SetVisible(value ~= false) end
+            local function layout()
+                if view.Destroyed then return end
+                local holder = view.Sidebar.Frame
+                local width = columns.Frame.AbsoluteSize.X / (ctx.state.rootScale or 1)
+                local split = view.ShowSidebar and not view.IsError
+                local side = math.min(view.SidebarWidth, math.floor(width * 0.42))
+                local stack = split and width - side < 214
+                main.Frame.Size = UDim2.new(1, split and not stack and -side - 12 or 0, 0, 0)
+                if stack then
+                    holder.Size = UDim2.new(1, 0, 0, 0)
+                    holder.Position = UDim2.fromOffset(0, math.ceil(main.Frame.AbsoluteSize.Y / (ctx.state.rootScale or 1)) + 10)
+                else
+                    holder.Size = UDim2.fromOffset(side, 0)
+                    holder.Position = UDim2.new(1, -side, 0, 0)
+                end
+            end
+            columns.Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+            main.Frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+            function view:UpdateLayout()
+                local show = self.ShowSidebar and not self.IsError
+                if columns.Visible == self.IsError then columns:SetVisible(not self.IsError) end
+                if self.Sidebar.Visible ~= show then self.Sidebar:SetVisible(show) end
+                self.MaxHeight = self.IsError and cfg.WindowErrorHeight or self.WindowHeight
+                self:SetWidth(show and self.ContentWidth + self.SidebarWidth or self.WindowWidth)
+                layout()
+            end
+            function view:SetWindowHeight(value) self.WindowHeight = value self:UpdateLayout() end
+            function view:SetWindowWidth(value) self.WindowWidth = math.max(188, value) self:UpdateLayout() end
+            function view:SetContentWidth(value) self.ContentWidth = math.max(188, value) self:UpdateLayout() end
+            function view:SetSidebarWidth(value) self.SidebarWidth = math.max(108, value) self:UpdateLayout() end
+            function view:ShowSidebarPage(value) self.ShowSidebar = value ~= false self:UpdateLayout() end
             function view:SetErrorMessage(text) errorLabel:Set(text) end
             local actions
             function view:SetErrorButtons(options)
@@ -7084,19 +7384,27 @@ Components.Dialogs = (function()
                 end
             end
             function view:ShowErrorPage(text, options)
+                if text == false then self:Continue() return end
                 self.IsError = true
+                self:UpdateLayout()
                 errors:SetVisible(true)
                 bar:SetVisible(false)
                 if spinner then spinner.Visible = false end
-                self:SetErrorMessage(text or "Loading failed")
-                self:SetErrorButtons(options or { { Title = "Continue", Callback = function() self:Continue() end } })
+                if type(text) == "string" or errorLabel.Label.Text == "" then
+                    self:SetErrorMessage(type(text) == "string" and text or "Loading failed")
+                end
+                if options or not actions then
+                    self:SetErrorButtons(options or { { Title = "Continue", Callback = function() self:Continue() end } })
+                end
             end
             function view:Continue()
                 self.IsError = false
+                self:UpdateLayout()
                 if spinner then spinner.Visible = true end
                 errors:SetVisible(false)
                 bar:SetVisible(true)
             end
+            view.IsError = false
             view:SetLoadingIcon(cfg.LoadingIcon or "loader")
             view:SetTotalSteps(cfg.TotalSteps or 1)
             view:SetCurrentStep(cfg.CurrentStep or 0)
@@ -7117,7 +7425,7 @@ Components.WindowTools = (function()
         })
         function window:SetFooter(value)
             footer.Text = tostring(value or "")
-            footer.Visible = footer.Text ~= "" and not self.IsSidebarCompacted
+            footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
             if state.deviceMode ~= "mobile" then
                 ui.tabs.Size = UDim2.new(1, 0, 1, footer.Visible and -44 or -20)
             end
@@ -7125,7 +7433,7 @@ Components.WindowTools = (function()
         function window:GetSidebarWidth() return width end
         function window:SetSidebarWidth(value)
             if state.deviceMode == "mobile" then return end
-            local compact = self.IsSidebarCompacted
+            local compact = self.SidebarCompacted
             local maximum = frame.Size.X.Offset - (config.MinContainerWidth or 275)
             local minimum = config.MinSidebarWidth or 112
             if compact then
@@ -7139,13 +7447,14 @@ Components.WindowTools = (function()
             ui.content.Position = UDim2.fromOffset(width + 1, 0)
             ui.content.Size = UDim2.new(1, -width - 1, 1, 0)
         end
+        function window:IsSidebarCompacted() return self.SidebarCompacted == true end
         function window:SetCompact(value)
             if state.deviceMode == "mobile" then return end
-            self.IsSidebarCompacted = value == true
+            self.SidebarCompacted = value == true
             self:SetSidebarWidth(full)
             for _, tab in ipairs(state.tabs) do
-                tab.Compact = self.IsSidebarCompacted
-                tab:SetTooltip(tab.Description)
+                tab.Compact = self.SidebarCompacted
+                tab:SetTooltip(tab.Tooltip)
                 tab._layoutTab(tab.Compact)
             end
             self:SetFooter(footer.Text)
@@ -7161,7 +7470,7 @@ Components.WindowTools = (function()
                     local value = origin + (moved.Position.X - start) / (state.scale or 1)
                     if config.EnableCompacting and not config.DisableCompactingSnap then
                         local compact = value < (config.SidebarCollapseThreshold or 86)
-                        if window.IsSidebarCompacted ~= compact then window:SetCompact(compact) end
+                        if window:IsSidebarCompacted() ~= compact then window:SetCompact(compact) end
                     end
                     window:SetSidebarWidth(value)
                 end)
@@ -7190,7 +7499,9 @@ Components.WindowTools = (function()
         function window:SetAnimations(value, duration, offset, direction)
             state.animations = type(value) == "table" and value or {}
             state.motion = value ~= false
-            state.tabTime, state.swipe, state.direction = duration, offset, direction
+            state.tabTime = duration and math.max(0, duration) or nil
+            state.swipe = offset and math.max(0, offset) or nil
+            state.direction = type(direction) == "string" and direction:lower() or nil
         end
         function window:SetFont(value)
             local font = typeof(value) == "EnumItem" and Font.fromEnum(value) or value
@@ -7213,6 +7524,19 @@ Components.WindowTools = (function()
                 if image then image.Position = UDim2.new(0, 0, 0.5, -size / 2) end
                 ui.title.Position += UDim2.fromOffset(size + 7, 0)
             end
+        end
+        function window:RefreshTitleSize()
+            if ui.resizeTitle then ui.resizeTitle() end
+        end
+        function window:ShowTabInfo(name, description)
+            local text = tostring(name or "")
+            if description and description ~= "" then text ..= "   |   " .. description end
+            ui.title.Text = text
+            self:RefreshTitleSize()
+        end
+        function window:HideTabInfo()
+            ui.title.Text = self.Title
+            self:RefreshTitleSize()
         end
         if config.GlobalSearch and not config.DisableSearch then
             local title, zone = ui.title, ui.title.Parent
@@ -7261,6 +7585,7 @@ Components.WindowTools = (function()
                 container.Size = UDim2.fromOffset(width, 26)
                 title.Size = UDim2.new(1, -title.Position.X.Offset - (container.Visible and width + 22 or 8), 0, 18)
             end
+            ui.resizeTitle = resize
             zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
             resize()
             field.Focused:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.52 }) end)
@@ -7298,6 +7623,17 @@ Components.NavigationTools = (function()
         function ctx.decorateSection(section, options)
             local original = section.Frame.Parent
             local panel, dock, drag
+            section.PoppedOut = false
+            section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
+            section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+            function section:RefreshPopOutPlaceholder()
+                if dock then
+                    dock.Text = "Dock " .. self.Title.Text
+                    dock.LayoutOrder = self.Frame.LayoutOrder
+                    dock.Visible = not self.Hidden
+                end
+                if panel then panel:SetVisible(not self.Hidden) end
+            end
             function section:SetDescription(text)
                 if not self.Description then
                     self.Description = self:Label("")
@@ -7314,13 +7650,17 @@ Components.NavigationTools = (function()
                 self.PopOutHeight = height
                 if panel then panel.MaxHeight = height panel:Resize() end
             end
-            function section:SetPoppedOut(value)
-                if self.PoppedOut == value or not ctx.panel then return end
+            function section:SetPoppedOut(value, position)
+                value = value == true
+                if self.PoppedOut == value or not ctx.panel or value and not self.PopOutEnabled then return end
+                ctx.closeAllPops()
+                self:Resize(true)
+                if self.BeforePopOut then self.BeforePopOut(value) end
                 self.PoppedOut = value
                 self:_layoutHeader(value)
                 if value then
                     original = self.Frame.Parent
-                    panel = ctx.panel({ Width = self.PopOutWidth or 300 })
+                    panel = ctx.panel({ Width = self.PopOutWidth or 300, Position = position })
                     panel.MaxHeight = self.PopOutHeight
                     self.Frame.Parent = panel.Rows
                     drag = ctx.owner:MakeDraggable(panel.Frame, self.Header, self)
@@ -7339,6 +7679,9 @@ Components.NavigationTools = (function()
                     panel:Destroy()
                     dock, panel = nil, nil
                 end
+                self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
+                self:RefreshPopOutPlaceholder()
+                if self.AfterPopOut then self.AfterPopOut(value) end
             end
             function section:TogglePoppedOut() self:SetPoppedOut(not self.PoppedOut) end
             section.Header.MouseButton2Click:Connect(function() section:TogglePoppedOut() end)
@@ -7359,10 +7702,21 @@ Components.NavigationTools = (function()
         function ctx.decorateTab(tab)
             local tooltip = {}
             function tab:SetTooltip(text)
-                self.Description = text
+                self.Tooltip = text
                 tooltip.Tooltip = text or (self.Compact and self.Name or nil)
             end
             if ctx.tipHover then ctx.tipHover(tab.Button, tooltip, { tab.Button }) end
+            function tab:UpdateTabInfo()
+                local sub = self.SubTabs and self.SubTabs.ActiveTab
+                if state.activeTab ~= self then return end
+                if sub then
+                    ctx.owner:ShowTabInfo(self.Name .. " / " .. sub.Name, sub.Description or self.Description)
+                elseif self.Description then
+                    ctx.owner:ShowTabInfo(self.Name, self.Description)
+                else
+                    ctx.owner:HideTabInfo()
+                end
+            end
             function tab:SetOrder(value) self.Button.LayoutOrder = value end
             function tab:SetVisible(value)
                 self.Button.Visible = value
@@ -7371,7 +7725,8 @@ Components.NavigationTools = (function()
                         if other.Button.Visible then other:Select() return end
                     end
                     self._scroller.Visible = false
-                    state.activeTab = nil
+                    state.activeTab, ctx.owner.ActiveTab = nil, nil
+                    ctx.owner:HideTabInfo()
                 elseif value and not state.activeTab then self:Select() end
             end
             function tab:Hide() self:SetVisible(false) end
@@ -7397,22 +7752,34 @@ Components.NavigationTools = (function()
                 end
                 return self:Section(info)
             end
-            function tab:AddLeftGroupbox(value) return self:AddGroupbox(value, 1) end
-            function tab:AddRightGroupbox(value) return self:AddGroupbox(value, 2) end
+            local function groupInfo(value, icon, visible, collapsed, fixed)
+                if type(value) == "table" then return value end
+                return { Name = value, Icon = icon, Visible = visible, Collapsed = collapsed, DisableCollapsing = fixed }
+            end
+            function tab:AddLeftGroupbox(...) return self:AddGroupbox(groupInfo(...), 1) end
+            function tab:AddRightGroupbox(...) return self:AddGroupbox(groupInfo(...), 2) end
             function tab:AddTabbox(info, side)
                 local group = self:AddGroupbox(info or {}, side)
                 local tabs = group:Tabbox()
-                tabs.Group = group
+                tabs.Group, tabs.MaxHeight = group, group.MaxHeight
                 if group.Title.Text == "" then group.Header.Visible = false end
                 function tabs:SetPoppedOut(value) group:SetPoppedOut(value) end
-                function tabs:SetMaxHeight(value) group:SetMaxHeight(value) end
+                function tabs:SetMaxHeight(value)
+                    self.MaxHeight = value
+                    group:SetMaxHeight(self.ActiveTab and self.ActiveTab.MaxHeight or value)
+                end
                 return tabs
             end
             function tab:AddLeftTabbox(info) return self:AddTabbox(info, 1) end
             function tab:AddRightTabbox(info) return self:AddTabbox(info, 2) end
-            function tab:AddSubTab(name)
-                if not self.SubTabs then self.SubTabs = self:AddTabbox() end
-                return self.SubTabs:AddTab(name)
+            function tab:AddSubTab(name, icon)
+                if not self.SubTabs then
+                    self.SubTabs = self:AddTabbox()
+                    self.SubTabs.OnSelect = function() self:UpdateTabInfo() end
+                end
+                local sub = self.SubTabs:AddTab(name, icon)
+                ctx.decorateSubTab(sub, self)
+                return sub
             end
             function tab:UpdateWarningBox(value)
                 local info = type(value) == "table" and value or { Text = value }
@@ -7425,17 +7792,64 @@ Components.NavigationTools = (function()
                 self.Warning:SetVisible(value ~= nil and value ~= false and info.Visible ~= false)
                 return self.Warning
             end
-            function tab:AddKeyBox(cfg)
-                local group = self:Section({ Name = cfg.Title or "Key", Icon = cfg.Icon or "key" })
-                if cfg.Description then
-                    local description = group:Label(cfg.Description)
-                    description.Label.TextColor3 = ctx.theme.Text
-                end
-                local field = group:Input({ Text = cfg.Text or "Key", Placeholder = cfg.Placeholder, Value = cfg.Default })
-                group:Button(cfg.ButtonText or "Submit", function()
-                    if cfg.Callback then cfg.Callback(field.Text, field) end
+            function tab:AddKeyBox(value)
+                local cfg = type(value) == "function" and { Callback = value } or ctx.normCfg(value)
+                local parent = self.IsKeyTab and self or self:Section({ Name = cfg.Title or "Key", Icon = cfg.Icon or "key" })
+                if cfg.Description then parent:Label(cfg.Description) end
+                local row = ctx.New("Frame", {
+                    Name = "KeyEntry", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), Parent = parent.Rows,
+                })
+                local buttonText = tostring(cfg.ButtonText or "Execute")
+                local width = math.clamp(math.ceil(ctx.measureText(buttonText, 14, ctx.F.Medium)) + 24, 78, 140)
+                local box = ctx.New("TextBox", {
+                    Name = "Key", Size = UDim2.new(1, -width - 8, 1, 0), Text = tostring(cfg.Value or ""),
+                    PlaceholderText = cfg.Placeholder or cfg.Text or "Key", ClearTextOnFocus = false,
+                    TextColor3 = ctx.theme:Slot("Text"), PlaceholderColor3 = ctx.theme:Slot("TextMuted"),
+                    BackgroundColor3 = ctx.theme:Slot("SectionSurface"), BorderSizePixel = 0, TextSize = 14,
+                    FontFace = ctx.F.Regular, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
+                })
+                ctx.padding(box, 0, 11, 0, 11)
+                ctx.corner(box, ctx.GEO.ControlRadius)
+                local edge = ctx.New("UIStroke", {
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = ctx.theme.LineStrong, Parent = box,
+                })
+                local button = ctx.New("TextButton", {
+                    Name = "Submit", Text = buttonText, FontFace = ctx.F.Medium, TextSize = 14,
+                    TextColor3 = ctx.theme:Slot("Text"), BackgroundColor3 = ctx.theme:Slot("Overlay"),
+                    Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(1, 0),
+                    Size = UDim2.new(0, width, 1, 0), BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd,
+                    Parent = row,
+                })
+                ctx.corner(button, ctx.GEO.ControlRadius)
+                local field = { Text = box.Text, Value = box.Text, Box = box, Button = button }
+                local function outline() edge.Color = box:IsFocused() and ctx.theme.Accent or ctx.theme.LineStrong end
+                ctx.theme:Watch(edge, outline)
+                box.Focused:Connect(outline)
+                box:GetPropertyChangedSignal("Text"):Connect(function()
+                    field.Text, field.Value = box.Text, box.Text
                 end)
-                return field
+                function field:Set(text)
+                    box.Text = tostring(text or "")
+                    self.Text, self.Value = box.Text, box.Text
+                end
+                function field:Submit()
+                    if self.Disabled or self.Destroyed or self.Busy then return end
+                    self.Text, self.Value = box.Text, box.Text
+                    self.Busy = true
+                    cfg.Callback(self.Text, self)
+                    self.Busy = false
+                end
+                box.FocusLost:Connect(function(enter)
+                    outline()
+                    if enter then field:Submit() end
+                end)
+                button.Activated:Connect(function() field:Submit() end)
+                ctx.registerSearch(row, cfg.Text or "Key", parent)
+                cfg.Flag = nil
+                return ctx.finishElement("KeyBox", field, cfg, row, { box, button }, nil, function(enabled)
+                    box.TextEditable, button.Interactable = enabled, enabled
+                    button.TextTransparency = enabled and 0 or 0.5
+                end)
             end
         end
     end
@@ -7505,6 +7919,7 @@ Components.Cursor = (function()
             end
         end
         function cursor:ChangeIconSize(size)
+            if typeof(size) == "UDim2" then size = math.max(size.X.Offset, size.Y.Offset) end
             self.Size = math.clamp(size, 4, 128)
             if cross then cross.Size = UDim2.fromOffset(self.Size, self.Size) end
             if image then image.Size = cross.Size end
@@ -7532,11 +7947,50 @@ Components.LibraryTools = (function()
             end
         end
         for _, name in ipairs({ "SetDPIScale", "SetFont", "SetBackgroundImage", "SetWatermark", "SetWatermarkVisibility",
-            "CreateLoading", "Toggle", "MakeDraggable", "SetNotifySide" }) do
+            "CreateLoading", "Toggle", "MakeDraggable", "MakeResizable", "UpdateDependencyBoxes", "UpdateNotificationPositions", "SetNotifySide", "SetCornerRadius", "SetAlwaysOnTop", "SetAnimations", "SetCompact", "SetSidebarWidth" }) do
             lib[name] = alias(name)
         end
         for _, name in ipairs({ "DraggableMenu", "DraggableButton", "DraggableLabel", "DraggableImageButton", "ContextMenu", "Tooltip" }) do
             lib["Add" .. name] = alias(name)
+        end
+        for _, name in ipairs({ "ChangeCrossColor", "ResetCross", "ChangeIcon", "ChangeIconColor", "ChangeIconSize", "ResetIcon", "ResetCursor" }) do
+            local method = name == "ResetCursor" and name or name:gsub("^Change", "ChangeCursor"):gsub("^Reset", "ResetCursor")
+            lib[method] = function(_, ...)
+                local cursor = active().Cursor
+                return cursor[name](cursor, ...)
+            end
+        end
+        function lib:AddTooltip(text, disabled, host)
+            if typeof(text) == "Instance" then return active():Tooltip(text, disabled) end
+            local item = active():Tooltip(host, text)
+            item.DisabledTooltip = disabled
+            return item
+        end
+        function lib:UpdateAddons(parent)
+            if parent.UpdateAddons then parent:UpdateAddons() end
+        end
+        function lib:MakeBoxPopOut(box, options)
+            options = options or {}
+            box = box.Group or box
+            if options.Enabled == false and box.PoppedOut then box:SetPoppedOut(false) end
+            box.PopOutEnabled = options.Enabled ~= false
+            box.BeforePopOut, box.AfterPopOut = options.Before, options.After
+            if options.PopOutWidth then box:SetPopOutWidth(options.PopOutWidth) end
+            if options.MaxPopOutHeight then box:SetMaxPopOutHeight(options.MaxPopOutHeight) end
+            return box
+        end
+        function lib:UpdateSearch(text)
+            local window = active()
+            window:Search(text or window.SearchText or "")
+        end
+        function lib:Validate(values, defaults)
+            local target = type(values) == "table" and values or {}
+            for key, value in pairs(defaults) do
+                if type(key) ~= "string" then continue end
+                if type(value) == "table" then target[key] = self:Validate(target[key], value)
+                elseif target[key] == nil then target[key] = value end
+            end
+            return target
         end
         function lib:GiveSignal(signal)
             self:OnUnload(function() signal:Disconnect() end)
@@ -7567,11 +8021,33 @@ Components.LibraryTools = (function()
             image.Rotation = rotation or 0
             return true
         end
+        lib.ApplyLucideIcon = lib.ApplyIcon
+        lib.GetCustomIcon = lib.GetIcon
+        local registry = setmetatable({}, { __mode = "k" })
+        function lib:RemoveFromRegistry(instance)
+            local record = registry[instance]
+            if not record then return end
+            registry[instance] = nil
+            for _, stop in ipairs(record.release) do stop() end
+        end
+        function lib:UpdateColorsUsingRegistry()
+            for instance, record in pairs(registry) do
+                for property, slot in pairs(record.slots) do instance[property] = record.theme[slot] end
+            end
+        end
         function lib:AddToRegistry(instance, properties)
+            self:RemoveFromRegistry(instance)
             local theme = active().Theme
             local release = {}
             for key, slot in pairs(properties) do table.insert(release, theme:Bind(instance, key, slot)) end
-            return function() for _, stop in ipairs(release) do stop() end end
+            local record = { slots = properties, release = release, theme = theme }
+            registry[instance] = record
+            local function remove()
+                if registry[instance] == record then self:RemoveFromRegistry(instance) end
+            end
+            local hook = instance.Destroying:Once(remove)
+            table.insert(release, function() hook:Disconnect() end)
+            return remove
         end
         function lib:IsInsideFrame(frame, point)
             local offset = point - frame.AbsolutePosition
@@ -7579,9 +8055,35 @@ Components.LibraryTools = (function()
         end
         function lib:MouseIsOverFrame(frame) return self:IsInsideFrame(frame, core.UserInputService:GetMouseLocation()) end
         function lib:GetTextBounds(text, size, font) return core.measureText(text, size, font) end
+        function lib:GetBetterColor(color, amount)
+            local step = (amount or 5) * (self.IsLightTheme and -4 or 2) / 255
+            local function shift(c) return math.clamp(c + step, 0, 1) end
+            return Color3.new(shift(color.R), shift(color.G), shift(color.B))
+        end
         function lib:GetLighterColor(color, amount) return color:Lerp(Color3.new(1, 1, 1), amount or 0.1) end
         function lib:GetDarkerColor(color, amount) return color:Lerp(Color3.new(), amount or 0.1) end
         function lib:GetKeyString(key) return core.keyDisplayName(key.Name) end
+        function lib:MakeLine(frame, info)
+            info = info or {}
+            return core.New("Frame", {
+                BackgroundColor3 = active().Theme:Slot("LineStrong"), BorderSizePixel = 0,
+                AnchorPoint = info.AnchorPoint or Vector2.zero, Position = info.Position or UDim2.new(),
+                LayoutOrder = info.LayoutOrder or 0, Size = info.Size or UDim2.new(1, 0, 0, 1),
+                ZIndex = info.ZIndex or frame.ZIndex, Parent = frame,
+            })
+        end
+        function lib:AddBlank(frame, size)
+            return core.New("Frame", { BackgroundTransparency = 1, Size = size or UDim2.new(), Parent = frame })
+        end
+        function lib:MakeCover(holder, place)
+            local horizontal = place == "Left" or place == "Right"
+            local anchor = Vector2.new(place == "Right" and 1 or 0, place == "Bottom" and 1 or 0)
+            return core.New("Frame", {
+                AnchorPoint = anchor, Position = UDim2.fromScale(anchor.X, anchor.Y),
+                Size = UDim2.fromScale(horizontal and 0.5 or 1, horizontal and 1 or 0.5),
+                BackgroundColor3 = holder.BackgroundColor3, BorderSizePixel = 0, Parent = holder,
+            })
+        end
         function lib:AddOutline(frame, color, width)
             return core.New("UIStroke", { Color = color or active().Theme.Line, Thickness = width or 1, Parent = frame })
         end
@@ -10376,16 +10878,17 @@ Components.Dropdown = (function()
                 dd = { Value = initial }
             end
             local searchHeight = (cfg.Searchable or cfg.Search) and GEO.OptH + GEO.PopupGap or 0
-            local function popupHeight()
-                local count = math.clamp(#options, 1, math.max(1, tonumber(cfg.MaxVisibleDropdownItems) or GEO.PopupMaxRows))
-                return searchHeight + GEO.PopupInset * 2 + count * GEO.OptH + (count - 1) * GEO.PopupGap
+            local maxRows = math.max(1, math.floor(tonumber(cfg.MaxVisibleDropdownItems) or GEO.PopupMaxRows))
+            local function listHeight(count)
+                return count * GEO.OptH + (count - 1) * GEO.PopupGap
             end
-            local popH = popupHeight()
+            local popH, overflow = 0, false
             local pop = New("Frame", {
                 ClipsDescendants = true,
                 Position = UDim2.new(0, 0, 0, GEO.RowH + 4),
                 Size = UDim2.new(1, 0, 0, 0),
-                BackgroundColor3 = Color3.fromRGB(43, 43, 43),
+                Name = "DropdownMenu", BackgroundTransparency = 0,
+                BackgroundColor3 = theme:Slot("Overlay"),
                 BorderSizePixel = 0,
                 Visible = false,
                 ZIndex = 25,
@@ -10397,12 +10900,12 @@ Components.Dropdown = (function()
                 Size = UDim2.new(1, -GEO.PopupInset * 2, 1, -GEO.PopupInset * 2 - searchHeight),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ScrollBarThickness = 3,
+                ScrollBarThickness = 0, ScrollingEnabled = false,
                 VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
                 ScrollBarImageColor3 = theme:Slot("LineStrong"),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
-                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                AutomaticCanvasSize = Enum.AutomaticSize.None,
                 Parent = pop,
             })
             list(listScroll, GEO.PopupGap)
@@ -10421,23 +10924,40 @@ Components.Dropdown = (function()
             dd._open = false
             local optBtns = {}
             local search
+            local function updateScroll()
+                local ready = dd._open and overflow and pop.Size.Y.Offset >= popH - 1
+                listScroll.ScrollBarThickness = ready and 3 or 0
+                listScroll.ScrollingEnabled = ready
+            end
+            pop:GetPropertyChangedSignal("Size"):Connect(updateScroll)
             local function filter()
                 local query = search and search.Text:lower() or ""
-                local found = false
+                local count = 0
                 for _, option in ipairs(optBtns) do
                     local match = option._name:lower():find(query, 1, true) ~= nil
                     option._btn.Visible = match
-                    found = found or match
+                    if match then count += 1 end
                 end
-                emptyLbl.Visible = not found
+                emptyLbl.Visible = count == 0
+                overflow = count > maxRows
+                listScroll.CanvasSize = UDim2.fromOffset(0, overflow and listHeight(count) or 0)
+                local nextHeight = searchHeight + GEO.PopupInset * 2 + listHeight(math.clamp(count, 1, maxRows))
+                if nextHeight ~= popH and dd._open then
+                    ctx.killTween(pop, "Size")
+                    ctx.killTween(row, "Size")
+                    pop.Size = UDim2.new(1, 0, 0, nextHeight)
+                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + nextHeight)
+                end
+                popH = nextHeight
+                updateScroll()
                 listScroll.CanvasPosition = Vector2.zero
             end
             if searchHeight > 0 then
                 search = New("TextBox", {
                     Size = UDim2.new(1, -GEO.PopupInset * 2, 0, GEO.OptH),
                     Position = UDim2.fromOffset(GEO.PopupInset, GEO.PopupInset),
-                    BackgroundColor3 = theme.Surface, BorderSizePixel = 0, PlaceholderText = "Search",
-                    Text = "", TextColor3 = theme.Text, TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundColor3 = theme:Slot("Surface"), BorderSizePixel = 0, PlaceholderText = "Search",
+                    Text = "", TextColor3 = theme:Slot("Text"), TextXAlignment = Enum.TextXAlignment.Left,
                     ClearTextOnFocus = false, FontFace = F.Regular, TextSize = 13, Parent = pop,
                 })
                 corner(search, GEO.ControlRadius)
@@ -10506,10 +11026,18 @@ Components.Dropdown = (function()
             local transition = 0
             local function setOpen(o)
                 if dd._open == o or (o and #options == 0) then return end
+                if o then
+                    if search then search.Text = "" end
+                    filter()
+                end
                 dd._open = o
+                updateScroll()
                 transition = transition + 1
                 local generation = transition
                 if ctx.state.motion == false or ctx.state.animations and ctx.state.animations.Dropdown == false then
+                    ctx.killTween(pop, "Size")
+                    ctx.killTween(row, "Size")
+                    ctx.killTween(chev, "Rotation")
                     if o then closeAllPops() end
                     pop.Visible, pop.Interactable = o, o
                     pop.Size = UDim2.new(1, 0, 0, o and popH or 0)
@@ -10518,7 +11046,6 @@ Components.Dropdown = (function()
                     return
                 end
                 if o then
-                    if search then search.Text = "" end
                     closeAllPops()
                     listScroll.CanvasPosition = Vector2.new(0, 0)
                     pop.Visible = true
@@ -10650,6 +11177,7 @@ Components.Dropdown = (function()
             for i, opt in ipairs(options) do
                 buildOption(i, opt)
             end
+            filter()
             syncAll()
 
             local disabled = false
@@ -10686,8 +11214,8 @@ Components.Dropdown = (function()
                         end
                     end
                 end
-                setOpen(false)
                 if unchanged and not rebuild then return end
+                if #opts == 0 then setOpen(false) end
                 options = {}
                 origOf, optTexts = {}, {}
                 for i, opt in ipairs(opts) do
@@ -10717,12 +11245,7 @@ Components.Dropdown = (function()
                 for i, opt in ipairs(options) do
                     buildOption(i, opt)
                 end
-                popH = popupHeight()
-                if dd._open then
-                    pop.Size = UDim2.new(1, 0, 0, popH)
-                    row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, GEO.RowH + 4 + popH)
-                end
-                emptyLbl.Visible = #options == 0
+                filter()
                 syncAll()
                 local searchText = tostring(cfg.Text or "")
                 if #optTexts > 0 then searchText = searchText .. " " .. table.concat(optTexts, " ") end
@@ -10756,6 +11279,7 @@ Components.Dropdown = (function()
                 for key, value in pairs(values) do nextImages[key] = value end
                 self:SetValueImages(nextImages)
             end
+            function dd:RecalculateListSize() filter() end
             function dd:SetDisabledValues(values)
                 cfg.DisabledValues = values
                 refreshChecks()
@@ -11357,7 +11881,28 @@ Components.Keybind = (function()
                 txt.TextTransparency = disabled and 0.5 or 0
                 syncMobileMode()
             end
-            return finishElement("Keybind", kb, cfg, row, { chip, mobileToggle }, nil, setEnabled)
+            finishElement("Keybind", kb, cfg, row, { chip, mobileToggle }, nil, setEnabled)
+            function kb:SetValue(data, fire)
+                if type(data) ~= "table" then return self:Set(data, fire ~= false) end
+                local names = {}
+                for _, modifier in ipairs(data[3] or data.Modifiers or {}) do
+                    table.insert(names, typeof(modifier) == "EnumItem" and modifier.Name or modifier)
+                end
+                local key = data[1] or data.Key or "None"
+                table.insert(names, typeof(key) == "EnumItem" and key.Name or key)
+                local name = table.concat(names, "+")
+                if not parse(name) then return false end
+                local nextMode = data[2] or data.Mode
+                if nextMode and not self:SetMode(nextMode) then return false end
+                return self:Set(name, fire ~= false)
+            end
+            function kb:SetText(value)
+                self.Text = tostring(value or "")
+                if not cfg.Inline then lbl.Text = self.Text end
+                registerSearch(row, self.Text, section)
+                if state.refreshKeys then state.refreshKeys() end
+            end
+            return kb
         end
 
         return addKeybind
@@ -11477,6 +12022,7 @@ Components.ColorPicker = (function()
             })
 
             local sv = New("Frame", {
+                Name = "SaturationValue",
                 Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10 - extra),
                 Active = true,
                 BackgroundColor3 = Color3.new(0, 0, 0),
@@ -11512,24 +12058,27 @@ Components.ColorPicker = (function()
                 Parent = svDark,
             })
             local dot = New("Frame", {
+                Name = "Marker",
                 AnchorPoint = Vector2.new(0.5, 0.5),
-                Size = UDim2.fromOffset(14, 14),
+                Size = UDim2.fromOffset(16, 16),
                 BackgroundColor3 = Color3.new(0, 0, 0),
                 BorderSizePixel = 0,
                 ZIndex = 3,
                 Parent = sv,
             })
-            corner(dot, 7)
+            corner(dot, 8)
             local dotFace = New("Frame", {
-                Position = UDim2.new(0, 1, 0, 1),
-                Size = UDim2.new(1, -2, 1, -2),
+                Position = UDim2.new(0, 2, 0, 2),
+                Size = UDim2.new(1, -4, 1, -4),
                 BackgroundColor3 = Color3.new(1, 1, 1),
                 BorderSizePixel = 0,
                 Parent = dot,
             })
             corner(dotFace, 6)
+            New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Parent = dotFace })
 
             local hue = New("Frame", {
+                Name = "Hue",
                 AnchorPoint = Vector2.new(1, 0),
                 Position = UDim2.new(1, 0, 0, 0),
                 Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10 - extra),
@@ -11553,6 +12102,7 @@ Components.ColorPicker = (function()
                 Parent = hue,
             })
             local hdot = New("Frame", {
+                Name = "Marker",
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(0.5, 0),
                 Size = UDim2.fromOffset(GEO.HueW + 4, 8),
@@ -11621,6 +12171,7 @@ Components.ColorPicker = (function()
             local alpha, indicator
             if extra > 0 then
                 alpha = New("Frame", {
+                    Name = "Transparency",
                     Position = UDim2.new(0, 0, 1, -GEO.Swatch - 22), Size = UDim2.new(1, 0, 0, 12),
                     Active = true, BorderSizePixel = 0, Parent = popFace,
                 })
@@ -11645,10 +12196,8 @@ Components.ColorPicker = (function()
                 dotFace.BackgroundColor3 = color
                 swatch.BackgroundColor3 = color
                 previewFace.BackgroundColor3 = color
-                if hexLbl.Text ~= hex then
-                    hexLbl.Text = hex
-                    hexVal.Text = hex
-                end
+                if hexLbl.Text ~= hex then hexLbl.Text = hex end
+                if hexVal.Text ~= hex and not hexVal:IsFocused() then hexVal.Text = hex end
                 if alpha then
                     alpha.BackgroundColor3 = color
                     indicator.Position = UDim2.fromScale(cp.Transparency, 0)
@@ -11664,6 +12213,7 @@ Components.ColorPicker = (function()
             local function bindPad(el, apply)
                 el.InputBegan:Connect(function(input)
                     if not open then return end
+                    ctx.killTween(pop, "Position")
                     if inputRouter.Begin(row, input, apply) then
                         apply(input)
                     end
@@ -11750,7 +12300,10 @@ Components.ColorPicker = (function()
             function cp:Set(hex, fire)
                 local color = hexToColor(hex)
                 if not color then return end
-                h, s, v = Color3.toHSV(color)
+                local hueValue, saturation, brightness = Color3.toHSV(color)
+                if saturation > 0 then h = hueValue end
+                if brightness > 0 then s = saturation end
+                v = brightness
                 render(fire and true or false)
             end
             function cp:SetTransparency(value, fire)
@@ -11758,11 +12311,15 @@ Components.ColorPicker = (function()
                 render(fire)
             end
             function cp:SetValueRGB(color, transparency)
-                if transparency then self:SetTransparency(transparency) end
+                if not hexToColor(color) then return end
+                if transparency ~= nil then self.Transparency = clamp(ctx.finiteNumber(transparency) or 0, 0, 1) end
                 self:Set(color, true)
             end
             function cp:SetHSV(hueValue, saturation, brightness, fire)
-                self:Set(Color3.fromHSV(hueValue, saturation, brightness), fire)
+                h = clamp(ctx.finiteNumber(hueValue) or h, 0, 1)
+                s = clamp(ctx.finiteNumber(saturation) or s, 0, 1)
+                v = clamp(ctx.finiteNumber(brightness) or v, 0, 1)
+                render(fire)
             end
             function cp:GetConfigValue()
                 if not alpha then return self.Hex end
@@ -11817,7 +12374,17 @@ Components.ColorPicker = (function()
                 hexLbl.TextTransparency = disabled and 0.5 or 0
                 swatch.BackgroundTransparency = disabled and 0.45 or cp.Transparency
             end
-            return finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
+            finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
+            function cp:SetValue(value, amount)
+                if type(amount) == "number" then self.Transparency = clamp(amount, 0, 1) end
+                if type(value) == "table" then
+                    self:SetHSV(value[1], value[2], value[3], amount ~= false)
+                else
+                    self:Set(value, amount ~= false)
+                end
+            end
+            function cp:SetHSVFromRGB(value) self:Set(value, false) end
+            return cp
         end
 
         return addColorPicker
@@ -12224,7 +12791,7 @@ Components.Paragraph = (function()
                 RichText = cfg.RichText == true,
                 LineHeight = 1.2,
                 TextColor3 = theme:Slot("TextMuted"),
-                TextXAlignment = Enum.TextXAlignment.Left,
+                TextXAlignment = section.IsKeyTab and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Top,
                 TextWrapped = cfg.DoesWrap ~= false,
                 Text = tostring(cfg.Text or ""),
@@ -12502,6 +13069,7 @@ Components.Row = (function()
                 Frame = container,
                 Rows = container,
                 _parent = section,
+                _tab = section._tab,
                 _isRow = true,
                 _cells = {},
                 _children = {},
@@ -12567,8 +13135,10 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.12.1",
+    Version = "0.13.0",
     NotificationsEnabled = true,
+    Options = {},
+    Toggles = {},
     _windows = {},
     _widgets = {},
     _configs = {},

@@ -20,20 +20,27 @@ local Window = Reborn:CreateWindow({
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Title` | string | "Reborn" | Header text and initial configuration namespace. |
-| `Size` | Vector2 | (700, 530) | Logical window design dimensions, with a layout-derived minimum; limited by the available display. |
+| `Size` | Vector2 | (696, 504) | Maximum desktop dimensions in logical pixels. Mobile fits within 608 by 448 pixels and the available safe area. |
 | `AutoScale` | boolean | false | Scale the entire window and its controls proportionally to the user's display size. |
 | `Theme` | table | Default theme | Overrides individual theme colors. |
 | `Parent` | Instance | Resolved by library | Optional GUI parent. |
 | `ToggleKey` | string | nil | Text used in the minimized pill's opening hint. Does not register a keybind. |
 
-A window supports dragging by the header and resizing at the lower-right corner. When `AutoScale = true`, its `Size` is a logical design size: the entire interface (including text, controls, spacing, icons and the minimized pill) scales to the display. The scale uses a 1280 × 720 reference viewport: a 1920 × 1080 screen gives 1.5× scale, 2560 × 1440 gives 2×, and 3840 × 2160 gives 3×. Smaller or portrait displays scale within 96% of the viewport width and 88% of the height. There is no artificial 1.5× cap. Display changes update the scale without measuring the contents of tabs.
+Drag the header to move the window or use the lower-right corner to resize it. Reborn keeps the text and controls at their current scale as you resize. Large tabs scroll, and two-column layouts keep their columns side by side.
 
-The minimized pill remains at its original physical size (34 pixels high, with width based on its title) on every display; it is not scaled by `AutoScale`. Its hover expansion and multi-pill spacing also use unscaled screen pixels. The main window continues to scale proportionally.
+With `AutoScale = true`, the library uses native scale when the design fits and scales down for smaller displays. Use `Window:SetDPIScale(125)` to set 125% manually or `Window:SetDPIScale(nil)` to return to automatic sizing. Minimized pills keep their physical size.
 
-Manual resizing scales the header, sidebar, controls, text, icons, and spacing proportionally inside the window. The smaller width/height ratio against the original `Size` is used to preserve proportions instead of stretching. When the resized aspect ratio differs significantly, some empty space may remain. This is independent of display-based `AutoScale`, and the minimized pill stays fixed in screen pixels.
+## Key tabs
 
-The window cannot shrink below the geometry needed by the sidebar and controls (approximately 565 × 326 logical pixels with the default theme). Tabs configured with `SetColumns(2)` always keep their two columns side by side, including when the window is manually resized. The window's existing minimum width limits how narrow it can become; individual control labels may truncate when space is limited. The initial size and the resize grip use the same minimum, adjusted for unusually small viewports. Large or long tab contents scroll. User resizing changes the logical dimensions and scales the controls while preserving the active display scale; the window retains the new dimensions when the display changes. The existing sidebar shades, divider and rounded corners remain unchanged. The `AutoScale` option can be switched using `Window:SetAutoScale(boolean)`. Leaving it disabled uses fixed-size behavior at scale 1.
+```lua
+local Access = Window:AddKeyTab("Access", "key")
+Access:AddLabel({ Text = "Enter your key", Size = 15 })
+Access:AddKeyBox(function(key)
+    print(#key)
+end)
+```
 
+The callback receives the entered text on Enter or Execute. Your callback handles validation. The example only demonstrates submission. The key field stays out of profiles. You can also pass a table with `Placeholder`, `Default`, `ButtonText` and `Callback`. The returned field supports `Set`, `Submit`, `SetDisabled` and `Destroy`.
 
 ## Tabs and sections
 
@@ -68,6 +75,14 @@ local collapsed = Movement:IsCollapsed()
 
 `Collapse()` and `Expand()` animate the section. `ToggleCollapsed()` switches between the two states. `SetCollapsed(value, immediate?)` controls the state directly; pass `true` for the second argument to skip the animation. Only the section's controls collapse; the section title and chevron remain visible.
 
+Right-click a section header to detach it. Use `SetPoppedOut(true)` or `SetPoppedOut(false)` to do this in code. Set `PopOutWidth` and `MaxPopOutHeight` on the section to customize the floating layout.
+
+`Window:AddCustomTab(name)` provides a free-layout `Container`. With `Tab:AddSubTab(name)`, each nested tab can have controls, left and right groupboxes, and its own height limit.
+
+## Notifications
+
+`Window:Notify("Saved")` sizes itself to the title. A description can wrap onto additional lines. Use `ChangeTitle` and `ChangeDescription` on the returned notification to resize it as the message changes. `SetNotifySide` accepts `Left`, `Right`, `TopLeft`, `TopRight`, `BottomLeft` and `BottomRight`.
+
 ## Window methods
 
 | Method | Description |
@@ -94,7 +109,7 @@ Window:Search("scale")
 Window:Search("")
 ```
 
-Search is available through `Window:Search(query)` rather than a header button. It is case-insensitive and operates on registered component text. Dropdown option labels are included. It is not a search of arbitrary component values. A manually hidden component stays hidden when the search is cleared.
+Set `GlobalSearch = true` to show the desktop search field and jump to matching tabs. `Window:Search(query)` also works without the field. Searches include component text and dropdown option labels. Clearing a search restores the previous tab and preserves manually hidden controls.
 
 ## Minimized pills
 
