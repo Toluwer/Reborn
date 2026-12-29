@@ -160,6 +160,7 @@ return function(window, ctx, ui, config)
         title.AutomaticSize = Enum.AutomaticSize.None
         title.TextTruncate = Enum.TextTruncate.AtEnd
         local function resize()
+            if state.deviceMode == "mobile" then return end
             local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1))
             local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
             container.Visible = available >= 165

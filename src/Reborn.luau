@@ -4290,7 +4290,17 @@ local createWindow = (function()
                         math.max(0, math.floor(W * 0.24)))
                     mobileHolder.Size = UDim2.fromOffset(titleWidth, 60)
                     local left = margin + titleWidth + 12
-                    local available = math.max(0, W - margin - left)
+                    local right = W - margin
+                    if Window and Window.SearchBox then
+                        local search = Window.SearchBox.Parent
+                        local fieldWidth = math.min(math.clamp(rnd(W * .24), 96, 156), right - left - 84)
+                        search.Visible = fieldWidth >= 64
+                        if search.Visible then
+                            search.Size = UDim2.fromOffset(fieldWidth, 34)
+                            right -= fieldWidth + 10
+                        end
+                    end
+                    local available = math.max(0, right - left)
                     local trim = math.min(12, math.max(0, math.ceil((width + 8 - available) / math.max(count, 1))))
                     for _, tab in ipairs(state.tabs) do
                         if tab.Button.Visible and tab._mobileWidth then
@@ -4302,7 +4312,7 @@ local createWindow = (function()
                     tabsHolder.Size = UDim2.fromOffset(width, 40)
                     local pillWidth = count > 0 and math.min(width + 8, available) or 0
                     local centeredX = (W - pillWidth) / 2
-                    local pillX = math.max(left, math.min(centeredX, W - margin - pillWidth))
+                    local pillX = math.max(left, math.min(centeredX, right - pillWidth))
                     tabScroller.Position = UDim2.fromOffset(rnd(pillX), 6)
                     tabScroller.Size = UDim2.fromOffset(rnd(pillWidth), 48)
                     tabScroller.CanvasSize = UDim2.fromOffset(width + 8, 0)
@@ -4371,6 +4381,12 @@ local createWindow = (function()
                 bodyGroup.Size = UDim2.new(1, 0, 1, -60)
                 sidebar.Visible = false
                 sidebarDivider.Visible = false
+                if Window.SearchBox then
+                    local search = Window.SearchBox.Parent
+                    search.Parent = mobileHeader
+                    search.Position = UDim2.new(1, -14, .5, 0)
+                    search.ZIndex = 26
+                end
                 tabScroller.Parent = mobileHeader
                 tabScroller.ZIndex = 25
                 tabScroller.BackgroundColor3 = theme.Overlay
@@ -8380,6 +8396,7 @@ Components.WindowTools = (function()
             title.AutomaticSize = Enum.AutomaticSize.None
             title.TextTruncate = Enum.TextTruncate.AtEnd
             local function resize()
+                if state.deviceMode == "mobile" then return end
                 local available = math.floor(zone.AbsoluteSize.X / (state.scale or 1))
                 local width = math.clamp(tonumber(config.SearchbarSize) or 180, 96, math.max(96, math.floor(available * 0.52)))
                 container.Visible = available >= 165
@@ -14018,7 +14035,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.2",
+    Version = "0.15.3",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
