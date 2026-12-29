@@ -191,6 +191,10 @@ local function publish(data: string, extension, key)
     return nil, "The runtime could not import this local file"
 end
 
+function Media.ImportPNG(bytes)
+    return publish(bytes, "png")
+end
+
 function Media.ValidateVideo(manifest, bytes, crc)
     if type(manifest) ~= "table" or (manifest.Version ~= 1 and manifest.Version ~= 2) then return nil, "Invalid video import version" end
     if manifest.SourceBytes ~= bytes or manifest.SourceCRC ~= crc then return nil, "Video changed; import it again" end

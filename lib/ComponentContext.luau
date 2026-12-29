@@ -286,6 +286,6 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
 
     context.addThemePicker = Components.ThemePicker(context, Theme, Components.BackgroundSampler, Components.ThemeLens)
     Components.Controls(context, Components)
-    Components.NavigationTools(context)
+    Components.NavigationTools(context, Components)
     return context
 end

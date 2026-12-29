@@ -19,142 +19,55 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
     local nextOrder = Core.nextOrder
     local protectGui = Core.protectGui
 
-    local function createDeviceSelector(gui, theme, viewport, connect)
-        local backdrop = New("Frame", {
-            Name = "DeviceSelection",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Active = true,
-            ZIndex = 100,
-            Parent = gui,
-        })
-
-        local card = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(432, 292),
-            BackgroundColor3 = theme:Slot("Surface"),
-            BorderSizePixel = 0,
-            Active = true,
-            ClipsDescendants = true,
-            ZIndex = 101,
-            Parent = backdrop,
-        })
-        local cardCorner = corner(card, 12)
-        local cardOutline = New("UIStroke", {
-            Color = theme:Slot("LineStrong"),
-            Thickness = 1,
-            Transparency = 0.28,
-            Parent = card,
-        })
-        local cardScale = New("UIScale", { Scale = 1, Parent = card })
-        local selectorContent = New("Frame", {
-            Name = "DeviceOptions",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            ZIndex = 102,
-            Parent = card,
-        })
-
-        New("TextLabel", {
-            Position = UDim2.fromOffset(28, 25),
-            Size = UDim2.fromOffset(376, 25),
-            BackgroundTransparency = 1,
-            FontFace = F.Semibold,
-            TextSize = 19,
-            TextColor3 = theme:Slot("Text"),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            Text = "Choose your device",
-            ZIndex = 102,
-            Parent = selectorContent,
-        })
-        New("TextLabel", {
-            Position = UDim2.fromOffset(28, 55),
-            Size = UDim2.fromOffset(376, 18),
-            BackgroundTransparency = 1,
-            FontFace = F.Regular,
-            TextSize = 13,
-            TextColor3 = theme:Slot("TextMuted"),
-            TextXAlignment = Enum.TextXAlignment.Left,
-            Text = "Select the device you're using.",
-            ZIndex = 102,
-            Parent = selectorContent,
-        })
-
-        local function option(label, glyph, offset, available)
-            local button = New("TextButton", {
-                Position = UDim2.fromOffset(offset, 104),
-                Size = UDim2.fromOffset(182, 152),
-                BackgroundColor3 = theme:Slot("Overlay"),
+    local function captions(cluster, faceCorner, theme, connect)
+        local function sharedCaption(x, iconName, isClose)
+            local b = New("TextButton", {
+                Position = UDim2.fromOffset(x, 0),
+                Size = UDim2.new(0, GEO.WinBtn, 1, 0),
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
+                ClipsDescendants = true,
                 Text = "",
                 AutoButtonColor = false,
-                Active = true,
-                ZIndex = 102,
-                Parent = selectorContent,
+                Parent = cluster,
             })
-            corner(button, 9)
-            local border = New("UIStroke", {
-                Color = theme:Slot("LineStrong"),
-                Thickness = 1,
-                Transparency = 0.35,
-                Parent = button,
-            })
-            local art = icon(button, glyph, 30, available and theme.Text or theme.TextMuted)
-            if art then
-                art.AnchorPoint = Vector2.new(0.5, 0.5)
-                art.Position = UDim2.fromOffset(91, 55)
-                art.ZIndex = 103
-            end
-            New("TextLabel", {
-                Position = UDim2.fromOffset(12, 100),
-                Size = UDim2.fromOffset(158, 24),
+            local extension = isClose and 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1) or 0
+            local highlight = New("Frame", {
+                Position = UDim2.fromOffset(-extension, 0),
+                Size = UDim2.new(1, extension, 1, extension),
+                BackgroundColor3 = theme:Slot(isClose and "Error" or "Text"),
                 BackgroundTransparency = 1,
-                FontFace = F.Semibold,
-                TextSize = 15,
-                TextColor3 = available and theme.Text or theme.TextMuted,
-                Text = label,
-                ZIndex = 103,
-                Parent = button,
+                BorderSizePixel = 0,
+                Parent = b,
             })
-            if available then
-                button.MouseEnter:Connect(function()
-                    tween(button, 0.12, { BackgroundColor3 = theme.RowHover })
-                    tween(border, 0.12, { Transparency = 0 })
-                end)
-                button.MouseLeave:Connect(function()
-                    tween(button, 0.12, { BackgroundColor3 = theme.Overlay })
-                    tween(border, 0.12, { Transparency = 0.35 })
+            if isClose then
+                local highlightCorner = corner(highlight, faceCorner.CornerRadius.Offset)
+                connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
+                    highlightCorner.CornerRadius = faceCorner.CornerRadius
                 end)
             end
-            return button
+            local ic = icon(b, iconName, 18, theme.TextFaint)
+            ic.Position = UDim2.new(0.5, -9, 0.5, -9)
+            ic.ZIndex = 2
+            b.MouseEnter:Connect(function()
+                tween(ic, 0.1, { ImageColor3 = isClose and Color3.new(1, 1, 1) or theme.Text })
+                tween(highlight, 0.1, { BackgroundTransparency = isClose and 0 or 0.88 })
+            end)
+            b.MouseLeave:Connect(function()
+                tween(ic, 0.1, { ImageColor3 = theme.TextFaint })
+                tween(highlight, 0.1, { BackgroundTransparency = 1 })
+            end)
+            return b, ic
         end
 
-        local desktop = option("Desktop", "monitor", 28, true)
-        local mobile = option("Mobile", "smartphone", 222, true)
-
-        local allowFit = true
-        local function lockFit()
-            allowFit = false
-        end
-        local function fit()
-            if not backdrop.Parent or not allowFit then return end
-            local size = gui.AbsoluteSize
-            if size.X <= 0 or size.Y <= 0 then size = viewport() end
-            local preferred = math.max(0.85, math.min(size.X / 1280, size.Y / 720))
-            cardScale.Scale = math.max(0.1, math.min(preferred,
-                (size.X - 28) / 432, (size.Y - 28) / 292))
-        end
-
-        connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
-        fit()
-        return backdrop, desktop, mobile, card, cardScale,
-            selectorContent, cardOutline, cardCorner, lockFit
+        return sharedCaption
     end
 
-    function Reborn:CreateWindow(config)
+    local createDeviceSelector = Components.DeviceSelector(Core, Theme, icon, captions)
+
+    function Reborn:CreateWindow(config, previous)
         config = table.clone(config or {})
+        local inheritedMode = previous and table.find(Reborn._windows, previous) and previous.DeviceMode
 
         if typeof(config.Size) == "UDim2" then config.Size = Vector2.new(config.Size.X.Offset, config.Size.Y.Offset) end
         local theme = Theme.Create(config.Theme)
@@ -432,46 +345,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             Parent = header,
         })
 
-        local function captionBtn(x, iconName, isClose)
-            local b = New("TextButton", {
-                Position = UDim2.fromOffset(x, 0),
-                Size = UDim2.new(0, GEO.WinBtn, 1, 0),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ClipsDescendants = true,
-                Text = "",
-                AutoButtonColor = false,
-                Parent = cluster,
-            })
-            local extension = isClose and 2 * math.max(GEO.WindowRadius, GEO.PillH / 2 + 1) or 0
-            local highlight = New("Frame", {
-                Position = UDim2.fromOffset(-extension, 0),
-                Size = UDim2.new(1, extension, 1, extension),
-                BackgroundColor3 = theme:Slot(isClose and "Error" or "Text"),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                Parent = b,
-            })
-            if isClose then
-                local highlightCorner = corner(highlight, faceCorner.CornerRadius.Offset)
-                connect(faceCorner:GetPropertyChangedSignal("CornerRadius"), function()
-                    highlightCorner.CornerRadius = faceCorner.CornerRadius
-                end)
-            end
-            local ic = icon(b, iconName, 18, theme.TextFaint)
-            ic.Position = UDim2.new(0.5, -9, 0.5, -9)
-            ic.ZIndex = 2
-            b.MouseEnter:Connect(function()
-                tween(ic, 0.1, { ImageColor3 = isClose and Color3.new(1, 1, 1) or theme.Text })
-                tween(highlight, 0.1, { BackgroundTransparency = isClose and 0 or 0.88 })
-            end)
-            b.MouseLeave:Connect(function()
-                tween(ic, 0.1, { ImageColor3 = theme.TextFaint })
-                tween(highlight, 0.1, { BackgroundTransparency = 1 })
-            end)
-            return b, ic
-        end
-
+        local captionBtn = captions(cluster, faceCorner, theme, connect)
         local minBtn, minIcon = captionBtn(0, "minus", false)
         local plusIcon = icon(minBtn, "plus", 18, theme.TextFaint)
         plusIcon.Position = UDim2.new(0.5, -9, 0.5, -9)
@@ -1290,6 +1164,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local function closeWindow()
             if state.closed or state.destroyed or state.deviceSelectionPending or state.deviceTransitioning then return end
+            if config.DestroyOnClose then
+                Window:Destroy()
+                return
+            end
             state.closed = true
             morphGeneration = morphGeneration + 1
             morphingToPill = false
@@ -2161,13 +2039,14 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
 
         local deviceSelector, desktopOption, mobileOption, selectorCard, selectorScale,
             selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
-            createDeviceSelector(gui, theme, physicalViewportSize, connect)
+            createDeviceSelector(gui, theme, physicalViewportSize, connect, Window)
 
         local function selectDevice(mode)
             if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
             state.deviceSelectionPending = false
             state.deviceTransitioning = true
             state.deviceMode = mode
+            Window.DeviceMode = mode
             desktopOption.Interactable = false
             mobileOption.Interactable = false
             deviceSelector.Interactable = false
@@ -2225,6 +2104,10 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 end
             end
 
+            if inheritedMode then
+                finishSelection(false)
+                return
+            end
             local selectorFade = Core.fade(selectorContent)
             selectorFade.Play(1, 0.23, Enum.EasingStyle.Quad,
                 Enum.EasingDirection.InOut, function()
@@ -2337,6 +2220,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end
         gui.Destroying:Connect(cleanup)
         table.insert(Reborn._windows, Window)
+        if inheritedMode == "mobile" or inheritedMode == "desktop" then selectDevice(inheritedMode) end
         return Window
     end
 end

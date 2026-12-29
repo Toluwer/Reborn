@@ -1,4 +1,4 @@
-return function(ctx)
+return function(ctx, components)
     local state = ctx.state
     function ctx.decorateSection(section, options)
         local original = section.Frame.Parent
@@ -172,64 +172,13 @@ return function(ctx)
             self.Warning:SetVisible(value ~= nil and value ~= false and info.Visible ~= false)
             return self.Warning
         end
+        function tab:AddProviders(options)
+            local cfg = table.clone(options)
+            cfg.LinksOnly = true
+            return components.KeyBox(ctx, components, self, cfg)
+        end
         function tab:AddKeyBox(value)
-            local cfg = type(value) == "function" and { Callback = value } or ctx.normCfg(value)
-            local parent = self.IsKeyTab and self or self:Section({ Name = cfg.Title or "Key", Icon = cfg.Icon or "key" })
-            if cfg.Description then parent:Label(cfg.Description) end
-            local row = ctx.New("Frame", {
-                Name = "KeyEntry", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), Parent = parent.Rows,
-            })
-            local buttonText = tostring(cfg.ButtonText or "Execute")
-            local width = math.clamp(math.ceil(ctx.measureText(buttonText, 14, ctx.F.Medium)) + 24, 78, 140)
-            local box = ctx.New("TextBox", {
-                Name = "Key", Size = UDim2.new(1, -width - 8, 1, 0), Text = tostring(cfg.Value or ""),
-                PlaceholderText = cfg.Placeholder or cfg.Text or "Key", ClearTextOnFocus = false,
-                TextColor3 = ctx.theme:Slot("Text"), PlaceholderColor3 = ctx.theme:Slot("TextMuted"),
-                BackgroundColor3 = ctx.theme:Slot("SectionSurface"), BorderSizePixel = 0, TextSize = 14,
-                FontFace = ctx.F.Regular, TextXAlignment = Enum.TextXAlignment.Left, Parent = row,
-            })
-            ctx.padding(box, 0, 11, 0, 11)
-            ctx.corner(box, ctx.GEO.ControlRadius)
-            local edge = ctx.New("UIStroke", {
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = ctx.theme.LineStrong, Parent = box,
-            })
-            local button = ctx.New("TextButton", {
-                Name = "Submit", Text = buttonText, FontFace = ctx.F.Medium, TextSize = 14,
-                TextColor3 = ctx.theme:Slot("Text"), BackgroundColor3 = ctx.theme:Slot("Overlay"),
-                Position = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(1, 0),
-                Size = UDim2.new(0, width, 1, 0), BorderSizePixel = 0, TextTruncate = Enum.TextTruncate.AtEnd,
-                Parent = row,
-            })
-            ctx.corner(button, ctx.GEO.ControlRadius)
-            local field = { Text = box.Text, Value = box.Text, Box = box, Button = button }
-            local function outline() edge.Color = box:IsFocused() and ctx.theme.Accent or ctx.theme.LineStrong end
-            ctx.theme:Watch(edge, outline)
-            box.Focused:Connect(outline)
-            box:GetPropertyChangedSignal("Text"):Connect(function()
-                field.Text, field.Value = box.Text, box.Text
-            end)
-            function field:Set(text)
-                box.Text = tostring(text or "")
-                self.Text, self.Value = box.Text, box.Text
-            end
-            function field:Submit()
-                if self.Disabled or self.Destroyed or self.Busy then return end
-                self.Text, self.Value = box.Text, box.Text
-                self.Busy = true
-                cfg.Callback(self.Text, self)
-                self.Busy = false
-            end
-            box.FocusLost:Connect(function(enter)
-                outline()
-                if enter then field:Submit() end
-            end)
-            button.Activated:Connect(function() field:Submit() end)
-            ctx.registerSearch(row, cfg.Text or "Key", parent)
-            cfg.Flag = nil
-            return ctx.finishElement("KeyBox", field, cfg, row, { box, button }, nil, function(enabled)
-                box.TextEditable, button.Interactable = enabled, enabled
-                button.TextTransparency = enabled and 0 or 0.5
-            end)
+            return components.KeyBox(ctx, components, self, value)
         end
     end
 end

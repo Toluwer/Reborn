@@ -171,11 +171,6 @@ view:Toggle({ Text = "Compact sidebar", Callback = function(v) window:SetCompact
 view:Slider({ Text = "Scale", Min = 75, Max = 125, Value = 100, Suffix = "%", Callback = function(v) window:SetDPIScale(v) end })
 view:Dropdown({ Text = "Alerts", Options = { "Right", "Left", "BottomRight", "BottomLeft" }, Callback = function(v) window:SetNotifySide(v) end })
 
-local access = window:AddKeyTab("Access", "key")
-access:AddLabel({ Text = "Enter 1234 to try the key check", Size = 15 })
-access:AddKeyBox(function(value)
-    window:Notify(value == "1234" and "Key accepted" or "Invalid key")
-end)
 window:Appearance("Controls")
 local preferences = window:Tab("Settings", "settings")
 preferences:SetColumns(2)

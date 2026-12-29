@@ -32,6 +32,8 @@ With `AutoScale = true`, the library uses native scale when the design fits and 
 
 ## Key tabs
 
+For a separate window before application startup, see [Key windows and provider links](key-system.md).
+
 ```lua
 local Access = Window:AddKeyTab("Access", "key")
 Access:AddLabel({ Text = "Enter your key", Size = 15 })

@@ -16,7 +16,13 @@ local createWidget = require(script.Widget)
 local createPillLayout = require(script.PillLayout)
 local createWindow = require(script.Window)
 
+local createKeyVerifier = require(script.KeyVerifier)
+local addKeyWindow = require(script.KeyWindow)
 local Components = {
+    DeviceSelector = require(script.DeviceSelector),
+    KeyBox = require(script.Components.KeyBox),
+    ProviderCards = require(script.Components.ProviderCards),
+    ProviderIcons = require(script.ProviderIcons),
     ProfileStore = require(script.ProfileStore),
     ProfilePanel = require(script.Components.ProfilePanel),
     Appearance = require(script.Components.Appearance),
@@ -53,7 +59,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.14.0",
+    Version = "0.15.0",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
@@ -66,12 +72,15 @@ Reborn.Theme = Theme.Default
 Reborn.Themes = Theme.Presets
 Reborn.ThemeNames = Theme.Names
 local Core = createCore(Theme, createAnimation, createFade)
+Reborn.KeyVerifier = createKeyVerifier(Core.HttpService, Components.Media.Runtime)
+Components.KeyVerifier = Reborn.KeyVerifier
 local Icons = createIcons(Core)
 local Notifications = createNotifications(Reborn, Core, Theme, Icons)
 createWindow(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createNavigation, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip, createPillLayout)
 createWidget(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip)
 
 Components.LibraryTools(Reborn, Core, Icons)
+addKeyWindow(Reborn, Theme)
 
 function Reborn:Unload()
     for _, fn in ipairs(self._cleanup or {}) do pcall(fn) end
