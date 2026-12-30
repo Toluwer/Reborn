@@ -259,6 +259,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             state.scale = displayScale
             interfaceLayer.Size = UDim2.fromOffset(W, H)
             interfaceScaler.Scale = 1
+            if Window and Window.SetSidebarWidth and not state.min and not Window.SidebarCompacted then
+                Window:SetSidebarWidth(Window:GetSidebarWidth())
+            end
         end
         resizeInterface()
 
@@ -553,9 +556,9 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 local left = margin + titleWidth + 12
                 local right = W - margin
                 if Window and Window.SearchBox then
-                    local search = Window.SearchBox.Parent
+                    local search = Window.SearchContainer
                     local fieldWidth = math.min(math.clamp(rnd(W * .24), 96, 156), right - left - 84)
-                    search.Visible = fieldWidth >= 64
+                    search.Visible = fieldWidth >= 90
                     if search.Visible then
                         search.Size = UDim2.fromOffset(fieldWidth, 34)
                         right -= fieldWidth + 10
@@ -667,7 +670,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             sidebar.Visible = false
             sidebarDivider.Visible = false
             if Window.SearchBox then
-                local search = Window.SearchBox.Parent
+                local search = Window.SearchContainer
                 search.Parent = mobileHeader
                 search.Position = UDim2.new(1, -14, .5, 0)
                 search.ZIndex = 26
@@ -948,6 +951,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local lifecycle = createLifecycle(state, popovers, inputRouter)
 
         local grip = New("TextButton", {
+            Name = "ResizeWindow",
             AnchorPoint = Vector2.new(1, 1),
             Position = UDim2.new(1, -4, 1, -4),
             Size = UDim2.new(0, 20, 0, 20),
@@ -967,7 +971,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             tween(gripIcon, 0.12, { ImageColor3 = theme.TextFaint })
         end)
         grip.InputBegan:Connect(function(input)
-            if state.deviceMode == "mobile" or state.closed or state.min or state.restoring
+            if state.closed or state.min or state.restoring
                 or not inputRouter.IsPointer(input) then return end
             local start = input.Position
             local width = windowFrame.Size.X.Offset
@@ -975,10 +979,21 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             if not inputRouter.Begin(grip, input, function(movement)
                 local delta = (movement.Position - start) / displayScale
                 local minWidth, minHeight, maxWidth, maxHeight = sizeBounds()
+                if state.deviceMode == "mobile" then
+                    local inset, edge = safeArea()
+                    maxWidth = math.max(2, math.min(GEO.MobileWindowMaxW, lastViewport.X - inset.X - edge.X - 24))
+                    maxHeight = math.max(2, math.min(GEO.MobileWindowMaxH, lastViewport.Y - inset.Y - edge.Y - 24))
+                    minWidth, minHeight = math.min(300, maxWidth), math.min(210, maxHeight)
+                end
                 W = math.floor(clamp(width + delta.X, minWidth, maxWidth) / 2) * 2
                 H = math.floor(clamp(height + delta.Y, minHeight, maxHeight) / 2) * 2
                 windowFrame.Size = UDim2.fromOffset(W, H)
                 resizeInterface()
+                if state.deviceMode == "mobile" then
+                    local pos = windowFrame.Position
+                    windowFrame.Position = mobilePosition(lastViewport, W, H, pos.X.Offset, pos.Y.Offset)
+                    updateTabCanvas()
+                end
             end) then return end
             closeAllPops()
             killTween(windowFrame, "Size")
@@ -1215,7 +1230,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                             if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                             state.restoring = false
                             resetMorphContent()
-                            grip.Visible = false
+                            grip.Visible = true
                             windowFrame.Interactable = true
                             refreshDisplay()
                         end)
@@ -1225,7 +1240,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                             if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                             state.restoring = false
                             resetMorphContent()
-                            grip.Visible = config.Resizable ~= false
+                            grip.Visible = true
                             windowFrame.Interactable = true
                             refreshDisplay()
                         end)
@@ -1252,7 +1267,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                 state.min = false
                 state.restoring = false
                 pill.Visible = false
-                grip.Visible = config.Resizable ~= false and state.deviceMode ~= "mobile"
+                grip.Visible = true
                 resetMorphContent()
                 minIcon.Visible = true
                 plusIcon.Visible = false
@@ -2161,7 +2176,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     if kb._setMobileMode then kb._setMobileMode() end
                 end
                 refreshDisplay(true)
-                grip.Visible = config.Resizable ~= false and mode ~= "mobile"
+                grip.Visible = true
                 if mode == "desktop" and config.Position and not config.Center then
                     local p = config.Position
                     local size = viewportSize()
@@ -2186,7 +2201,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
                     resizeInterface()
                     applyMobileLayout()
                     configureMobilePill()
-                    grip.Visible = false
+                    grip.Visible = true
                     windowFrame.Position = mobilePosition(lastViewport, W, H)
                     resetMorphContent()
                 end)

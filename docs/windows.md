@@ -8,26 +8,24 @@ local window = Reborn:CreateWindow({
     Logo = "layers",
     LogoSize = 20,
     Footer = Reborn.Version,
-    Size = Vector2.new(680, 460),
+    Size = Vector2.new(620, 450),
     ToggleKeybind = "RightShift",
     AutoScale = true,
     GlobalSearch = true,
-    EnableSidebarResize = true,
-    EnableCompacting = true,
 })
 ```
 
 The picker offers Desktop and Mobile. Minimize folds it into the title bar. Restore brings the choices back. Close removes the window before a device is selected.
 
-After selection, `window.DeviceMode` is `"desktop"` or `"mobile"`. Desktop uses a sidebar and a resize handle. Mobile uses a horizontal tab bar.
+After selection, `window.DeviceMode` is `"desktop"` or `"mobile"`. Drag the bottom right corner to resize up to 620 by 450. On desktop, drag the sidebar edge to change its width. Mobile uses a horizontal tab bar.
+
+`Footer` stays at the bottom left when you collapse the sidebar. Hover to read the full text.
 
 Use `ToggleKeybind` or `ToggleKey` to hide and reopen the window. Both accept `"Right Shift"`, `"RightShift"` or `Enum.KeyCode.RightShift`. Set `ToggleKeybind = false` if your script handles the shortcut.
 
 ## Title logo
 
-Use `Logo` or `Icon` to place an image before the title. Both accept a Lucide name, Roblox asset ID or local image path. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
-
-To try the [Reborn logo](assets/reborn.png), save it as `Reborn-logo.png` in your executor workspace and set `Logo = "Reborn-logo.png"`.
+Use `Logo` or `Icon` to place an image before the title. Both accept a Lucide name or Roblox asset ID. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
 
 ## Split a tab
 

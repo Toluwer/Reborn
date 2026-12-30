@@ -18,18 +18,18 @@ return function(ctx)
     local function addImage(section, cfg)
         cfg = cfg or {}
         local caption = cfg.Title ~= nil or cfg.Subtitle ~= nil or cfg.Meta ~= nil
-        local captionH = caption and (cfg.Subtitle ~= nil and 44 or 28) or 0
+        local captionH = caption and (cfg.Subtitle ~= nil and 50 or 34) or 0
         local height = clamp(rnd(tonumber(cfg.Height) or GEO.ImageH), math.max(64, captionH + 56), GEO.ImageMaxH)
         local row, face = makeRow(section, height, toWidth(cfg.Width, nil))
         local viewport = New("Frame", {
-            Position = UDim2.fromOffset(6, 6),
-            Size = UDim2.new(1, -12, 1, -12 - captionH),
+            Name = "ImageViewport",
+            Size = UDim2.new(1, 0, 1, -captionH),
             BackgroundColor3 = theme:Slot("Surface"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = face,
         })
-        corner(viewport, 5)
+        corner(viewport, GEO.ControlRadius)
         local alpha = math.clamp(ctx.finiteNumber(cfg.ImageTransparency or cfg.Transparency) or 0, 0, 1)
         local image = New("ImageLabel", {
             ImageColor3 = cfg.ImageColor3 or cfg.Color or Color3.new(1, 1, 1),
@@ -44,6 +44,7 @@ return function(ctx)
                 or cfg.ScaleType == "Stretch" and Enum.ScaleType.Stretch or Enum.ScaleType.Fit,
             Parent = viewport,
         })
+        corner(image, GEO.ControlRadius)
         local status = New("TextLabel", {
             Position = UDim2.fromOffset(12, 0),
             Size = UDim2.new(1, -24, 1, 0),
@@ -60,11 +61,11 @@ return function(ctx)
         if caption then
             if cfg.Title ~= nil then
                 titleLabel = New("TextLabel", {
-                    Position = UDim2.new(0, 12, 1, -captionH - 2),
-                    Size = UDim2.new(1, cfg.Meta ~= nil and -102 or -24, 0, 20),
+                    Position = UDim2.new(0, 10, 1, -captionH + 6),
+                    Size = UDim2.new(cfg.Meta ~= nil and 0.68 or 1, -20, 0, 20),
                     BackgroundTransparency = 1,
                     FontFace = F.Semibold,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextColor3 = theme:Slot("Text"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -74,11 +75,11 @@ return function(ctx)
             end
             if cfg.Subtitle ~= nil then
                 subtitleLabel = New("TextLabel", {
-                    Position = UDim2.new(0, 12, 1, -20),
-                    Size = UDim2.new(1, -24, 0, 15),
+                    Position = UDim2.new(0, 10, 1, -23),
+                    Size = UDim2.new(1, -20, 0, 16),
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
-                    TextSize = 11,
+                    TextSize = 12,
                     TextColor3 = theme:Slot("TextMuted"),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextTruncate = Enum.TextTruncate.AtEnd,
@@ -89,8 +90,8 @@ return function(ctx)
             if cfg.Meta ~= nil then
                 metaLabel = New("TextLabel", {
                     AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -12, 1, -captionH - 2),
-                    Size = UDim2.fromOffset(76, 20),
+                    Position = UDim2.new(1, -10, 1, -captionH + 6),
+                    Size = UDim2.new(0.32, -10, 0, 20),
                     BackgroundTransparency = 1,
                     FontFace = F.Regular,
                     TextSize = 11,
@@ -137,9 +138,7 @@ return function(ctx)
             status.Visible = true
             task.spawn(function()
                 local ok, media, failure = pcall(Media.Load, value, {
-                    Resolution = cfg.Resolution,
-                    DecodeGIF = ctx.decodeGIF,
-                    DecodeImage = ctx.decodeImage,
+                    Resolution = cfg.Resolution, DecodeGIF = ctx.decodeGIF, DecodeImage = ctx.decodeImage,
                 }, active)
                 if not active() then return end
                 if not ok or not media then
@@ -153,25 +152,7 @@ return function(ctx)
                     if not loaded then errorState(why or "Image could not be displayed"); return end
                 end
                 ready()
-                if media.Frames and #media.Frames > 1 then
-                    local frame, elapsed, last = 1, 0, os.clock()
-                    while active() do
-                        task.wait(0.03)
-                        local now = os.clock()
-                        if not active() then break end
-                        if Media.Visible(row) then
-                            elapsed = elapsed + now - last
-                            local steps = 0
-                            while elapsed >= media.Frames[frame].Delay and steps < #media.Frames do
-                                elapsed = elapsed - media.Frames[frame].Delay
-                                frame = frame % #media.Frames + 1
-                                steps = steps + 1
-                            end
-                            if steps > 0 then image.Image = media.Frames[frame].Uri end
-                        end
-                        last = now
-                    end
-                end
+                Media.Animate(media, row, active, function(uri) image.Image = uri end)
             end)
         end
         element.Set = element.SetImage
@@ -206,7 +187,7 @@ return function(ctx)
         local output = finishElement("Image", element, cfg, row, overlay and {overlay} or {viewport}, nil, setEnabled)
         output.ImageLabel = image
         function output:SetHeight(value)
-            row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, math.clamp(value, 64, GEO.ImageMaxH))
+            row.Size = UDim2.new(row.Size.X.Scale, row.Size.X.Offset, 0, math.clamp(value, math.max(64, captionH + 56), GEO.ImageMaxH))
         end
         function output:SetRectOffset(value) image.ImageRectOffset = value end
         function output:SetRectSize(value) image.ImageRectSize = value end

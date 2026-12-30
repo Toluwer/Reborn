@@ -73,15 +73,16 @@ return function(ctx, modules)
         local function align()
             if not row.Parent then return end
             local offset = geo.RowPad
+            local gap = el.Track and 4 or 8
             local available = row.AbsoluteSize.X / math.max(0.01, state.scale or 1)
             local secondLine = false
             if el.Track then
                 local space = 0
                 for _, frame in ipairs(slots) do
-                    if frame.Visible then space += frame.Size.X.Offset + 8 end
+                    if frame.Visible then space += frame.Size.X.Offset + gap end
                 end
-                local inset = offset + el.Track.Size.X.Offset + geo.ControlGap
-                local minimum = math.min(labelWidth, 90) + label.Position.X.Offset
+                local inset = offset + el.Track.Size.X.Offset + 6
+                local minimum = math.min(labelWidth, 50) + label.Position.X.Offset
                 secondLine = space > 0 and available > 0 and available < inset + space + minimum
                 local height = geo.RowH + (secondLine and geo.ChipH + 5 or 0)
                 if row.Size.Y.Offset ~= height then
@@ -98,7 +99,7 @@ return function(ctx, modules)
                 if not frame.Visible then continue end
                 frame.Position = secondLine and UDim2.new(1, -offset, 0, geo.RowH + 11)
                     or UDim2.new(1, -offset, 0.5, 0)
-                offset += frame.Size.X.Offset + 8
+                offset += frame.Size.X.Offset + gap
             end
             if el.Button then
                 el.Button.Size = UDim2.new(1, -math.max(0, offset - geo.RowPad), 1, 0)
@@ -120,7 +121,7 @@ return function(ctx, modules)
         local function attach(kind, a, b)
             local options = arguments(a, b)
             local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
-            local width = options.Width or (kind == "ColorPicker" and 30 or kind == "Keybind" and 40 or 92)
+            local width = options.Width or (kind == "ColorPicker" and 30 or kind == "Keybind" and 30 or 92)
             options.Text, options.Width, options.Inline = options.Text or "", width, true
             if kind == "Keybind" and options.SyncToggleState then
                 options.Mode = "Toggle"
@@ -173,7 +174,7 @@ return function(ctx, modules)
             options = options or {}
             if ctx.panel then
                 local menu = ctx.owner:ContextMenu(nil, { Width = options.Width or 252 })
-                local gear = attach("Button", { Text = "", Width = 28, Icon = "settings", Callback = function()
+                local gear = attach("Button", { Text = "", Width = 24, Icon = "settings", Callback = function()
                     menu:Toggle()
                 end })
                 menu.Gear = gear
@@ -185,7 +186,7 @@ return function(ctx, modules)
             function group:Close() self:SetVisible(false) end
             function group:ToggleOpen() self:SetVisible(not self.Visible) end
             group:SetVisible(false)
-            attach("Button", { Text = "", Icon = "settings", Width = 28, Callback = function()
+            attach("Button", { Text = "", Icon = "settings", Width = 24, Callback = function()
                 group:SetVisible(not group.Visible)
             end })
             row.Destroying:Once(function() group:Destroy() end)

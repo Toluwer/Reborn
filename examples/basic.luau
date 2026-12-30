@@ -2,13 +2,11 @@ local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwe
 
 local window = Reborn:CreateWindow({
     Title = "Reborn",
-    Logo = isfile and isfile("Reborn-logo.png") and "Reborn-logo.png" or nil,
-    LogoSize = 24,
-    Size = Vector2.new(696, 504),
+    Logo = "layers",
+    Size = Vector2.new(620, 450),
     Footer = Reborn.Version,
     ToggleKeybind = "RightShift",
     AutoScale = true,
-    EnableSidebarResize = true,
     Snapping = true,
     Config = { Id = "Controls", AutoSave = true, Order = { "enabled", "brightness" } },
 })
@@ -50,10 +48,6 @@ local tint = controls:ColorPicker("highlight", {
         meter:SetColor(color:Lerp(window.Theme.Overlay, transparency))
     end,
 })
-local status = controls:Label("Preview")
-local caption = status:AddColorPicker("caption", { Value = status.Label.TextColor3, Callback = function(_, color)
-    status.Label.TextColor3 = color
-end })
 local action = display:Keybind("action", {
     Text = "Test shortcut", Value = "LeftControl+K", Modifiers = true, Modes = { "Always", "Hold", "Toggle" },
     MobileButton = true, MobileLabel = "Test",
@@ -65,7 +59,6 @@ local actions = display:Row()
 actions:Button("Reset", function()
     enabled:Set(true)
     brightness:Set(65, true)
-    caption:Set(window.Theme.TextMuted, true)
     tint:SetValueRGB(window.Theme.Accent, 0)
     action:SetMode("Always")
     action:Set("LeftControl+K", true)
@@ -81,11 +74,6 @@ end)
 display.Frame:GetPropertyChangedSignal("Parent"):Connect(function()
     if display.Frame.Parent then detach:Set(display.PoppedOut and "Dock" or "Pop out") end
 end)
-local menu = window:ContextMenu(status.Label)
-menu:Button("Reset color", function()
-    caption:Set(window.Theme.TextMuted, true)
-    menu:Close()
-end)
 
 local media = window:Tab("Media", "image")
 local scene = media:AddLeftGroupbox("3D preview")
@@ -99,17 +87,15 @@ scene:Custom({ Height = 28, Build = function(frame)
     frame.BackgroundTransparency = 0
     Reborn:AddToRegistry(frame, { BackgroundColor3 = "Accent" })
 end })
-local files = media:AddRightTabbox("Preview")
-local images = files:AddTab("Image")
-local image = images:Image({ Image = "rbxasset://textures/ui/GuiImagePlaceholder.png", Height = 160 })
-images:Input({ Text = "Image", Placeholder = "Asset or path", Callback = function(value) image:SetImage(value) end })
-local movies = files:AddTab("Video")
-local video = movies:Video({ Looped = true, Height = 160, Volume = 0 })
-movies:Input({ Text = "Video", Placeholder = "Asset or path", Callback = function(value) video:SetVideo(value) end })
-local playback = movies:Row()
-playback:Button("Play", function() video:Play() end)
-playback:Button("Pause", function() video:Pause() end)
-movies:Slider({ Text = "Volume", Value = 0, Suffix = "%", Callback = function(value) video:SetVolume(value / 100) end })
+local images = media:AddRightGroupbox("Photography")
+local image = images:Image({ Image = "Yosemite", Title = "Yosemite", ScaleType = "Crop", Height = 180 })
+images:Dropdown({
+    Text = "Scene", Options = { "Yosemite", "Grand Teton" }, Value = "Yosemite",
+    Callback = function(name)
+        image:SetTitle(name)
+        image:SetImage(name)
+    end,
+})
 
 local tools = window:Tab("Window", "panels-top-left")
 local popups = tools:AddLeftGroupbox("Messages")

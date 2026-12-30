@@ -38,6 +38,7 @@ local Components = {
     Cursor = require(script.Cursor),
     LibraryTools = require(script.LibraryTools),
     Media = require(script.Media),
+    Photos = require(script.Photos),
     GifDecoder = require(script.GifDecoder),
     ImageDecoder = require(script.ImageDecoder),
     Background = require(script.Components.Background),
@@ -60,7 +61,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.15.7",
+    Version = "0.16.0",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
@@ -69,6 +70,7 @@ local Reborn = {
     _configs = {},
 }
 
+Components.Media.Photos = Components.Photos
 Reborn.Theme = Theme.Default
 Reborn.Themes = Theme.Presets
 Reborn.ThemeNames = Theme.Names

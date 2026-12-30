@@ -33,7 +33,7 @@ Reborn loads Lucide icons automatically. For a custom icon provider, call `Rebor
 | --- | --- |
 | Windows and widgets | Reborn tries `gethui()`, `CoreGui`, then `PlayerGui`. Pass `Parent` to choose a container. |
 | Profiles on disk | `readfile`, `writefile` and `isfile`. Without them, profiles stay in memory for the loaded library. |
-| Local images and backgrounds | File access and `getcustomasset` or `getsynasset`. Roblox assets use content IDs directly. |
+| Images and backgrounds | Bundled photos and image bytes use `writefile` and `getcustomasset` or `getsynasset` for the runtime cache. |
 | Provider links | `setclipboard` or `toclipboard`. Without either, the user can copy the selected text. |
 | HTTPS key checks | `request` or `http_request` for the built-in HTTPS verifier. |
 

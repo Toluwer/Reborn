@@ -42,11 +42,11 @@ A [profile](configuration.md) can also restore a palette. Set `Config.IncludeThe
 
 ## Choose a background
 
-Put files in `reborn-backgrounds` and select **Refresh backgrounds**. To set a source in code, pass its path or a Roblox asset ID.
+Choose Yosemite or Grand Teton from the picker. The photos ship with Reborn.
 
 ```luau
 local layer = window:SetBackground({
-    Source = "reborn-backgrounds/night.png",
+    Source = "Yosemite",
     Fit = "Crop",
     Blur = 2,
     Dim = 0.25,
@@ -63,19 +63,7 @@ local layer = window:SetBackground({
 
 Change the layer with `SetBlur`, `SetDim` or `SetOpacity`. Use `layer:Set(nil)` to clear it. Check `layer:GetError()` if it stays blank.
 
-The picker lists PNG, JPEG, GIF, WebP, BMP, TGA, ICO and QOI files. Decoding depends on the file and runtime. An ICO needs a PNG entry. Local images have a 6 MiB limit. Media sources accept local paths, numeric asset IDs, `rbxassetid://`, `rbxasset://` and `rbxthumb://`. Web URLs are rejected.
-
-## Local video backgrounds
-
-For MP4 and WebM, install Node.js and FFmpeg. Run the importer from the repository root. Replace the sample path with the folder your runtime reads.
-
-```sh
-node tools/import-videos.mjs "/path/to/reborn-backgrounds" --watch
-```
-
-The importer builds frame sheets and a `.reborn.json` file beside the video. Keep them together. Refresh the picker and choose the original video. Imported backgrounds loop without audio.
-
-For one file, omit `--watch`. If the clip exceeds 1,800 frames, lower `--fps` or shorten it. The source file must fit within 64 MiB. Reimport it after replacing the original.
+Pass a photo name or encoded image bytes as a string or buffer. File paths and web links are rejected. For a video background, set `MediaType = "Video"` and pass a permitted video source.
 
 ## Media controls
 
@@ -83,7 +71,7 @@ For one file, omit `--watch`. If the clip exceeds 1,800 frames, lower `--fps` or
 local media = window:Tab("Media", "image")
 local preview = media:Section("Preview")
 local image = preview:Image({
-    Image = "rbxasset://textures/ui/GuiImagePlaceholder.png",
+    Image = "Grand Teton", Title = "Grand Teton", ScaleType = "Crop",
     Height = 160,
 })
 
@@ -99,4 +87,8 @@ scene:SetRotation(30, -12)
 
 Use `image:SetImage(source)` to swap images. Use `scene:Focus()` and `scene:SetZoom(1)` to reset the view.
 
-For a playable video control, pass a permitted Roblox video asset to `preview:Video({ Video = assetId, Looped = true, Volume = 0 })`. The control supports `Play`, `Pause`, `Seek` and `SetVolume`. Local video imports produce image frames for backgrounds.
+For a playable video control, pass a permitted Roblox video asset to `preview:Video({ Video = assetId, Looped = true, Volume = 0 })`. The control supports `Play`, `Pause`, `Seek` and `SetVolume`.
+
+## Photos
+
+[Tunnel View, Yosemite](https://commons.wikimedia.org/wiki/File:Tunnel_view,_Yosemite.jpg) by Ted Wakabayashi and [Grand Teton Mountains](https://commons.wikimedia.org/wiki/File:GrandTetonMountains.jpg) by ZYjacklin are public domain.

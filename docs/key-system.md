@@ -39,7 +39,7 @@ local gate = Reborn:CreateKeyWindow({
     Provider = "WorkInk",
     Link = "https://example.com/get-key",
     Endpoint = "https://example.com/verify",
-    Main = { Size = Vector2.new(680, 460) },
+    Main = { Size = Vector2.new(620, 450) },
     OnVerified = function(session, window)
         local tab = window:Tab("Editor", "sliders-horizontal")
         tab:Section("Tools"):Toggle("snap", { Text = "Snap to grid" })

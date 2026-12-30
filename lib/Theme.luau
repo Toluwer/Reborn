@@ -30,10 +30,10 @@ local F = {
 }
 
 local GEO = {
-    WindowMaxW   = 696,
-    WindowMaxH   = 504,
-    MobileWindowMaxW = 608,
-    MobileWindowMaxH = 448,
+    WindowMaxW   = 620,
+    WindowMaxH   = 450,
+    MobileWindowMaxW = 620,
+    MobileWindowMaxH = 450,
     WidgetMaxW   = 420,
     WidgetMaxH   = 420,
     WindowRadius = 8,

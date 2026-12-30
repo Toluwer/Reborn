@@ -1,4 +1,4 @@
-local Media = {}
+local Media = { Photos = {} }
 
 function Media.Runtime(name)
     if type(getgenv) == "function" then
@@ -43,18 +43,25 @@ function Media.Source(value: unknown)
         if value < 1 or value % 1 ~= 0 or value == math.huge then return nil, "Invalid asset ID" end
         return { Uri = "rbxassetid://" .. string.format("%.0f", value) }
     end
-    if type(value) ~= "string" then return nil, "Choose a local file or Roblox asset" end
+    if typeof(value) == "buffer" then value = buffer.tostring(value) end
+    if type(value) ~= "string" then return nil, "Choose an image" end
+    if #value > 6 * 1024 * 1024 then return nil, "Image exceeds 6 MiB" end
+    if #value < 64 and Media.Photos[value] then return { Photo = value } end
+    local format = Media.Format(value)
+    if format and format ~= "mp4" and format ~= "webm"
+        and (format ~= "bmp" and format ~= "gif" and format ~= "qoi" or value:find("\0", 1, true)) then
+        return { Bytes = value, Format = format }
+    end
+    if #value > 2048 then return nil, "Unsupported image data" end
     local source = value:match("^%s*(.-)%s*$")
     if source == "" then return nil, "No media selected" end
-    if source:match("^%d+$") then return { Uri = "rbxassetid://" .. source } end
     local lower = source:lower()
-    if lower:match("^rbxassetid://%d+$") or lower:match("^rbxasset://") or lower:match("^rbxthumb://") then
+    local id = lower:match("^rbxassetid://(%d+)$") or lower:match("^(%d+)$")
+    if id and id:find("[1-9]") then return { Uri = "rbxassetid://" .. id } end
+    if lower:match("^rbxasset://[^/]") or lower:match("^rbxthumb://.+") then
         return { Uri = source }
     end
-    if source:find("://", 1, true) or source:sub(1, 2) == "//" then
-        return nil, "URLs are not supported; choose a local file or Roblox asset"
-    end
-    return { Path = source }
+    return nil, "Use a photo name or image data"
 end
 
 function Media.Visible(instance)
@@ -164,7 +171,7 @@ local session = tostring(os.time()) .. tostring({}):gsub("[^%w]", "")
 local function publish(data: string, extension, key)
     local write = Media.Runtime("writefile")
     local asset = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
-    if not write or not asset then return nil, "Local media requires writefile and getcustomasset" end
+    if not write or not asset then return nil, "Image import requires writefile and getcustomasset" end
     local folder = "reborn-media-cache"
     local make, exists = Media.Runtime("makefolder"), Media.Runtime("isfolder")
     local prefix = folder .. "-"
@@ -188,7 +195,7 @@ local function publish(data: string, extension, key)
         return asset(name)
     end)
     if ok and type(uri) == "string" and uri ~= "" then return uri end
-    return nil, "The runtime could not import this local file"
+    return nil, "The runtime could not import this image"
 end
 
 function Media.ImportPNG(bytes)
@@ -231,59 +238,6 @@ function Media.ValidateVideo(manifest, bytes, crc)
     return manifest
 end
 
-local function importedVideo(path, data: string, active)
-    local read = Media.Runtime("readfile")
-    local parent = path:match("^(.*[/\\])") or ""
-    local crc = string.format("%08x", checksum(data))
-    local http = game:GetService("HttpService")
-    local deadline = os.clock() + 45
-    local manifest, failure
-    repeat
-        if active and not active() then return nil, "Cancelled" end
-        local ok, json = pcall(read, path .. ".reborn.json")
-        failure = "Import this local video with tools/import-videos.mjs, then select it again"
-        if ok and type(json) == "string" and #json <= 65536 then
-            local parsed, value = pcall(http.JSONDecode, http, json)
-            if parsed then manifest, failure = Media.ValidateVideo(value, #data, crc) end
-        end
-        if manifest then break end
-        local watching, status = pcall(function() return http:JSONDecode(read(parent .. ".reborn-video-importer.json")) end)
-        if not watching or type(status) ~= "table" or status.Version ~= 1 or type(status.Updated) ~= "number"
-            or math.abs(os.time() - status.Updated) > 15 or os.clock() >= deadline then return nil, failure end
-        task.wait(0.2)
-    until false
-    local frames, size = {}, Vector2.new(manifest.Width, manifest.Height)
-    local padding = manifest.Version == 2 and manifest.Padding or 0
-    local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
-    for _, atlas in ipairs(manifest.Atlases) do
-        local found, image = pcall(read, parent .. manifest.Folder .. "/" .. atlas.File)
-        if not found or type(image) ~= "string" or #image ~= atlas.Bytes
-            or image:sub(1, 8) ~= "\137PNG\r\n\26\n" then return nil, "Video atlas is missing or invalid; import the video again" end
-        local header = buffer.fromstring(image:sub(17, 24))
-        local function big(offset)
-            return buffer.readu8(header, offset) * 16777216 + buffer.readu8(header, offset + 1) * 65536
-                + buffer.readu8(header, offset + 2) * 256 + buffer.readu8(header, offset + 3)
-        end
-        if big(0) ~= atlas.Columns * cellWidth or big(4) ~= atlas.Rows * cellHeight then
-            return nil, "Video atlas dimensions do not match its manifest"
-        end
-        local uri, why = publish(image, "png", atlas.CRC:lower())
-        if not uri then return nil, why end
-        local loaded, reason = Media.Preload(uri, active)
-        if not loaded then return nil, reason end
-        for i = 0, atlas.Frames - 1 do
-            frames[#frames + 1] = { Uri = uri, RectSize = size,
-                RectOffset = Vector2.new(i % atlas.Columns * cellWidth + padding, math.floor(i / atlas.Columns) * cellHeight + padding),
-                SheetSize = Vector2.new(atlas.Columns * cellWidth, atlas.Rows * cellHeight),
-                Delay = 1 / manifest.FPS }
-        end
-        if active and not active() then return nil, "Cancelled" end
-    end
-    return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true, ImportedVideo = true,
-        RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS,
-        FPS = manifest.FPS }
-end
-
 local function iconPNG(data: string)
     if #data < 6 then return nil, "Invalid icon directory" end
     local count = data:byte(5) + data:byte(6) * 256
@@ -306,26 +260,6 @@ local function iconPNG(data: string)
     end
     if not best then return nil, "This icon needs a PNG-encoded image entry" end
     return best
-end
-
-local function localFile(path)
-    local read = Media.Runtime("readfile")
-    if not read then return nil, "Local file access is unavailable" end
-    local ok, data = pcall(read, path)
-    if not ok or type(data) ~= "string" then return nil, "Local media file could not be read" end
-    local format = Media.Format(data, path)
-    if not format then return nil, "Unsupported media format" end
-    if format == "webm" or format == "mp4" then
-        if #data > 64 * 1024 * 1024 then return nil, "Video exceeds the 64 MB limit" end
-        return data, format, true
-    end
-    if #data > 6 * 1024 * 1024 then return nil, "Image exceeds the 6 MB limit" end
-    if format == "ico" then
-        local png, reason = iconPNG(data)
-        if not png then return nil, reason end
-        return png, "png"
-    end
-    return data, format
 end
 
 local function publishFrames(decoded, active)
@@ -363,21 +297,53 @@ local function loadImage(data, format, options, active)
     return publishFrames(decoded, active)
 end
 
+local loadedPhotos = {}
+function Media.Animate(media, host, active, display)
+    local frames = media.Frames
+    if not frames or #frames < 2 then return end
+    local index, elapsed, last = 1, 0, nil
+    while active() do
+        if not Media.Visible(host) then
+            last = nil
+            task.wait(0.1)
+            continue
+        end
+        task.wait(0.025)
+        if not active() then break end
+        local now = os.clock()
+        if last then elapsed += now - last end
+        last = now
+        local previous = index
+        for _ = 1, #frames do
+            if elapsed < frames[index].Delay then break end
+            elapsed -= frames[index].Delay
+            index = index % #frames + 1
+        end
+        if previous ~= index then display(frames[index].Uri) end
+    end
+end
+
 function Media.Load(value, options, active)
     options = options or {}
     local source, failure = Media.Source(value)
     if not source then return nil, failure end
     if active and not active() then return nil, "Cancelled" end
-    if source.Uri then
-        return { Kind = options.MediaType == "Video" and "video" or "image", Uri = source.Uri }
+    local video = tostring(options.MediaType):lower() == "video"
+    if source.Uri then return { Kind = video and "video" or "image", Uri = source.Uri } end
+    if video then return nil, "Expected a video" end
+    if source.Photo then
+        if loadedPhotos[source.Photo] then return loadedPhotos[source.Photo] end
+        local bytes = game:GetService("EncodingService"):Base64Decode(buffer.fromstring(Media.Photos[source.Photo]))
+        source.Bytes, source.Format = buffer.tostring(bytes), "jpg"
     end
-    local data, format, video = localFile(source.Path)
-    if not data then return nil, format end
-    if video then
-        if not options.AllowVideo then return nil, "Videos are supported as backgrounds" end
-        return importedVideo(source.Path, data, active)
+    if source.Format == "ico" then
+        local png, why = iconPNG(source.Bytes)
+        if not png then return nil, why end
+        source.Bytes, source.Format = png, "png"
     end
-    return loadImage(data, format, options, active)
+    local image, why = loadImage(source.Bytes, source.Format, options, active)
+    if image and source.Photo then loadedPhotos[source.Photo] = image end
+    return image, why
 end
 
 return Media

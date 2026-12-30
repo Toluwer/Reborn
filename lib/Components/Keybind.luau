@@ -47,6 +47,9 @@ return function(ctx)
             Parent = row,
         })
         corner(chip, GEO.ControlRadius)
+        local edge = New("UIStroke", {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.LineStrong, Parent = chip,
+        })
         local mobileToggle = New("TextButton", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
@@ -64,12 +67,12 @@ return function(ctx)
         })
         corner(mobileToggle, GEO.ControlRadius)
         local txt = New("TextLabel", {
-            Position = UDim2.new(0, 8, 0, 0),
-            Size = UDim2.new(1, -16, 1, 0),
+            Position = UDim2.new(0, 6, 0, 0),
+            Size = UDim2.new(1, -12, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = F.Medium,
+            FontFace = F.Semibold,
             TextSize = 13,
-            TextColor3 = theme:Slot("TextMuted"),
+            TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Center,
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = tostring(cfg.Value or "None"),
@@ -115,9 +118,9 @@ return function(ctx)
             local version = measureVersion
             task.defer(function()
                 if destroyed or version ~= measureVersion then return end
-                local width = rnd(measureText(txt.Text, txt.TextSize, txt.FontFace) + 18)
+                local width = rnd(measureText(txt.Text, txt.TextSize, txt.FontFace) + (cfg.Inline and 14 or 20))
                 if destroyed or version ~= measureVersion then return end
-                desiredWidth = math.clamp(width, GEO.ChipMinW, GEO.ChipMaxW)
+                desiredWidth = math.clamp(width, cfg.Inline and 30 or GEO.ChipMinW, GEO.ChipMaxW)
                 fitChip()
             end)
         end
@@ -180,8 +183,10 @@ return function(ctx)
         end)
         local function renderChip(immediate)
             local listening = state.listening == kb and not disabled
-            local color = not disabled and (listening and theme.RowHover or hovered and not cfg.Inline and theme.Overlay) or theme.Chip
-            local foreground = (listening or hovered and not disabled and not cfg.Inline) and theme.Text or theme.TextMuted
+            local color = not disabled and (listening or hovered) and theme.RowHover or theme.Chip
+            local foreground = disabled and theme.TextMuted or theme.Text
+            edge.Color = listening and theme.AccentHover or hovered and theme.TextFaint or theme.LineStrong
+            edge.Transparency = disabled and 0.65 or 0
             if immediate or state.motion == false or state.animations and state.animations.KeyPicker == false then
                 killTween(chip, "BackgroundColor3")
                 killTween(txt, "TextColor3")
@@ -228,6 +233,7 @@ return function(ctx)
             renderChip(false)
         end
 
+        theme:Watch(chip, function() renderChip(true) end)
         chip.MouseEnter:Connect(function()
             hovered = true
             renderChip(false)

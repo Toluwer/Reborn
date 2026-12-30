@@ -3,9 +3,9 @@ return function(window, ctx, ui, config)
     local frame, sidebar = window.MainFrame, ui.sidebar
     local width, full = geo.Sidebar, geo.Sidebar
     local footer = ctx.New("TextLabel", {
-        AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -12), Size = UDim2.new(1, -60, 0, 18),
+        Name = "Footer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -12), Size = UDim2.new(1, -20, 0, 18),
         BackgroundTransparency = 1, FontFace = ctx.F.Medium, TextSize = 12, TextColor3 = theme:Slot("TextMuted"),
-        TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
     })
     local collapse = ctx.New("TextButton", {
         Name = "CollapseSidebar", Size = UDim2.fromOffset(30, 28), Text = "", AutoButtonColor = false,
@@ -22,9 +22,12 @@ return function(window, ctx, ui, config)
     end
     collapse.Activated:Connect(function() window:SetCompact(not window.SidebarCompacted) end)
     window.CollapseButton = collapse
+    local footerHint = {}
+    ctx.tipHover(footer, footerHint, { footer })
     function window:SetFooter(value)
         footer.Text = tostring(value or "")
-        footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
+        footer.Visible = footer.Text ~= ""
+        footerHint.Tooltip = footer.Text
     end
     function window:GetSidebarWidth() return width end
     function window:SetSidebarWidth(value)
@@ -63,9 +66,9 @@ return function(window, ctx, ui, config)
         end
         self:SetFooter(footer.Text)
     end
-    if config.EnableSidebarResize then
+    do
         local handle = ctx.New("Frame", {
-            BackgroundTransparency = 1, Size = UDim2.new(0, 6, 1, 0), Active = true,
+            Name = "ResizeSidebar", BackgroundTransparency = 1, Size = UDim2.new(0, 6, 1, 0), Active = true,
             Position = UDim2.new(1, -6, 0, 0), ZIndex = 20, Parent = sidebar,
         })
         handle.InputBegan:Connect(function(input)
@@ -150,12 +153,17 @@ return function(window, ctx, ui, config)
         local outline = ctx.New("UIStroke", { Transparency = 0.86, Parent = container })
         local glyph = ctx.icon(container, "search", 14, theme.Text)
         if glyph then glyph.Position = UDim2.new(0, 9, 0.5, -7) end
+        local left = glyph and 30 or 10
+        local clip = ctx.New("Frame", {
+            Name = "SearchClip", BackgroundTransparency = 1, ClipsDescendants = true,
+            Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -left - 9, 1, 0),
+            ZIndex = 2, Parent = container,
+        })
         local field = ctx.New("TextBox", {
             Name = "Query", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
             Text = "", TextSize = 13, FontFace = ctx.F.Medium, TextXAlignment = Enum.TextXAlignment.Left,
-            PlaceholderText = "Search", ClearTextOnFocus = false, ClipsDescendants = true, ZIndex = 2, Parent = container,
+            PlaceholderText = "Search", ClearTextOnFocus = false, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2, Parent = clip,
         })
-        local pad = ctx.padding(field, 0, 9, 0, glyph and 30 or 10)
         local reset = ctx.New("TextButton", {
             Name = "Clear", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5),
             Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, AutoButtonColor = false,
@@ -190,14 +198,21 @@ return function(window, ctx, ui, config)
         ui.resizeTitle = resize
         zone:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
         resize()
-        field.Focused:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.52 }) end)
-        field.FocusLost:Connect(function() ctx.tween(outline, 0.12, { Transparency = 0.86 }) end)
+        field.Focused:Connect(function()
+            field.TextTruncate = Enum.TextTruncate.None
+            ctx.tween(outline, 0.12, { Transparency = 0.52 })
+        end)
+        field.FocusLost:Connect(function()
+            field.TextTruncate = Enum.TextTruncate.AtEnd
+            ctx.tween(outline, 0.12, { Transparency = 0.86 })
+        end)
         reset.Activated:Connect(function() field.Text = "" end)
         field:GetPropertyChangedSignal("Text"):Connect(function()
             reset.Visible = field.Text ~= ""
-            pad.PaddingRight = UDim.new(0, reset.Visible and 26 or 9)
+            clip.Size = UDim2.new(1, -left - (reset.Visible and 28 or 9), 1, 0)
             if window.SearchText ~= field.Text then window:Search(field.Text) end
         end)
+        window.SearchContainer = container
         window.SearchBox = field
     end
     window:SetFooter(config.Footer)

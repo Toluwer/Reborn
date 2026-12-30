@@ -6,7 +6,7 @@ return function(Reborn, config)
         Endpoint = config.Endpoint,
         Verify = config.Verify,
         Providers = config.Providers,
-        Main = { Size = Vector2.new(696, 504) },
+        Main = { Size = Vector2.new(620, 450) },
         OnVerified = function(session, window)
             config.Start(window, session)
         end,

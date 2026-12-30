@@ -40,11 +40,11 @@ return function(Reborn, transparent, solid)
                 window:SetTitle(name)
                 task.wait(0.25)
                 check(image, scale / 100)
-                local neighbor = mode == "Desktop" and window.SearchBox.Parent or mobile:FindFirstChildOfClass("ScrollingFrame")
+                local neighbor = mode == "Desktop" and window.SearchContainer or mobile:FindFirstChildOfClass("ScrollingFrame")
                 local label = image.Parent:FindFirstChildOfClass("TextLabel")
                 assert(label.AbsolutePosition.X + label.AbsoluteSize.X <= neighbor.AbsolutePosition.X)
                 if mode == "Mobile" then
-                    local search = window.SearchBox.Parent
+                    local search = window.SearchContainer
                     assert(search.Parent == mobile and search.Visible)
                     assert(neighbor.AbsolutePosition.X + neighbor.AbsoluteSize.X < search.AbsolutePosition.X)
                 end

@@ -63,7 +63,7 @@ See [installation](docs/README.md#installation) for executor requirements and ve
 | A two-column window with search, dialogs and saved settings | [Controls](examples/basic.luau) |
 | Tap, hold and toggle actions on mobile | [Mobile controls](examples/mobile-actions.luau) |
 | A floating panel with its own shortcuts | [Widget](examples/widgets.luau) |
-| A background picker for images, GIFs and video | [Backgrounds](examples/backgrounds.luau) |
+| A background picker for bundled photos | [Backgrounds](examples/backgrounds.luau) |
 | A separate access window before your app starts | [Key windows](docs/key-system.md) |
 
 [Browse the API](docs/README.md) or [build Reborn from source](docs/development.md).

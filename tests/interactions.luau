@@ -110,7 +110,7 @@ return function(Reborn)
         loading:Continue()
         assert(loading.Sidebar.Visible)
         loading:Destroy()
-        assert(w.MainFrame.Size.X.Offset <= 696 and w.MainFrame.Size.Y.Offset <= 504)
+        assert(w.MainFrame.Size.X.Offset <= 620 and w.MainFrame.Size.Y.Offset <= 450)
     end
     local ok, reason = pcall(check)
     w:Destroy()

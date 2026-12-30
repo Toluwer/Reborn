@@ -2,7 +2,6 @@ return function(ctx)
     local toWidth = ctx.toWidth
     local New = ctx.New
     local corner = ctx.corner
-    local padding = ctx.padding
     local tween = ctx.tween
     local killTween = ctx.killTween
     local measureText = ctx.measureText
@@ -19,7 +18,7 @@ return function(ctx)
         cfg = cfg or {}
         cfg.Verify = cfg.Verify or cfg.VerifyValue
         local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local minWidth = GEO.FieldMinW
+        local minWidth = 88
         local gap = GEO.ControlGap
         local lbl = rowLabel(row, cfg.Text, minWidth + GEO.RowPad + gap)
 
@@ -27,21 +26,24 @@ return function(ctx)
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
             Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
-            BackgroundTransparency = 1,
+            BackgroundColor3 = theme:Slot("Surface"),
             ClipsDescendants = true,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
         })
+        corner(field, GEO.ControlRadius)
+        local edge = New("UIStroke", { Color = theme.LineStrong, Parent = field })
         local box = New("TextBox", {
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = theme:Slot("Surface"),
+            Position = UDim2.fromOffset(9, 0),
+            Size = UDim2.new(1, -18, 1, 0),
+            BackgroundTransparency = 1,
+            TextTruncate = Enum.TextTruncate.AtEnd,
             BorderSizePixel = 0,
             Text = cfg.Value == nil and "" or tostring(cfg.Value),
             PlaceholderText = tostring(cfg.Placeholder or ""),
-            PlaceholderColor3 = theme:Slot("TextFaint"),
-            FontFace = F.Regular,
+            PlaceholderColor3 = theme:Slot("TextMuted"),
+            FontFace = F.Medium,
             TextSize = 14,
             TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -51,8 +53,6 @@ return function(ctx)
             ZIndex = 2,
             Parent = field,
         })
-        corner(box, GEO.ControlRadius)
-        padding(box, 0, 8, 0, 8)
 
         local desiredWidth = minWidth
         local targetWidth = minWidth
@@ -65,7 +65,7 @@ return function(ctx)
             if width <= 0 then return GEO.FieldW end
             local available = math.max(0, width - GEO.RowPad * 2 - gap)
             local labelReserve = math.min(64, available * 0.5)
-            return math.max(0, math.floor(math.min(GEO.FieldW, available * 0.48, available - labelReserve)))
+            return math.max(0, math.floor(math.min(GEO.FieldW, available * 0.60, available - labelReserve)))
         end
 
         local function updateLabel()
@@ -76,7 +76,7 @@ return function(ctx)
         local function updateWidth(animate)
             if destroyed or not row.Parent then return end
             local limit = maximumWidth()
-            local width = math.min(limit, math.max(minWidth, desiredWidth))
+            local width = box:IsFocused() and limit or math.min(limit, math.max(minWidth, desiredWidth))
             if width == targetWidth and field.Size.X.Offset <= limit then return end
             targetWidth = width
             local size = UDim2.new(0, width, 0, GEO.FieldH)
@@ -127,24 +127,29 @@ return function(ctx)
         local dbGen = 0
         local disabled, hovered, focused = false, false, false
         local function renderField(immediate)
-            local color = not disabled and (focused and theme.RowHover or hovered and theme.Overlay) or theme.Surface
+            local color = not disabled and (focused or hovered) and theme.RowHover or theme.Surface
+            edge.Color = focused and theme.AccentHover or hovered and theme.TextFaint or theme.LineStrong
+            edge.Transparency = disabled and 0.65 or 0
             if immediate then
-                killTween(box, "BackgroundColor3")
-                box.BackgroundColor3 = color
+                killTween(field, "BackgroundColor3")
+                field.BackgroundColor3 = color
             else
-                tween(box, 0.12, { BackgroundColor3 = color })
+                tween(field, 0.12, { BackgroundColor3 = color })
             end
         end
-        box.MouseEnter:Connect(function()
+        theme:Watch(field, function() renderField(true) end)
+        field.MouseEnter:Connect(function()
             hovered = true
             renderField(false)
         end)
-        box.MouseLeave:Connect(function()
+        field.MouseLeave:Connect(function()
             hovered = false
             renderField(false)
         end)
         box.Focused:Connect(function()
             focused = true
+            box.TextTruncate = Enum.TextTruncate.None
+            updateWidth(false)
             renderField(false)
         end)
         local inp = { Text = "", Value = "", Box = box }
@@ -179,6 +184,8 @@ return function(ctx)
         if not inp:Set(box.Text) then box.Text = "" end
         box.FocusLost:Connect(function(enter)
             focused = false
+            box.TextTruncate = Enum.TextTruncate.AtEnd
+            updateWidth(true)
             renderField(false)
             dbGen = dbGen + 1
             if disabled or (cfg.Finished and not enter) or not inp:Set(box.Text) then
@@ -226,7 +233,7 @@ return function(ctx)
             box.TextEditable = not d
             box.Active = not d
             box.TextTransparency = d and 0.5 or 0
-            box.BackgroundTransparency = d and 0.45 or 0
+            field.BackgroundTransparency = d and 0.45 or 0
             if d then
                 dbGen = dbGen + 1
                 box:ReleaseFocus()

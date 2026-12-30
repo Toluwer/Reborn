@@ -35,21 +35,6 @@ function Sampler.read(ctx, source)
         image:Destroy()
         if success then return pixels end
     end
-
-    local file = ctx.Media.Source(source.Source)
-    local read = ctx.Media.Runtime("readfile")
-    if not (file and file.Path and read) or frame.RectSize then return end
-    local decode = file.Path:lower():match("%.gif$") and ctx.decodeGIF or ctx.decodeImage
-    local decoded = decode(read(file.Path), { Resolution = 72 })
-    if not decoded then return end
-    local first = decoded.Frames[1]
-    return {
-        Width = decoded.Width,
-        Height = decoded.Height,
-        Get = function(index)
-            return first.Pixels[index], first.Alphas and first.Alphas[index] or 1
-        end,
-    }
 end
 
 function Sampler.project(data, fit, viewport, surface)

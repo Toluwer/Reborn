@@ -24,8 +24,9 @@ end
 for _, value in ipairs({0, -2, 1.5, math.huge, "", "https://example.com/image.png", "HTTP://example.com/image.png", "//example.com/image.png", "data://image"}) do
     check(Media.Source(value) == nil, "Invalid source accepted: " .. tostring(value))
 end
-check(Media.Source("pictures/photo.png").Path == "pictures/photo.png", "Local path changed")
-check(Media.Source("C:\\pictures\\photo.png").Path == "C:\\pictures\\photo.png", "Windows path rejected")
+for _, path in ipairs({ "0", "rbxassetid://0", "pictures/photo.png", "C:\\pictures\\photo.png", "demo.mp4", "file:///demo.png" }) do
+    check(not Media.Source(path), "Non-asset accepted: " .. path)
+end
 for name, data in pairs(fixtures) do
     check(Media.Format(data, name) ~= nil, "Signature rejected: " .. name)
 end
@@ -117,29 +118,37 @@ loaded, reason = preload("sample")
 check(not loaded and type(reason) == "string", "Failed load returned no reason")
 loaded, reason = preload("sample", function() return false end)
 check(not loaded and reason == "Cancelled", "Cancellation was ignored")
+local loader = load("lib/Media.luau")
+loader.Runtime = function() error("Media must not access files") end
+check(not loader.Load("pictures/local.png"), "Local image accepted")
+check(not loader.Load("sample.webm", { AllowVideo = true }), "Local video accepted")
+check(loader.Load("123").Kind == "image", "Image asset failed")
+for _, kind in ipairs({ "video", "Video" }) do
+    check(loader.Load(123, { MediaType = kind }).Kind == "video", "Video asset failed")
+end
 local memory = table.clone(fixtures)
 local runtime = {
     readfile = function(path) return assert(memory[path]) end,
     writefile = function(path, bytes) memory[path] = bytes end,
     getcustomasset = function(path) return path end,
 }
-local loader = load("lib/Media.luau")
+
 loader.Runtime = function(name) return runtime[name] end
 loader.Preload = function() return true end
-local animation = assert(loader.Load("sample.gif", { DecodeGIF = GIF.Decode }))
+local animation = assert(loader.Load(memory["sample.gif"], { DecodeGIF = GIF.Decode }))
 check(#animation.Frames == 2 and animation.Frames[2].Delay == 0.1, "GIF publication lost frame timing")
-local empty, emptyError = loader.Load("sample.gif", { DecodeGIF = function() return { Frames = {} } end })
+local empty, emptyError = loader.Load(memory["sample.gif"], { DecodeGIF = function() return { Frames = {} } end })
 check(not empty and emptyError == "Image has no frames", "Empty animations must fail cleanly")
-local cancelled = loader.Load("sample.gif", { DecodeGIF = GIF.Decode }, function() return false end)
+local cancelled = loader.Load(memory["sample.gif"], { DecodeGIF = GIF.Decode }, function() return false end)
 check(not cancelled, "Cancelled load should not publish")
 
 local png = memory[animation.Frames[1].Uri]
 memory["bad.ico"] = string.char(0, 0, 1, 0, 1, 0)
-check(not loader.Load("bad.ico"), "Incomplete icon directory")
+check(not loader.Load(memory["bad.ico"]), "Incomplete icon directory")
 local entry = string.char(1, 1, 0, 0, 1, 0, 32, 0) .. string.pack("<I4I4", #png, 22)
 memory["good.ico"] = memory["bad.ico"] .. entry .. png
-local icon = assert(loader.Load("good.ico"))
+local icon = assert(loader.Load(memory["good.ico"]))
 check(memory[icon.Uri] == png, "Embedded PNG changed during icon loading")
-memory["sample.mp4"] = "abcdftypisom"
-check(not loader.Load("sample.mp4"), "Video accepted in a static image control")
+check(loader.Load(buffer.fromstring(png)).Uri ~= nil, "Buffer rejected")
+check(loader.Source("BM-images/photo.png") == nil, "Filename mistaken for a bitmap")
 print(string.format("%d media checks passed", count))

@@ -3,7 +3,7 @@ return function(owner, profile, storage, http, ctx)
     local valid, data = pcall(http.JSONDecode, http, ok and json or "")
     if not valid or type(data) ~= "table" then data = {} end
     local prefs = {
-        Source = type(data.Source) == "string" and data.Source or "",
+        Source = ctx.Media.Photos[data.Source] and data.Source or "",
         Blur = math.clamp(ctx.finiteNumber(data.Blur) or 0, 0, 10),
         Dim = math.clamp(ctx.finiteNumber(data.Dim) or 0.2, 0, 0.85),
         Opacity = math.clamp(ctx.finiteNumber(data.Opacity) or 1, 0, 1),
@@ -36,12 +36,11 @@ return function(owner, profile, storage, http, ctx)
     local controller = owner:SetBackground({})
     local background = source:Background({
         AllowUserChange = true, Source = prefs.Source, Fit = "Crop",
-        Images = prefs.Source ~= "" and { { Name = "Saved background", Source = prefs.Source } } or {},
         Blur = prefs.Blur, Dim = prefs.Dim, Opacity = prefs.Opacity,
         OnError = report,
         OnBlur = function(value) change("Blur", value) end,
         Callback = function(value)
-            change("Source", type(value) == "string" and value or "")
+            change("Source", value and tostring(value) or "")
             report(controller:GetError())
         end,
     })

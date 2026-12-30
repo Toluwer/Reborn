@@ -43,4 +43,4 @@ widget:Keybind({
 | `AddCleanup(fn)` | Register work to run when the widget is removed |
 | `Destroy()` | Remove the widget |
 
-Set `Resizable = false` to hide the resize handle. Use different IDs for widgets with separate [profiles](configuration.md).
+Drag the bottom right corner to resize. Use different IDs for widgets with separate [profiles](configuration.md).

@@ -183,7 +183,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
-            Visible = config.Resizable ~= false,
+            Visible = true,
             ZIndex = 10,
             Parent = panel,
         })
@@ -209,7 +209,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         local hideTip, tipHover, disposeTooltip = createTooltip(Core, Theme, theme, state, gui, viewportSize)
         lifecycle.SetTooltips(hideTip, tipHover)
 
-        local bottomInset = config.Resizable ~= false and GEO.WidgetGrip + 2 or INSET
+        local bottomInset = GEO.WidgetGrip + 2
         local targetHeight = HEADER + INSET * 2
         local targetWidth = width
         local generation = 0
@@ -326,7 +326,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             body.ScrollingEnabled = not value
             separator.Visible = not value
             closeHighlight.Size = UDim2.new(1, GEO.WindowRadius * 2, 1, value and 0 or GEO.WindowRadius * 2)
-            grip.Visible = not value and config.Resizable ~= false
+            grip.Visible = not value
             if chevron then
                 tween(chevron, 0.20, { Rotation = value and 180 or 0 }, Enum.EasingStyle.Quart)
             end
