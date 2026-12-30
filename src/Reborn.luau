@@ -4167,7 +4167,7 @@ local createWindow = (function()
             end)
             local sidebarDivider = panelDivider(bodyGroup, "SidebarDivider", UDim2.fromOffset(GEO.Sidebar, 12), UDim2.new(0, 1, 1, -24), 90)
 
-            local tabTop, tabBottom = 12, 48
+            local tabTop, tabBottom = 48, 48
             local tabScroller = New("ScrollingFrame", {
                 Position = UDim2.fromOffset(0, tabTop),
                 Size = UDim2.new(1, -2, 1, -tabTop - tabBottom),
@@ -8352,7 +8352,7 @@ Components.WindowTools = (function()
         local collapse = ctx.New("TextButton", {
             Name = "CollapseSidebar", Size = UDim2.fromOffset(30, 28), Text = "", AutoButtonColor = false,
             BackgroundTransparency = 1, BorderSizePixel = 0,
-            Position = UDim2.new(0, 10, 1, -7), AnchorPoint = Vector2.new(0, 1), Parent = sidebar,
+            Position = UDim2.fromOffset(10, 7), Parent = sidebar,
         })
         local arrow = ctx.icon(collapse, "chevron-left", 17, theme.Text)
         if arrow then
@@ -8391,8 +8391,8 @@ Components.WindowTools = (function()
             self.SidebarCompacted = value == true
             self:SetSidebarWidth(full)
             local compact = self.SidebarCompacted
-            collapse.AnchorPoint = Vector2.new(compact and .5 or 0, 1)
-            collapse.Position = compact and UDim2.new(.5, 0, 1, -7) or UDim2.new(0, 10, 1, -7)
+            collapse.AnchorPoint = Vector2.new(compact and .5 or 0, 0)
+            collapse.Position = compact and UDim2.new(.5, 0, 0, 7) or UDim2.fromOffset(10, 7)
             if arrow then
                 local angle = compact and 180 or 0
                 if state.motion == false then ctx.killTween(arrow, "Rotation") arrow.Rotation = angle
@@ -14160,7 +14160,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.5",
+    Version = "0.15.6",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

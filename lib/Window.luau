@@ -420,7 +420,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         end)
         local sidebarDivider = panelDivider(bodyGroup, "SidebarDivider", UDim2.fromOffset(GEO.Sidebar, 12), UDim2.new(0, 1, 1, -24), 90)
 
-        local tabTop, tabBottom = 12, 48
+        local tabTop, tabBottom = 48, 48
         local tabScroller = New("ScrollingFrame", {
             Position = UDim2.fromOffset(0, tabTop),
             Size = UDim2.new(1, -2, 1, -tabTop - tabBottom),
