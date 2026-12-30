@@ -42,7 +42,7 @@ A [profile](configuration.md) can also restore a palette. Set `Config.IncludeThe
 
 ## Choose a background
 
-Choose Yosemite or Grand Teton from the picker. The photos ship with Reborn.
+Choose Yosemite or Grand Teton, enter a file path, or put images and GIFs in `reborn-backgrounds` and click **Refresh backgrounds**. Saved profiles use this same folder. For MP4 or WebM backgrounds, run `node tools/import-videos.mjs "<workspace>/reborn-backgrounds" --watch` to prepare the video.
 
 ```luau
 local layer = window:SetBackground({
@@ -63,7 +63,7 @@ local layer = window:SetBackground({
 
 Change the layer with `SetBlur`, `SetDim` or `SetOpacity`. Use `layer:Set(nil)` to clear it. Check `layer:GetError()` if it stays blank.
 
-Pass a photo name or encoded image bytes as a string or buffer. File paths and web links are rejected. For a video background, set `MediaType = "Video"` and pass a permitted video source.
+Pass a photo name, a local file path such as `Images/sunset.png`, or encoded image bytes. Paths use the runtime workspace and require `readfile`. Web links are rejected. Local video playback depends on the runtime. For a video background, set `MediaType = "Video"` and pass a permitted video source.
 
 ## Media controls
 

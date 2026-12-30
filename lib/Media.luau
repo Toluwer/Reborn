@@ -38,6 +38,11 @@ function Media.Format(data, path)
     return nil
 end
 
+local extensions = {
+    png = true, jpg = true, jpeg = true, gif = true, webp = true, bmp = true,
+    tga = true, ico = true, qoi = true, mp4 = true, webm = true,
+}
+
 function Media.Source(value: unknown)
     if type(value) == "number" then
         if value < 1 or value % 1 ~= 0 or value == math.huge then return nil, "Invalid asset ID" end
@@ -61,7 +66,12 @@ function Media.Source(value: unknown)
     if lower:match("^rbxasset://[^/]") or lower:match("^rbxthumb://.+") then
         return { Uri = source }
     end
-    return nil, "Use a photo name or image data"
+    local extension = lower:match("%.([%a%d]+)$")
+    if extensions[extension] and not source:find("%c") and not lower:find("://", 1, true)
+        and not lower:match("^[/\\][/\\]") and (not lower:find(":", 1, true) or lower:match("^%a:[/\\]")) then
+        return { Path = source }
+    end
+    return nil, "Choose a photo or a local media file"
 end
 
 function Media.Visible(instance)
@@ -297,6 +307,59 @@ local function loadImage(data, format, options, active)
     return publishFrames(decoded, active)
 end
 
+local function importedVideo(path, data: string, active)
+    local read = Media.Runtime("readfile")
+    local parent = path:match("^(.*[/\\])") or ""
+    local crc = string.format("%08x", checksum(data))
+    local http = game:GetService("HttpService")
+    local deadline = os.clock() + 45
+    local manifest, failure
+    repeat
+        if active and not active() then return nil, "Cancelled" end
+        local ok, json = pcall(read, path .. ".reborn.json")
+        failure = "Import this local video with tools/import-videos.mjs, then select it again"
+        if ok and type(json) == "string" and #json <= 65536 then
+            local parsed, value = pcall(http.JSONDecode, http, json)
+            if parsed then manifest, failure = Media.ValidateVideo(value, #data, crc) end
+        end
+        if manifest then break end
+        local watching, status = pcall(function() return http:JSONDecode(read(parent .. ".reborn-video-importer.json")) end)
+        if not watching or type(status) ~= "table" or status.Version ~= 1 or type(status.Updated) ~= "number"
+            or math.abs(os.time() - status.Updated) > 15 or os.clock() >= deadline then return nil, failure end
+        task.wait(0.2)
+    until false
+    local frames, size = {}, Vector2.new(manifest.Width, manifest.Height)
+    local padding = manifest.Version == 2 and manifest.Padding or 0
+    local cellWidth, cellHeight = manifest.Width + 2 * padding, manifest.Height + 2 * padding
+    for _, atlas in ipairs(manifest.Atlases) do
+        local found, image = pcall(read, parent .. manifest.Folder .. "/" .. atlas.File)
+        if not found or type(image) ~= "string" or #image ~= atlas.Bytes
+            or image:sub(1, 8) ~= "\137PNG\r\n\26\n" then return nil, "Video atlas is missing or invalid; import the video again" end
+        local header = buffer.fromstring(image:sub(17, 24))
+        local function big(offset)
+            return buffer.readu8(header, offset) * 16777216 + buffer.readu8(header, offset + 1) * 65536
+                + buffer.readu8(header, offset + 2) * 256 + buffer.readu8(header, offset + 3)
+        end
+        if big(0) ~= atlas.Columns * cellWidth or big(4) ~= atlas.Rows * cellHeight then
+            return nil, "Video atlas dimensions do not match its manifest"
+        end
+        local uri, why = publish(image, "png", atlas.CRC:lower())
+        if not uri then return nil, why end
+        local loaded, reason = Media.Preload(uri, active)
+        if not loaded then return nil, reason end
+        for i = 0, atlas.Frames - 1 do
+            frames[#frames + 1] = { Uri = uri, RectSize = size,
+                RectOffset = Vector2.new(i % atlas.Columns * cellWidth + padding, math.floor(i / atlas.Columns) * cellHeight + padding),
+                SheetSize = Vector2.new(atlas.Columns * cellWidth, atlas.Rows * cellHeight),
+                Delay = 1 / manifest.FPS }
+        end
+        if active and not active() then return nil, "Cancelled" end
+    end
+    return { Kind = "image", Uri = frames[1].Uri, Frames = frames, Loaded = true, ImportedVideo = true,
+        RectSize = frames[1].RectSize, RectOffset = frames[1].RectOffset, Duration = #frames / manifest.FPS,
+        FPS = manifest.FPS }
+end
+
 local loadedPhotos = {}
 function Media.Animate(media, host, active, display)
     local frames = media.Frames
@@ -330,6 +393,29 @@ function Media.Load(value, options, active)
     if active and not active() then return nil, "Cancelled" end
     local video = tostring(options.MediaType):lower() == "video"
     if source.Uri then return { Kind = video and "video" or "image", Uri = source.Uri } end
+    if source.Path then
+        local read = Media.Runtime("readfile")
+        if not read then return nil, "File access unavailable" end
+        local ok, data = pcall(read, source.Path)
+        if not ok or type(data) ~= "string" then return nil, "Could not read the file" end
+        if active and not active() then return nil, "Cancelled" end
+        local format = Media.Format(data, source.Path)
+        if not format then return nil, "Unsupported media format" end
+        if format == "mp4" or format == "webm" then
+            if not video and not options.AllowVideo then return nil, "Expected an image" end
+            if #data > 64 * 1024 * 1024 then return nil, "Video exceeds 64 MiB" end
+            if options.AllowVideo and not video then
+                return importedVideo(source.Path, data, active)
+            end
+            local import = Media.Runtime("getcustomasset") or Media.Runtime("getsynasset")
+            if not import then return nil, "Video import unavailable" end
+            local imported, uri = pcall(import, source.Path)
+            if not imported or type(uri) ~= "string" or uri == "" then return nil, "Could not import video" end
+            return { Kind = "video", Uri = uri }
+        end
+        if #data > 6 * 1024 * 1024 then return nil, "Image exceeds 6 MiB" end
+        source.Bytes, source.Format = data, format
+    end
     if video then return nil, "Expected a video" end
     if source.Photo then
         if loadedPhotos[source.Photo] then return loadedPhotos[source.Photo] end

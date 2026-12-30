@@ -94,11 +94,26 @@ scene:Custom({ Height = 28, Build = function(frame)
 end })
 local images = media:AddRightGroupbox("Photography")
 local image = images:Image({ Image = "Yosemite", Title = "Yosemite", ScaleType = "Crop", Height = 180 })
-images:Dropdown({
+local pathInput
+local sceneChoice = images:Dropdown({
     Text = "Scene", Options = { "Yosemite", "Grand Teton" }, Value = "Yosemite",
     Callback = function(name)
+        pathInput:Set("")
         image:SetTitle(name)
         image:SetImage(name)
+    end,
+})
+
+pathInput = images:Input({
+    Text = "File path", Placeholder = "Folder/image.png",
+    Callback = function(path)
+        if path == "" then
+            if sceneChoice.Value == "Custom" then sceneChoice:Set("Yosemite", true) end
+            return
+        end
+        sceneChoice:Set("Custom")
+        image:SetTitle(path:match("[^/\\]+$") or path)
+        image:SetImage(path)
     end,
 })
 

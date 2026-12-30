@@ -25,7 +25,7 @@ Use `ToggleKeybind` or `ToggleKey` to hide and reopen the window. Both accept `"
 
 ## Title icon
 
-Set `Icon` to a Lucide name, image bytes or a Roblox asset ID. Set `IconSize` from 12 to 24 pixels. The [basic example](../examples/basic.luau) uses the Reborn PNG.
+Set `Icon` to a Lucide name, local file path, image bytes or a Roblox asset ID. Set `IconSize` from 12 to 24 pixels. The [basic example](../examples/basic.luau) uses the Reborn PNG.
 
 ## Split a tab
 

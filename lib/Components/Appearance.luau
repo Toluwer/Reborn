@@ -2,8 +2,9 @@ return function(owner, profile, storage, http, ctx)
     local ok, json = pcall(storage.Read, storage, profile)
     local valid, data = pcall(http.JSONDecode, http, ok and json or "")
     if not valid or type(data) ~= "table" then data = {} end
+    local saved = type(data.Source) == "string" and ctx.Media.Source(data.Source)
     local prefs = {
-        Source = ctx.Media.Photos[data.Source] and data.Source or "",
+        Source = saved and (saved.Photo or saved.Path) or "",
         Blur = math.clamp(ctx.finiteNumber(data.Blur) or 0, 0, 10),
         Dim = math.clamp(ctx.finiteNumber(data.Dim) or 0.2, 0, 0.85),
         Opacity = math.clamp(ctx.finiteNumber(data.Opacity) or 1, 0, 1),

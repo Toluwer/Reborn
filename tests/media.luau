@@ -24,8 +24,11 @@ end
 for _, value in ipairs({0, -2, 1.5, math.huge, "", "https://example.com/image.png", "HTTP://example.com/image.png", "//example.com/image.png", "data://image"}) do
     check(Media.Source(value) == nil, "Invalid source accepted: " .. tostring(value))
 end
-for _, path in ipairs({ "0", "rbxassetid://0", "pictures/photo.png", "C:\\pictures\\photo.png", "demo.mp4", "file:///demo.png" }) do
-    check(not Media.Source(path), "Non-asset accepted: " .. path)
+for _, path in ipairs({ "0", "rbxassetid://0", "file:///demo.png", "https://host/path.jpg", "//share/photo.jpg", "settings.json" }) do
+    check(not Media.Source(path), "Invalid path accepted: " .. path)
+end
+for _, path in ipairs({ "pictures/photo.png", "C:\\pictures\\photo.png", "demo.mp4", "My files/sky.GIF" }) do
+    check(Media.Source(path).Path == path, "File path changed")
 end
 for name, data in pairs(fixtures) do
     check(Media.Format(data, name) ~= nil, "Signature rejected: " .. name)
@@ -119,7 +122,7 @@ check(not loaded and type(reason) == "string", "Failed load returned no reason")
 loaded, reason = preload("sample", function() return false end)
 check(not loaded and reason == "Cancelled", "Cancellation was ignored")
 local loader = load("lib/Media.luau")
-loader.Runtime = function() error("Media must not access files") end
+loader.Runtime = function() return nil end
 check(not loader.Load("pictures/local.png"), "Local image accepted")
 check(not loader.Load("sample.webm", { AllowVideo = true }), "Local video accepted")
 check(loader.Load("123").Kind == "image", "Image asset failed")
@@ -150,5 +153,9 @@ memory["good.ico"] = memory["bad.ico"] .. entry .. png
 local icon = assert(loader.Load(memory["good.ico"]))
 check(memory[icon.Uri] == png, "Embedded PNG changed during icon loading")
 check(loader.Load(buffer.fromstring(png)).Uri ~= nil, "Buffer rejected")
-check(loader.Source("BM-images/photo.png") == nil, "Filename mistaken for a bitmap")
+check(loader.Source("BM-images/photo.png").Path ~= nil, "Filename mistaken for a bitmap")
+memory["reborn-backgrounds/picture.png"] = png
+check(loader.Load("reborn-backgrounds/picture.png").Uri ~= nil, "Local PNG failed")
+check(#loader.Load("sample.gif", { DecodeGIF = GIF.Decode }).Frames == 2, "Local GIF failed")
+check(not loader.Load("missing.png"), "Missing file accepted")
 print(string.format("%d media checks passed", count))

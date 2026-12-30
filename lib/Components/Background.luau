@@ -1,8 +1,11 @@
 return function(ctx)
     local New, Media = ctx.New, ctx.Media
+    local renderStepped = game:GetService("RunService").RenderStepped
+    local folder = "reborn-backgrounds"
     local sources, chooser = {}, nil
     local currentConfig, activeSource, errorMessage = {}, nil, nil
     local generation, destroyed = 0, false
+    local texturePins = {}
     local snapshot
     local blur, opacity, dim, fit = 0, 1, 0, "Crop"
     local onError
@@ -38,6 +41,15 @@ return function(ctx)
         BackgroundTransparency = 1, BorderSizePixel = 0, Active = false,
         ZIndex = 3, Parent = layer,
     })
+
+    local function ensureFolder()
+        local make, exists = Media.Runtime("makefolder"), Media.Runtime("isfolder")
+        if not make or not exists then return false end
+        local ok, found = pcall(exists, folder)
+        if not ok then return false end
+        if not found and not pcall(make, folder) then return false end
+        return true
+    end
 
     local function report(message)
         errorMessage = message
@@ -87,6 +99,8 @@ return function(ctx)
     local function clear()
         generation = generation + 1
         snapshot = nil
+        for _, pin in pairs(texturePins) do pin:Destroy() end
+        table.clear(texturePins)
         ctx.backgroundHost:SetAttribute("HasBackground", false)
         static.Image = ""
         static.ImageRectOffset = Vector2.zero
@@ -96,6 +110,47 @@ return function(ctx)
         video.Video = ""
         videoGroup.Visible = false
         for _, copy in ipairs(copies) do copy.Visible = false; copy.Image = "" end
+    end
+
+    local function showFrame(frame)
+        local pin = texturePins[frame.Uri]
+        if static.Image ~= frame.Uri then static.Image = frame.Uri end
+        local contentSize = pin and pin.ContentImageSize or static.ContentImageSize
+        local offset, size = Media.SpriteRect(frame, contentSize)
+        static.ImageRectOffset, static.ImageRectSize = offset, size
+        if blur == 0 then return end
+        for _, copy in ipairs(copies) do
+            copy.Image = frame.Uri
+            copy.ImageRectOffset, copy.ImageRectSize = offset, size
+        end
+    end
+
+    local function animate(media, active)
+        local frames = media.Frames
+        local index, elapsed, last = 1, 0, nil
+        while active() do
+            if not Media.Visible(layer) then
+                last = nil
+                task.wait(0.1)
+                continue
+            end
+            renderStepped:Wait()
+            if not active() then return end
+            local now = os.clock()
+            if last then elapsed += now - last end
+            last = now
+            local previous = index
+            if media.ImportedVideo then
+                index = math.floor(elapsed * media.FPS) % #frames + 1
+            else
+                for _ = 1, #frames do
+                    if elapsed < frames[index].Delay then break end
+                    elapsed -= frames[index].Delay
+                    index = index % #frames + 1
+                end
+            end
+            if previous ~= index then showFrame(frames[index]) end
+        end
     end
 
     local function loadVideo(uri, active)
@@ -129,13 +184,24 @@ return function(ctx)
     end
 
     local function loadImage(media, value, active)
-        static.Image = media.Uri
+        if media.ImportedVideo then
+            for _, frame in ipairs(media.Frames) do
+                if texturePins[frame.Uri] then continue end
+                texturePins[frame.Uri] = New("ImageLabel", {
+                    Name = "VideoTexture", Size = UDim2.fromOffset(1, 1),
+                    BackgroundTransparency = 1, BorderSizePixel = 0,
+                    Image = frame.Uri, ZIndex = 0, Parent = layer,
+                })
+            end
+        end
+        local first = media.Frames and media.Frames[1] or media
+        showFrame(first)
         applyVisuals()
         if not media.Loaded then
             local loaded, why = Media.Preload(media.Uri, active)
             if not loaded or not active() then return false, why end
         end
-        snapshot = { Frame = media, Fit = static.ScaleType, Source = value, Size = static.ContentImageSize }
+        snapshot = { Frame = first, Fit = static.ScaleType, Source = value, Size = static.ContentImageSize }
         return true
     end
 
@@ -153,8 +219,9 @@ return function(ctx)
         end
         layer.Visible = true
         local options = {
-            MediaType = currentConfig.MediaType, Resolution = currentConfig.Resolution,
-            DecodeGIF = ctx.decodeGIF, DecodeImage = ctx.decodeImage,
+            Resolution = currentConfig.Resolution,
+            MediaType = currentConfig.MediaType,
+            AllowVideo = true, DecodeGIF = ctx.decodeGIF, DecodeImage = ctx.decodeImage,
         }
         task.spawn(function()
             local ok, media, failure = pcall(Media.Load, value, options, active)
@@ -180,13 +247,8 @@ return function(ctx)
             if type(currentConfig.OnLoaded) == "function" then pcall(currentConfig.OnLoaded, value) end
             if media.Kind == "video" then
                 followVisibility(active)
-                else
-                    Media.Animate(media, layer, active, function(uri)
-                        static.Image = uri
-                        if blur > 0 then
-                            for _, copy in ipairs(copies) do copy.Image = uri end
-                        end
-                    end)
+            elseif media.Frames and #media.Frames > 1 then
+                animate(media, active)
             end
         end)
         return true
@@ -226,6 +288,17 @@ return function(ctx)
             add("Yosemite", "Yosemite")
             add("Grand Teton", "Grand Teton")
         end
+        local listFiles = Media.Runtime("listfiles")
+        if listFiles and ensureFolder() then
+            local ok, files = pcall(listFiles, folder)
+            if ok and type(files) == "table" then
+                table.sort(files)
+                for _, file in ipairs(files) do
+                    local parsed = Media.Source(file)
+                    if parsed and parsed.Path then add(file:match("[^/\\]+$") or file, file) end
+                end
+            end
+        end
         if chooser then chooser:SetOptions(list) end
         return table.clone(list)
     end
@@ -250,6 +323,7 @@ return function(ctx)
         if errorMessage and activeSource then self:Set(activeSource) end
         return list
     end
+    function controller:GetFolder() return folder end
     function controller:Get() return activeSource end
     function controller:GetError() return errorMessage end
 
@@ -260,15 +334,22 @@ return function(ctx)
     local function addBackground(section, config)
         config = type(config) == "table" and config or {}
         controller:Configure(config)
-        local element = { Source = controller:Get() }
+        local element = { Source = controller:Get(), Folder = folder }
         local controls = {}
         if config.AllowUserChange == true then
-            local options = controller:Refresh()
+            local pathInput
+            local options = controller:List(config.Images)
+            local function currentPath()
+                local src = Media.Source(controller:Get())
+                return src and src.Path or ""
+            end
             local function selection()
                 local src = controller:Get()
                 if not src or src == "" then return "None" end
                 for _, name in ipairs(options) do
-                    if sources[name] == src then return name end
+                    local item = sources[name]
+                    if item == src or (type(item) == "string" and type(src) == "string"
+                        and item:gsub("\\", "/") == src:gsub("\\", "/")) then return name end
                 end
                 return "Custom"
             end
@@ -277,10 +358,24 @@ return function(ctx)
                 Callback = function(value)
                     controller:Set(value ~= "None" and sources[value] or nil)
                     element.Source = controller:Get()
+                    pathInput:Set(currentPath())
                     if type(config.Callback) == "function" then pcall(config.Callback, element.Source) end
                 end,
             })
             controls[#controls + 1] = chooser
+            pathInput = ctx.addInput(section, {
+                Text = "File path", Placeholder = "Folder/image.png", Value = currentPath(),
+                Verify = function(value)
+                    local src = Media.Source(value)
+                    return src and src.Path ~= nil
+                end,
+                Callback = function(value)
+                    if value == "" and currentPath() == "" then return end
+                    element:Set(value ~= "" and value or nil)
+                    if type(config.Callback) == "function" then pcall(config.Callback, element.Source) end
+                end,
+            })
+            controls[#controls + 1] = pathInput
             controls[#controls + 1] = ctx.addSlider(section, {
                 Text = "Background blur", Min = 0, Max = 10, Step = 1, Value = blur,
                 Callback = function(value)
@@ -288,8 +383,13 @@ return function(ctx)
                     if config.OnBlur then config.OnBlur(blur) end
                 end,
             })
-            function element:Sync()
+            controls[#controls + 1] = ctx.addButton(section, {
+                Text = "Refresh backgrounds", Callback = function() element:Refresh() end,
+            })
+            function element:Sync(list)
+                if list then options = list end
                 chooser:Set(selection())
+                pathInput:Set(currentPath())
             end
         end
         function element:Set(value)
@@ -300,7 +400,11 @@ return function(ctx)
         function element:SetBlur(value) controller:SetBlur(value) end
         function element:SetDim(value) controller:SetDim(value) end
         function element:SetOpacity(value) controller:SetOpacity(value) end
-        function element:Refresh() return controller:Refresh() end
+        function element:Refresh()
+            local list = controller:Refresh()
+            if self.Sync then self:Sync(list) end
+            return list
+        end
         function element:GetError() return controller:GetError() end
         function element:Destroy()
             if chooser == controls[1] then chooser = nil end
