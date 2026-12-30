@@ -99,7 +99,6 @@ return function(ctx, createModel, createRows)
             BorderSizePixel = 0,
             ScrollBarThickness = 0, ScrollingEnabled = false,
             VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.None,

@@ -10,7 +10,7 @@ return function(window, ctx, root)
         ctx.corner(card, geo.WindowRadius)
         local scroll = ctx.New("ScrollingFrame", {
             BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingEnabled = false,
-            ScrollBarImageColor3 = theme.LineStrong, CanvasSize = UDim2.new(),
+            CanvasSize = UDim2.new(),
             ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true,
             Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, -4, 1, -16), Parent = card,
         })

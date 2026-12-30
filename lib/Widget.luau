@@ -163,7 +163,6 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 4,
-            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             CanvasSize = UDim2.fromOffset(0, 0),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             ClipsDescendants = true,

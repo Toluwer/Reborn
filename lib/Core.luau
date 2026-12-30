@@ -29,6 +29,10 @@ return function(Theme, createAnimation, createFade)
 
     local function New(className, props)
         local inst = Instance.new(className)
+        if className == "ScrollingFrame" then
+            inst.ScrollBarImageColor3 = Color3.fromRGB(139, 139, 139)
+            inst.ScrollBarImageTransparency = .48
+        end
         local parent = nil
         if props then
             for k, v in pairs(props) do

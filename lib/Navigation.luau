@@ -456,7 +456,6 @@ return function(context, tabsHolder, content, popovers)
             BorderSizePixel = 0,
             ClipsDescendants = true,
             ScrollBarThickness = 0,
-            ScrollBarImageColor3 = theme:Slot("LineStrong"),
             ScrollingDirection = Enum.ScrollingDirection.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,

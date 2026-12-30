@@ -501,6 +501,10 @@ local createCore = (function()
 
         local function New(className, props)
             local inst = Instance.new(className)
+            if className == "ScrollingFrame" then
+                inst.ScrollBarImageColor3 = Color3.fromRGB(139, 139, 139)
+                inst.ScrollBarImageTransparency = .48
+            end
             local parent = nil
             if props then
                 for k, v in pairs(props) do
@@ -1910,7 +1914,6 @@ local createNavigation = (function()
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
                 ScrollBarThickness = 0,
-                ScrollBarImageColor3 = theme:Slot("LineStrong"),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -3319,7 +3322,6 @@ local createWidget = (function()
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ScrollBarThickness = 4,
-                ScrollBarImageColor3 = theme:Slot("LineStrong"),
                 CanvasSize = UDim2.fromOffset(0, 0),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 ClipsDescendants = true,
@@ -3964,7 +3966,7 @@ local createWindow = (function()
             local windowFrame = New("Frame", {
                 Name = randomName(),
                 Size = UDim2.new(0, W, 0, H),
-                BackgroundColor3 = theme:Slot("Surface"),
+                BackgroundColor3 = theme.Surface,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
                 Parent = root,
@@ -3974,7 +3976,7 @@ local createWindow = (function()
             local winCorner = corner(windowFrame, GEO.WindowRadius)
             local windowFace = New("Frame", {
                 Size = UDim2.fromScale(1, 1),
-                BackgroundColor3 = theme:Slot("Surface"),
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
                 Parent = windowFrame,
@@ -4165,14 +4167,15 @@ local createWindow = (function()
             end)
             local sidebarDivider = panelDivider(bodyGroup, "SidebarDivider", UDim2.fromOffset(GEO.Sidebar, 12), UDim2.new(0, 1, 1, -24), 90)
 
+            local tabTop, tabBottom = 12, 48
             local tabScroller = New("ScrollingFrame", {
-                Position = UDim2.fromOffset(0, 10),
-                Size = UDim2.new(1, 0, 1, -20),
+                Position = UDim2.fromOffset(0, tabTop),
+                Size = UDim2.new(1, -2, 1, -tabTop - tabBottom),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
-                ScrollBarThickness = 3,
-                ScrollBarImageColor3 = theme:Slot("LineStrong"),
+                ScrollBarThickness = 0,
+                ScrollingEnabled = false,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.fromOffset(0, 0),
                 Parent = sidebar,
@@ -4333,15 +4336,39 @@ local createWindow = (function()
                     end
                     queueSegmentUpdate()
                 else
-                    local height = tabLayout.AbsoluteContentSize.Y / math.max(0.01, state.scale)
-                    tabsHolder.Size = UDim2.new(1, -20, 0, height)
-                    tabScroller.CanvasSize = UDim2.fromOffset(0, height)
+                    local scale = math.max(.01, state.scale)
+                    local height = rnd(tabLayout.AbsoluteContentSize.Y / scale)
+                    local total = rnd(sidebar.AbsoluteSize.Y / scale)
+                    local available = math.max(0, total - tabTop - tabBottom)
+                    local overflow = height > available
+                    local viewport = available
+                    if overflow and available >= GEO.TabH then
+                        local gap = tabLayout.Padding.Offset
+                        local rows = math.floor((available + gap) / (GEO.TabH + gap))
+                        viewport = rows * (GEO.TabH + gap) - gap
+                    end
+                    local top = tabTop + rnd((available - viewport) / 2)
+                    tabScroller.Position = UDim2.fromOffset(0, top)
+                    tabScroller.Size = UDim2.new(1, -2, 0, viewport)
+                    local offset = clamp(rnd((total - height) / 2) - top, 0, math.max(0, viewport - height))
+                    tabsHolder.Position = UDim2.fromOffset(10, offset)
+                    tabsHolder.Size = UDim2.new(1, -18, 0, height)
+                    tabScroller.CanvasSize = UDim2.fromOffset(0, overflow and height or 0)
+                    tabScroller.ScrollingEnabled = overflow
+                    tabScroller.ScrollBarThickness = overflow and 3 or 0
+                    if not overflow then
+                        killTween(tabScroller, "CanvasPosition")
+                        tabScroller.CanvasPosition = Vector2.zero
+                    end
                 end
             end
             connect(tabScroller:GetPropertyChangedSignal("CanvasPosition"), function()
                 if state.deviceMode == "mobile" then syncSegmentIndicator(false) end
             end)
             connect(tabLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateTabCanvas)
+            connect(sidebar:GetPropertyChangedSignal("AbsoluteSize"), function()
+                if state.deviceMode ~= "mobile" then updateTabCanvas() end
+            end)
             connect(mobileHeader:GetPropertyChangedSignal("AbsoluteSize"), function()
                 if state.deviceMode == "mobile" then updateTabCanvas() end
             end)
@@ -4415,10 +4442,11 @@ local createWindow = (function()
             local pillTitleW = rnd(measureText(pillTitleText, 14, F.Semibold))
             local pillRestW = 24 + pillTitleW
             local pill = New("TextButton", {
+                Name = "MinimizedPill",
                 AnchorPoint = Vector2.new(0.5, 0),
                 Position = UDim2.new(0.5, 0, 0, 14),
                 Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
-                BackgroundColor3 = theme:Slot("Surface"),
+                BackgroundColor3 = theme:Slot("Accent"),
                 BorderSizePixel = 0,
                 Text = "",
                 AutoButtonColor = false,
@@ -4443,7 +4471,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 14,
-                TextColor3 = theme:Slot("Text"),
+                TextColor3 = theme:Slot("OnAccent"),
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Text = pillTitleText,
                 Parent = pillContent,
@@ -4456,7 +4484,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 14,
-                TextColor3 = theme:Slot("Text"),
+                TextColor3 = theme:Slot("OnAccent"),
                 TextTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -4474,13 +4502,27 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
                 TextSize = 13,
-                TextColor3 = theme:Slot("TextMuted"),
+                TextColor3 = theme:Slot("OnAccent"),
                 TextTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Text = "Click to open",
                 Parent = pillContent,
             })
             local pillClear = false
+            local pillHoldInput
+            local blend = New("NumberValue", { Parent = windowFrame })
+            local function paintMorph()
+                local amount = blend.Value
+                windowFrame.BackgroundColor3 = theme.Surface:Lerp(theme.Accent, amount)
+                windowFrame.BackgroundTransparency = pillClear and .45 * amount or 0
+            end
+            connect(blend.Changed, paintMorph)
+            theme:Watch(windowFrame, paintMorph)
+            local function setBlend(amount)
+                killTween(blend, "Value")
+                blend.Value = amount
+                paintMorph()
+            end
             local physicalPillTarget = UDim2.new(0.5, 0, 0, 14)
             local pillTarget = physicalPillTarget
             local logicalPillWidth = 0
@@ -4506,8 +4548,7 @@ local createWindow = (function()
                 local viewport = physicalViewportSize()
                 local x = (viewport.X * physicalPillTarget.X.Scale + physicalPillTarget.X.Offset
                     - physicalWidth / 2) / displayScale
-                local y = (viewport.Y * physicalPillTarget.Y.Scale + physicalPillTarget.Y.Offset
-                    - 1) / displayScale
+                local y = (viewport.Y * physicalPillTarget.Y.Scale + physicalPillTarget.Y.Offset) / displayScale
                 return UDim2.fromOffset(x, y)
             end
 
@@ -4536,7 +4577,7 @@ local createWindow = (function()
                 else
                     pill.Position = position
                     if morphingToPill then
-                        tween(windowFrame, 0.20, { Position = morphPosition(pillRestW + 2) }, Enum.EasingStyle.Quint)
+                        tween(windowFrame, 0.20, { Position = morphPosition(pillRestW) }, Enum.EasingStyle.Quint)
                     end
                 end
             end
@@ -4557,7 +4598,7 @@ local createWindow = (function()
                 connect(camera:GetPropertyChangedSignal("ViewportSize"), function()
                     pillLayout.Refresh()
                     if morphingToPill then
-                        tween(windowFrame, 0.20, { Position = morphPosition(pillRestW + 2) }, Enum.EasingStyle.Quint)
+                        tween(windowFrame, 0.20, { Position = morphPosition(pillRestW) }, Enum.EasingStyle.Quint)
                     end
                 end)
             end
@@ -4568,12 +4609,14 @@ local createWindow = (function()
                 killTween(pillContent, "Size")
                 killTween(pillTitle, "Position")
                 killTween(pillHint, "TextTransparency")
-                killTween(pill, "BackgroundColor3")
+                killTween(pill, "BackgroundTransparency")
+                killTween(pillTitle, "TextTransparency")
                 pill.Size = UDim2.new(0, pillRestW, 0, GEO.PillH)
                 pillContent.Size = UDim2.new(0, pillRestW, 1, 0)
                 pillTitle.Position = UDim2.fromScale(0.5, 0.5)
                 pillHint.TextTransparency = 1
-                pill.BackgroundColor3 = theme.Surface
+                pill.BackgroundTransparency = pillClear and .45 or 0
+                pillTitle.TextTransparency = pillClear and .4 or 0
             end
 
             local function configureMobilePill()
@@ -4607,7 +4650,6 @@ local createWindow = (function()
                     Position = UDim2.new(0, 12 + pillTitleW / 2, 0.5, 0),
                 }, Enum.EasingStyle.Quint)
                 tween(pillHint, 0.2, { TextTransparency = pillClear and 0.55 or 0 })
-                tween(pill, 0.2, { BackgroundColor3 = theme.Overlay })
             end)
             pill.MouseLeave:Connect(function()
                 if state.deviceMode == "mobile" then return end
@@ -4620,7 +4662,6 @@ local createWindow = (function()
                     Position = UDim2.fromScale(0.5, 0.5),
                 }, Enum.EasingStyle.Quint)
                 tween(pillHint, 0.2, { TextTransparency = 1 })
-                tween(pill, 0.2, { BackgroundColor3 = theme.Surface })
             end)
 
             local toastLayer
@@ -4756,10 +4797,16 @@ local createWindow = (function()
                 if m and state.closed then return end
                 morphGeneration = morphGeneration + 1
                 local generation = morphGeneration
+                pillHoldInput = nil
                 local wasRestoring = state.restoring
                 state.restoring = not m
                 state.min = m
                 if state.motion == false or state.animations.ToggleWindow == false then
+                    morphingToPill = false
+                    killTween(windowFrame, "Position")
+                    killTween(windowFrame, "Size")
+                    setBlend(0)
+                    setPillWidth(m and pillRestW or 0)
                     inputRouter.Cancel()
                     closeAllPops()
                     if state.listening then state.listening._cancel() end
@@ -4791,7 +4838,7 @@ local createWindow = (function()
                     end
                     killTween(windowFrame, "Position")
                     killTween(windowFrame, "Size")
-                    local tw = pillRestW + 2
+                    local tw = pillRestW
                     setPillWidth(pillRestW)
                     killTween(morphTitle, "TextTransparency")
                     morphTitle.Visible = false
@@ -4802,15 +4849,17 @@ local createWindow = (function()
                         morphingToPill = true
                         tween(windowFrame, 0.36, { Position = morphPosition(tw) }, Enum.EasingStyle.Quint)
                         local morph = tween(windowFrame, 0.36, {
-                            Size = UDim2.fromOffset(tw / displayScale, (GEO.PillH + 2) / displayScale),
+                            Size = UDim2.fromOffset(tw / displayScale, GEO.PillH / displayScale),
                         }, Enum.EasingStyle.Quint)
-                        tween(winCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
-                        tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, (GEO.PillH / 2 + 1) / displayScale) }, Enum.EasingStyle.Quint)
-                        tween(windowFrame, 0.24, { BackgroundColor3 = theme.Surface })
+                        tween(winCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 / displayScale) }, Enum.EasingStyle.Quint)
+                        tween(faceCorner, 0.36, { CornerRadius = UDim.new(0, GEO.PillH / 2 / displayScale) }, Enum.EasingStyle.Quint)
+                        tween(blend, .27, { Value = 1 }, Enum.EasingStyle.Quart)
                         task.delay(0.14, function()
                             if generation ~= morphGeneration or not state.min
                                 or state.closed or state.destroyed or not windowFrame.Parent then return end
                             morphTitle.Text = pillTitleText
+                            morphTitle.TextSize = 14 / displayScale
+                            morphTitle.Size = UDim2.new(1, -24 / displayScale, 0, 18 / displayScale)
                             morphTitle.Visible = true
                             tween(morphTitle, 0.14, {
                                 TextTransparency = pillClear and 0.4 or 0,
@@ -4826,11 +4875,10 @@ local createWindow = (function()
                                 mobileHeaderFade.Reset()
                                 bodyFade.Reset()
                                 local center = windowFrame.Position.X.Offset + windowFrame.Size.X.Offset / 2
-                                local y = windowFrame.Position.Y.Offset + 1 / displayScale
+                                local y = windowFrame.Position.Y.Offset
                                 killTween(windowFrame, "Position")
+                                setBlend(1)
                                 snapPillRest()
-                                killTween(pillTitle, "TextTransparency")
-                                pillTitle.TextTransparency = pillClear and 0.4 or 0
                                 pill.Position = UDim2.new(0.5,
                                     center * displayScale - physicalViewportSize().X / 2,
                                     0, y * displayScale)
@@ -4868,14 +4916,15 @@ local createWindow = (function()
                     local v = viewportSize()
                     morphingToPill = false
                     if not windowFrame.Visible then
-                        local tw = (pill.Size.X.Offset + 2) / displayScale
+                        setBlend(1)
+                        local tw = pill.Size.X.Offset / displayScale
                         local screen = physicalViewportSize()
                         local center = (screen.X * pill.Position.X.Scale
                             + pill.Position.X.Offset) / displayScale
                         local top = (screen.Y * pill.Position.Y.Scale
-                            + pill.Position.Y.Offset - 1) / displayScale
+                            + pill.Position.Y.Offset) / displayScale
                         windowFrame.Position = UDim2.fromOffset(center - tw / 2, top)
-                        windowFrame.Size = UDim2.fromOffset(tw, (GEO.PillH + 2) / displayScale)
+                        windowFrame.Size = UDim2.fromOffset(tw, GEO.PillH / displayScale)
                         windowFrame.Visible = true
                     end
                     pill.Visible = false
@@ -4891,7 +4940,7 @@ local createWindow = (function()
                     local restore = tween(windowFrame, 0.34, { Size = UDim2.new(0, W, 0, H), Position = UDim2.new(0, tx, 0, ty) }, Enum.EasingStyle.Quint)
                     tween(winCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
                     tween(faceCorner, 0.34, { CornerRadius = UDim.new(0, GEO.WindowRadius) }, Enum.EasingStyle.Quint)
-                    tween(windowFrame, 0.3, { BackgroundColor3 = theme.Surface })
+                    tween(blend, .23, { Value = 0 }, Enum.EasingStyle.Quart)
                     completed(restore, function()
                         if generation ~= morphGeneration or state.destroyed or state.closed or state.min then return end
                         if state.deviceMode == "mobile" then
@@ -4955,13 +5004,12 @@ local createWindow = (function()
                     plusIcon.Visible = false
                     killTween(windowFrame, "Position")
                     killTween(windowFrame, "Size")
-                    killTween(windowFrame, "BackgroundColor3")
+                    setBlend(0)
                     killTween(winCorner, "CornerRadius")
                     killTween(faceCorner, "CornerRadius")
                     windowFrame.Size = UDim2.new(0, W, 0, H)
                     winCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
                     faceCorner.CornerRadius = UDim.new(0, GEO.WindowRadius)
-                    windowFrame.BackgroundColor3 = theme.Surface
                     if state.minPos then
                         windowFrame.Position = UDim2.new(0, state.minPos.x, 0, state.minPos.y)
                     end
@@ -4986,14 +5034,14 @@ local createWindow = (function()
                 setMinimized(not state.min)
             end)
 
-            local pillHoldGen = 0
             local pillHoldFired = false
             pill.InputBegan:Connect(function(input)
                 if input.UserInputType ~= Enum.UserInputType.MouseButton1
                     and input.UserInputType ~= Enum.UserInputType.Touch then return end
                 if not state.min or state.closed or state.destroyed then return end
                 pillHoldFired = false
-                pillHoldGen = pillHoldGen + 1
+                local hold = { input = input }
+                pillHoldInput = hold
 
                 if state.deviceMode == "mobile" then
                     local start = input.Position
@@ -5009,6 +5057,7 @@ local createWindow = (function()
                         if not moved and delta.Magnitude < 8 then return end
                         if not moved then
                             moved = true
+                            pillHoldInput = nil
                             pillHoldFired = true
                             mobilePillDragging = true
                             mobilePillPinned = origin
@@ -5030,12 +5079,11 @@ local createWindow = (function()
                             pill.Position = physicalPillTarget
                         end
                     end)
-                    return
                 end
 
-                local gen = pillHoldGen
                 task.delay(3, function()
-                    if gen ~= pillHoldGen or state.min ~= true or state.closed then return end
+                    if hold ~= pillHoldInput or not state.min or not pill.Visible or state.closed or state.destroyed then return end
+                    pillHoldInput = nil
                     pillHoldFired = true
                     pillClear = not pillClear
                     local bg = pillClear and 0.45 or 0
@@ -5048,10 +5096,13 @@ local createWindow = (function()
                 end)
             end)
             inputRouter.OnEnded(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-                    pillHoldGen = pillHoldGen + 1
+                local pressed = pillHoldInput and pillHoldInput.input
+                if input == pressed or pressed and input.UserInputType == Enum.UserInputType.MouseButton1
+                    and pressed.UserInputType == Enum.UserInputType.MouseButton1 then
+                    pillHoldInput = nil
                 end
             end)
+            connect(UserInputService.WindowFocusReleased, function() pillHoldInput = nil end)
             pill.Activated:Connect(function()
                 if not pillHoldFired and not mobilePillDragging then
                     setMinimized(false)
@@ -5348,7 +5399,23 @@ local createWindow = (function()
                 Window.ActiveTab = tab
                 tab:UpdateTabInfo()
                 syncSegmentIndicator(true)
-                if state.deviceMode ~= "mobile" then return end
+                if state.deviceMode ~= "mobile" then
+                    if tabScroller.ScrollingEnabled then
+                        local scale = math.max(.01, state.scale)
+                        local top = (tab.Button.AbsolutePosition.Y - tabsHolder.AbsolutePosition.Y) / scale
+                        local height = tabScroller.AbsoluteSize.Y / scale
+                        local lower = top + tab.Button.AbsoluteSize.Y / scale - height
+                        local current = tabScroller.CanvasPosition.Y
+                        local goal = clamp(current, math.min(lower, top), top)
+                        goal = clamp(goal, 0, math.max(0, tabScroller.CanvasSize.Y.Offset - height))
+                        killTween(tabScroller, "CanvasPosition")
+                        if state.motion == false then tabScroller.CanvasPosition = Vector2.new(0, goal)
+                        elseif math.abs(goal - current) > 1 then
+                            tween(tabScroller, .18, { CanvasPosition = Vector2.new(0, goal) })
+                        end
+                    end
+                    return
+                end
                 local x, width = tabGeometry(tab)
                 if not x then return end
                 local visibleWidth = tabScroller.AbsoluteSize.X / math.max(0.01, state.scale)
@@ -7732,7 +7799,7 @@ Components.Panels = (function()
             ctx.corner(card, geo.WindowRadius)
             local scroll = ctx.New("ScrollingFrame", {
                 BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingEnabled = false,
-                ScrollBarImageColor3 = theme.LineStrong, CanvasSize = UDim2.new(),
+                CanvasSize = UDim2.new(),
                 ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true,
                 Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, -4, 1, -16), Parent = card,
             })
@@ -8278,28 +8345,28 @@ Components.WindowTools = (function()
         local frame, sidebar = window.MainFrame, ui.sidebar
         local width, full = geo.Sidebar, geo.Sidebar
         local footer = ctx.New("TextLabel", {
-            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -12), Size = UDim2.new(1, -60, 0, 18),
+            AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -12), Size = UDim2.new(1, -60, 0, 18),
             BackgroundTransparency = 1, FontFace = ctx.F.Medium, TextSize = 12, TextColor3 = theme:Slot("TextMuted"),
-            TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
+            TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Parent = sidebar,
         })
         local collapse = ctx.New("TextButton", {
             Name = "CollapseSidebar", Size = UDim2.fromOffset(30, 28), Text = "", AutoButtonColor = false,
-            BackgroundTransparency = 1, BackgroundColor3 = theme:Slot("RowHover"), BorderSizePixel = 0,
-            Position = UDim2.new(1, -10, 1, -7), AnchorPoint = Vector2.new(1, 1), Parent = sidebar,
+            BackgroundTransparency = 1, BorderSizePixel = 0,
+            Position = UDim2.new(0, 10, 1, -7), AnchorPoint = Vector2.new(0, 1), Parent = sidebar,
         })
-        ctx.corner(collapse, 6)
-        local arrow = ctx.icon(collapse, "chevron-left", 17, theme.TextMuted)
-        if arrow then arrow.Position = UDim2.fromOffset(6, 5) end
-        collapse.MouseEnter:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = .18 }) end)
-        collapse.MouseLeave:Connect(function() ctx.tween(collapse, .12, { BackgroundTransparency = 1 }) end)
+        local arrow = ctx.icon(collapse, "chevron-left", 17, theme.Text)
+        if arrow then
+            arrow.AnchorPoint = Vector2.new(.5, .5)
+            arrow.Position = UDim2.fromScale(.5, .5)
+            arrow.ImageTransparency = .3
+            collapse.MouseEnter:Connect(function() ctx.tween(arrow, .12, { ImageTransparency = 0 }) end)
+            collapse.MouseLeave:Connect(function() ctx.tween(arrow, .12, { ImageTransparency = .3 }) end)
+        end
         collapse.Activated:Connect(function() window:SetCompact(not window.SidebarCompacted) end)
         window.CollapseButton = collapse
         function window:SetFooter(value)
             footer.Text = tostring(value or "")
             footer.Visible = footer.Text ~= "" and not self.SidebarCompacted
-            if state.deviceMode ~= "mobile" then
-                ui.tabs.Size = UDim2.new(1, -2, 1, -52)
-            end
         end
         function window:GetSidebarWidth() return width end
         function window:SetSidebarWidth(value)
@@ -8324,8 +8391,8 @@ Components.WindowTools = (function()
             self.SidebarCompacted = value == true
             self:SetSidebarWidth(full)
             local compact = self.SidebarCompacted
-            collapse.AnchorPoint = Vector2.new(compact and .5 or 1, 1)
-            collapse.Position = compact and UDim2.new(.5, 0, 1, -7) or UDim2.new(1, -10, 1, -7)
+            collapse.AnchorPoint = Vector2.new(compact and .5 or 0, 1)
+            collapse.Position = compact and UDim2.new(.5, 0, 1, -7) or UDim2.new(0, 10, 1, -7)
             if arrow then
                 local angle = compact and 180 or 0
                 if state.motion == false then ctx.killTween(arrow, "Rotation") arrow.Rotation = angle
@@ -11979,7 +12046,6 @@ Components.Dropdown = (function()
                 BorderSizePixel = 0,
                 ScrollBarThickness = 0, ScrollingEnabled = false,
                 VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-                ScrollBarImageColor3 = theme:Slot("LineStrong"),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 CanvasSize = UDim2.new(0, 0, 0, 0),
                 AutomaticCanvasSize = Enum.AutomaticSize.None,
@@ -14094,7 +14160,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.4",
+    Version = "0.15.5",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
