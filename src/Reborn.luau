@@ -4441,12 +4441,13 @@ local createWindow = (function()
             local pillTitleText = tostring(config.Title or "Reborn")
             local pillTitleW = rnd(measureText(pillTitleText, 14, F.Semibold))
             local pillRestW = 24 + pillTitleW
+            local pillColor = Color3.fromRGB(24, 24, 24)
             local pill = New("TextButton", {
                 Name = "MinimizedPill",
                 AnchorPoint = Vector2.new(0.5, 0),
                 Position = UDim2.new(0.5, 0, 0, 14),
                 Size = UDim2.new(0, pillRestW, 0, GEO.PillH),
-                BackgroundColor3 = theme:Slot("Accent"),
+                BackgroundColor3 = pillColor,
                 BorderSizePixel = 0,
                 Text = "",
                 AutoButtonColor = false,
@@ -4471,7 +4472,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 14,
-                TextColor3 = theme:Slot("OnAccent"),
+                TextColor3 = Color3.fromRGB(245, 245, 245),
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Text = pillTitleText,
                 Parent = pillContent,
@@ -4484,7 +4485,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Semibold,
                 TextSize = 14,
-                TextColor3 = theme:Slot("OnAccent"),
+                TextColor3 = Color3.fromRGB(245, 245, 245),
                 TextTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 TextTruncate = Enum.TextTruncate.AtEnd,
@@ -4502,7 +4503,7 @@ local createWindow = (function()
                 BackgroundTransparency = 1,
                 FontFace = F.Regular,
                 TextSize = 13,
-                TextColor3 = theme:Slot("OnAccent"),
+                TextColor3 = Color3.fromRGB(245, 245, 245),
                 TextTransparency = 1,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Text = "Click to open",
@@ -4513,7 +4514,7 @@ local createWindow = (function()
             local blend = New("NumberValue", { Parent = windowFrame })
             local function paintMorph()
                 local amount = blend.Value
-                windowFrame.BackgroundColor3 = theme.Surface:Lerp(theme.Accent, amount)
+                windowFrame.BackgroundColor3 = theme.Surface:Lerp(pillColor, amount)
                 windowFrame.BackgroundTransparency = pillClear and .45 * amount or 0
             end
             connect(blend.Changed, paintMorph)
@@ -14160,7 +14161,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.15.6",
+    Version = "0.15.7",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

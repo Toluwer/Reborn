@@ -54,15 +54,17 @@ return function(Reborn)
             w.Gui.Enabled = false
         end
         local pill = w.Gui:FindFirstChild("MinimizedPill", true)
+        local black = Color3.fromRGB(24, 24, 24)
         w:Minimize()
         task.wait(.65)
-        assert(pill.Visible and pill.BackgroundColor3 == w.Theme.Accent)
+        assert(pill.Visible and pill.BackgroundColor3 == black)
         local kind = mode == "Desktop" and Enum.UserInputType.MouseButton1 or Enum.UserInputType.Touch
         firesignal(pill.InputBegan, { UserInputType = kind, Position = Vector3.zero })
         task.wait(3.65)
         assert(math.abs(pill.BackgroundTransparency - .45) < .001)
         w:SetTheme("Teal")
-        assert(pill.BackgroundColor3 == w.Theme.Accent)
+        assert(pill.BackgroundColor3 == black)
+        assert(pill:FindFirstChildWhichIsA("TextLabel", true).TextColor3.R > .9)
         w:Toggle()
         assert(math.abs(frame.BackgroundTransparency - .45) < .001)
         task.wait(.65)
@@ -76,7 +78,7 @@ return function(Reborn)
             alpha = layer.BackgroundTransparency
             if alpha > .4499 then
                 local color = layer.BackgroundColor3
-                assert(math.abs(color.G - w.Theme.Accent.G) < .002, "Wrong color at handoff")
+                assert(math.max(math.abs(color.R - black.R), math.abs(color.G - black.G), math.abs(color.B - black.B)) < .002, "Wrong color at handoff")
             end
         until pill.Visible or os.clock() - start > 1
         assert(pill.Visible and math.abs(alpha - .45) < .001)
