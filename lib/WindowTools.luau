@@ -126,9 +126,9 @@ return function(window, ctx, ui, config)
     function window:SetBackgroundImage(value) return self:SetBackground({ Source = value }) end
     local title, zone = ui.title, ui.title.Parent
     local holder = title
-    if state.titleLogo then
+    if state.titleIcon then
         title.Size = UDim2.new(1, -8, 0, 18)
-        holder = state.titleLogo:Attach(title, 18)
+        holder = state.titleIcon:Attach(title, 18)
     end
     function window:RefreshTitleSize()
         if ui.resizeTitle then ui.resizeTitle() end

@@ -5,8 +5,8 @@
 ```luau
 local window = Reborn:CreateWindow({
     Title = "Editor",
-    Logo = "layers",
-    LogoSize = 20,
+    Icon = "layers",
+    IconSize = 20,
     Footer = Reborn.Version,
     Size = Vector2.new(620, 450),
     ToggleKeybind = "RightShift",
@@ -23,9 +23,9 @@ After selection, `window.DeviceMode` is `"desktop"` or `"mobile"`. Drag the bott
 
 Use `ToggleKeybind` or `ToggleKey` to hide and reopen the window. Both accept `"Right Shift"`, `"RightShift"` or `Enum.KeyCode.RightShift`. Set `ToggleKeybind = false` if your script handles the shortcut.
 
-## Title logo
+## Title icon
 
-Use `Logo` or `Icon` to place an image before the title. Both accept a Lucide name or Roblox asset ID. Set `LogoSize` or `IconSize` from 12 to 24 pixels.
+Set `Icon` to a Lucide name, image bytes or a Roblox asset ID. Set `IconSize` from 12 to 24 pixels. The [basic example](../examples/basic.luau) uses the Reborn PNG.
 
 ## Split a tab
 

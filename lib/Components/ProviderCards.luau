@@ -29,7 +29,7 @@ local function providers(cfg, verifier)
     return result
 end
 
-local function logo(ctx, card, item, icons)
+local function addIcon(ctx, card, item, icons)
     local uri = item.Image or assets[item.Id]
     if not uri and icons[item.Id] then
         uri = ctx.Media.ImportPNG(icons[item.Id])
@@ -45,7 +45,7 @@ local function logo(ctx, card, item, icons)
     ctx.corner(badge, 6)
     if not uri then return end
     local image = ctx.New("ImageLabel", {
-        Name = "Logo", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+        Name = "Icon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
         Image = tonumber(uri) and "rbxassetid://" .. uri or uri, Parent = badge,
     })
     ctx.corner(image, 6)
@@ -88,7 +88,7 @@ return function(ctx, icons, verifier, cfg)
                 BackgroundColor3 = theme:Slot("SectionSurface"), Parent = row,
             })
             ctx.corner(card, ctx.GEO.ControlRadius)
-            logo(ctx, card, item, icons)
+            addIcon(ctx, card, item, icons)
             ctx.New("TextLabel", {
                 Name = "Provider", Text = item.Name, TextSize = 14, FontFace = ctx.F.Medium,
                 TextColor3 = theme:Slot("Text"), TextXAlignment = Enum.TextXAlignment.Left,

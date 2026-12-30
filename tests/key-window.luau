@@ -65,7 +65,7 @@ return function(Reborn)
     for i, card in ipairs(first.Freemium.Cards) do
         firesignal(card.Activated)
         task.wait()
-        assert(copied[i] and card.Badge.Logo)
+        assert(copied[i] and card.Badge.Icon)
     end
     assert(copied[1] == "https://work.ink/example" and copied[2] == "https://linkvertise.com/example")
     firesignal(first.Premium.Cards[1].Activated)

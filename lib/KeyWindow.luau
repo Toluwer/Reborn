@@ -34,8 +34,6 @@ return function(library, theme)
         assert(preview or type(options.OnVerified) == "function", "Provide OnVerified to start the script")
         local config = table.clone(options.Window or {})
         config.Title = config.Title or options.Title or "Reborn"
-        config.Logo = config.Logo or options.Logo
-        config.LogoSize = config.LogoSize or options.LogoSize
         config.Icon = config.Icon or options.Icon
         config.IconSize = config.IconSize or options.IconSize
         config.Footer = config.Footer or "Key System"
@@ -58,10 +56,8 @@ return function(library, theme)
                     if options.Main then
                         local target = table.clone(options.Main)
                         target.Title = target.Title or config.Title
-                        if target.Logo == nil and target.Icon == nil then
-                            target.Logo, target.Icon = config.Logo, config.Icon
-                            target.LogoSize, target.IconSize = config.LogoSize, config.IconSize
-                        end
+                        if target.Icon == nil then target.Icon = config.Icon end
+                        if target.IconSize == nil then target.IconSize = config.IconSize end
                         target.Theme = target.Theme or window.Theme.Preset
                         if target.ToggleKeybind == nil and target.ToggleKey == nil then target.ToggleKeybind = window.ToggleKey end
                         main = self:CreateWindow(target, window)

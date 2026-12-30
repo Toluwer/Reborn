@@ -36,7 +36,7 @@ return function(Core, Theme, icon, captions)
         shape(track, 3 + filled, 4, 6, 6, "Handle", 3)
     end
 
-    return function(gui, theme, viewport, connect, window, logo)
+    return function(gui, theme, viewport, connect, window, titleIcon)
         local backdrop = New("Frame", {
             Name = "DeviceSelection",
             Size = UDim2.fromScale(1, 1),
@@ -84,7 +84,7 @@ return function(Core, Theme, icon, captions)
         end
         local title = label(selectorContent, window.Title, GEO.HeaderPad, 0, width - GEO.WinBtn * 2 - 28, GEO.Header, 14)
         title.Name = "DeviceTitle"
-        if logo then logo:Attach(title, GEO.Header) end
+        if titleIcon then titleIcon:Attach(title, GEO.Header) end
         local buttons = New("Frame", {
             Position = UDim2.new(1, -2 * GEO.WinBtn, 0, 0), Size = UDim2.fromOffset(2 * GEO.WinBtn, GEO.Header),
             BackgroundTransparency = 1, Parent = selectorContent,

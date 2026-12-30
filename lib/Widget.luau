@@ -106,8 +106,8 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
             TextTruncate = Enum.TextTruncate.AtEnd,
             Parent = header,
         })
-        local logo = Components.TitleLogo(Core, Icons, Components, state, theme, config)
-        if logo then logo:Attach(title, HEADER) end
+        local titleIcon = Components.TitleIcon(Core, Icons, Components, state, theme, config)
+        if titleIcon then titleIcon:Attach(title, HEADER) end
         local dragZone = New("TextButton", {
             Size = UDim2.new(1, -BUTTON * 2, 1, 0),
             BackgroundTransparency = 1,

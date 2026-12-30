@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/reborn.png" width="112" alt="Reborn logo">
+  <img src="docs/assets/reborn.png" width="112" alt="Reborn icon">
 </p>
 
 <h1 align="center">Reborn</h1>

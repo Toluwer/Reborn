@@ -1,6 +1,6 @@
 return function(Reborn, transparent, solid)
     local function check(image, scale)
-        assert(image.Visible and image.Image ~= "", "Missing logo")
+        assert(image.Visible and image.Image ~= "", "Missing icon")
         local label = image.Parent:FindFirstChildOfClass("TextLabel")
         local center = image.AbsolutePosition.Y + image.AbsoluteSize.Y / 2
         assert(math.abs(center - label.AbsolutePosition.Y - label.AbsoluteSize.Y / 2) < 1, "Off center")
@@ -14,12 +14,12 @@ return function(Reborn, transparent, solid)
 
     local function test(mode)
         local window = Reborn:CreateWindow({
-            Title = "Audio", Logo = transparent or "layers", LogoSize = 48, GlobalSearch = true,
+            Title = "Audio", Icon = transparent or "layers", IconSize = 48, GlobalSearch = true,
         })
         window.Gui.Enabled = false
         for i = 1, 6 do window:Tab("Page " .. i) end
         local picker = window.Gui:FindFirstChild("DeviceSelection", true)
-        local badge = picker:FindFirstChild("TitleLogo", true)
+        local badge = picker:FindFirstChild("TitleIcon", true)
         local deadline = os.clock() + 10
         repeat task.wait() until badge.Visible or os.clock() > deadline
         task.wait(0.1)
@@ -28,10 +28,10 @@ return function(Reborn, transparent, solid)
         firesignal(picker:FindFirstChild("Choices", true)[mode].Activated)
         task.wait(1.85)
         local mobile = window.Gui:FindFirstChild("MobileHeader", true)
-        local image = mobile:FindFirstChild("TitleLogo", true)
+        local image = mobile:FindFirstChild("TitleIcon", true)
         if mode == "Desktop" then
             for _, item in ipairs(window.Gui:GetDescendants()) do
-                if item.Name == "TitleLogo" and not item:IsDescendantOf(mobile) then image = item end
+                if item.Name == "TitleIcon" and not item:IsDescendantOf(mobile) then image = item end
             end
         end
         for _, scale in ipairs(mode == "Desktop" and { 85, 100, 125 } or { 100 }) do
@@ -56,7 +56,7 @@ return function(Reborn, transparent, solid)
     test("Mobile")
     local widget = Reborn:CreateWidget({ Icon = solid or "star", IconSize = UDim2.fromOffset(18, 18) })
     widget.Gui.Enabled = false
-    local image = widget.Gui:FindFirstChild("TitleLogo", true)
+    local image = widget.Gui:FindFirstChild("TitleIcon", true)
     local deadline = os.clock() + 10
     repeat task.wait() until image.Visible or os.clock() > deadline
     task.wait(0.1)

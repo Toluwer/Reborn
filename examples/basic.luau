@@ -1,8 +1,13 @@
 local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau?t=" .. DateTime.now().UnixTimestampMillis))()
 
+local loaded, icon = pcall(function()
+    return game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/docs/assets/reborn.png")
+end)
+
 local window = Reborn:CreateWindow({
     Title = "Reborn",
-    Logo = "layers",
+    Icon = loaded and icon or nil,
+    IconSize = 24,
     Size = Vector2.new(620, 450),
     Footer = Reborn.Version,
     ToggleKeybind = "RightShift",

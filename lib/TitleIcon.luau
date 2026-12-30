@@ -16,15 +16,15 @@ local function opaque(pixels)
 end
 
 return function(Core, Icons, modules, state, theme, config)
-    local source = config.Logo or config.Icon
+    local source = config.Icon
     if not source or source == "" then return end
-    local size = dimensions(config.LogoSize or config.IconSize)
-    local logo = { Space = 0 }
+    local size = dimensions(config.IconSize)
+    local titleIcon = { Space = 0 }
     local views = {}
     local asset, rounded
     local width, height = size, size
 
-    function logo:Attach(label, lineHeight)
+    function titleIcon:Attach(label, lineHeight)
         local holder = Core.New("Frame", {
             Name = "TitleHolder", BackgroundTransparency = 1, Parent = label.Parent,
             Position = label.Position, AnchorPoint = label.AnchorPoint, Size = label.Size,
@@ -37,7 +37,7 @@ return function(Core, Icons, modules, state, theme, config)
         label.TextTruncate = Enum.TextTruncate.AtEnd
         label.Parent = holder
         local image = Core.New("ImageLabel", {
-            Name = "TitleLogo", Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit,
+            Name = "TitleIcon", Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit,
             LayoutOrder = label.LayoutOrder - 1, BackgroundTransparency = 1, Visible = false, Parent = holder,
         })
         local natural = 0
@@ -104,9 +104,9 @@ return function(Core, Icons, modules, state, theme, config)
         local ok, result, shape = pcall(load)
         if not ok or not result or not active() then return end
         asset, rounded = result, shape
-        logo.Space = width + gap
+        titleIcon.Space = width + gap
         for _, show in pairs(views) do show() end
-        if logo.OnLoad then logo.OnLoad() end
+        if titleIcon.OnLoad then titleIcon.OnLoad() end
     end)
-    return logo
+    return titleIcon
 end
