@@ -7,6 +7,7 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
     local tween = Core.tween
     local killTween = Core.killTween
     local completed = Core.completed
+    local textService = game:GetService("TextService")
 
     local tipWrap = New("Frame", {
         Name = "RebornTooltip",
@@ -29,18 +30,30 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
     })
     corner(tipFace, 8)
     local edge = New("UIStroke", { Color = theme:Slot("LineStrong"), Thickness = 1, Parent = tipFace })
+    local tipBody = New("ScrollingFrame", {
+        Name = "Content",
+        Position = UDim2.fromOffset(10, 8),
+        Size = UDim2.new(1, -20, 1, -16),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        CanvasSize = UDim2.fromOffset(0, 0),
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = theme:Slot("Text"),
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        Parent = tipFace,
+    })
     local tipTxt = New("TextLabel", {
-        Position = UDim2.new(0, 10, 0, 0),
-        Size = UDim2.new(1, -20, 1, 0),
+        Size = UDim2.new(1, 0, 0, 16),
         BackgroundTransparency = 1,
         FontFace = F.Medium,
         TextSize = 14,
         TextColor3 = theme:Slot("Text"),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Center,
-        TextTruncate = Enum.TextTruncate.AtEnd,
+        TextWrapped = true,
+        TextTruncate = Enum.TextTruncate.None,
         Text = "",
-        Parent = tipFace,
+        Parent = tipBody,
     })
 
     local tipState = { gen = 0, armed = false }
@@ -62,27 +75,55 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
         local rp, rs = (row.AbsolutePosition - (root or gui).AbsolutePosition) / scale, row.AbsoluteSize / scale
         local vy = viewportSize()
         local generation = tipState.gen
-        local tw = math.min(math.max(52, math.ceil(measureText(clean, 14, F.Medium)) + 26), 320, math.max(1, vy.X - 20))
         local sizeScale = math.max(0.01, state.contentScale or 1)
+        local tw = math.min(math.max(52, math.ceil(measureText(clean, 14, F.Medium)) + 26), 320, math.max(21, (vy.X - 20) / sizeScale))
+        local params = Instance.new("GetTextBoundsParams")
+        params.Text = clean
+        params.Size = 14
+        params.Font = F.Medium
+        params.Width = math.max(1, tw - 20)
+        local ok, bounds = pcall(textService.GetTextBoundsAsync, textService, params)
+        params:Destroy()
+        if not ok then
+            bounds = textService:GetTextSize(clean, 14, Enum.Font.GothamMedium, Vector2.new(math.max(1, tw - 20), 100000))
+        end
+        local textHeight = math.max(16, math.ceil(bounds.Y) + 2)
+        local th = math.min(math.max(32, textHeight + 16), 360, math.max(17, (vy.Y - 20) / sizeScale))
         tipScaler.Scale = sizeScale
         if generation ~= tipState.gen or state.destroyed or state.closed or state.min or not gui.Enabled or not row.Parent then return end
         local x = rp.X + rs.X + 12 * sizeScale
         if x + tw * sizeScale > vy.X - 10 then x = rp.X - 12 * sizeScale - tw * sizeScale end
-        if x < 10 then x = 10 end
-        local cy = clamp(rp.Y + rs.Y / 2, 22, math.max(22, vy.Y - 22))
+        x = clamp(x, 10, math.max(10, vy.X - 10 - tw * sizeScale))
+        local halfHeight = th * sizeScale / 2
+        local cy = clamp(rp.Y + rs.Y / 2, 10 + halfHeight, math.max(10 + halfHeight, vy.Y - 10 - halfHeight))
         killTween(edge, "Transparency")
         edge.Transparency = 0
         killTween(tipFace, "BackgroundTransparency")
         killTween(tipTxt, "TextTransparency")
         killTween(tipWrap, "Position")
         tipTxt.Text = clean
-        tipWrap.Size = UDim2.fromOffset(tw, 32)
+        tipTxt.Size = UDim2.new(1, 0, 0, textHeight)
+        tipBody.CanvasSize = UDim2.fromOffset(0, textHeight)
+        tipBody.CanvasPosition = Vector2.zero
+        tipBody.ScrollingEnabled = textHeight > th - 16
+        tipWrap.Size = UDim2.fromOffset(tw, th)
         tipWrap.Position = UDim2.fromOffset(math.round(x), math.round(cy))
         tipWrap.Rotation = 0
         tipWrap.Visible = true
         tipFace.BackgroundTransparency = 0
         tipTxt.TextTransparency = 0
     end
+    local function leaveTip()
+        tipState.gen = tipState.gen + 1
+        local generation = tipState.gen
+        task.delay(0.15, function()
+            if generation == tipState.gen then hideTip() end
+        end)
+    end
+    tipWrap.MouseEnter:Connect(function()
+        tipState.gen = tipState.gen + 1
+    end)
+    tipWrap.MouseLeave:Connect(leaveTip)
     local function tipHover(row, cfg, hosts)
         for _, host in ipairs(hosts) do
             host.MouseEnter:Connect(function()
@@ -103,10 +144,7 @@ return function(Core, Theme, theme, state, gui, viewportSize, root)
                     end)
                 end
             end)
-            host.MouseLeave:Connect(function()
-                tipState.gen = tipState.gen + 1
-                hideTip()
-            end)
+            host.MouseLeave:Connect(leaveTip)
         end
     end
 
