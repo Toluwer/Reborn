@@ -2147,7 +2147,7 @@ return function(Reborn, Core, Theme, Icons, Notifications, Components, attachCon
         if state.titleIcon then state.titleIcon.OnLoad = updateTabCanvas end
         local deviceSelector, desktopOption, mobileOption, selectorCard, selectorScale,
             selectorContent, selectorOutline, selectorCorner, lockSelectorFit =
-            createDeviceSelector(gui, theme, physicalViewportSize, connect, Window, state.titleIcon)
+            createDeviceSelector(gui, theme, physicalViewportSize, connect, Window, state.titleIcon, state, content)
 
         local function selectDevice(mode)
             if state.destroyed or state.deviceTransitioning or not deviceSelector.Parent then return end
