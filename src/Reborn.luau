@@ -1490,7 +1490,7 @@ local createNavigation = (function()
                 Parent = parent,
             })
 
-            list(sec, GEO.SectionHeadGap)
+            local sectionLayout = list(sec, GEO.SectionHeadGap)
 
             local head = New("TextButton", {
                 LayoutOrder = 1,
@@ -1654,31 +1654,35 @@ local createNavigation = (function()
             end
 
             local sectionAnimationGeneration = 0
+            local sectionTarget
 
             local function resizeBody(animate)
                 if not body.Parent then return end
-                setResizing(animate)
+                animate = animate and state.motion ~= false and (not state.animations or state.animations.Groupbox ~= false)
                 local height = section.Collapsed and 0 or contentHeight()
                 local target = UDim2.new(1, 0, 0, height)
+                local gap = UDim.new(0, section.Collapsed and 0 or GEO.SectionHeadGap)
+                if animate and sectionAnimating and sectionTarget == target then return end
+                setResizing(animate)
+                sectionTarget = target
+                body.Visible = true
                 if animate then
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
                     local generation = sectionAnimationGeneration
                     local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
+                    tween(sectionLayout, 0.28, { Padding = gap }, Enum.EasingStyle.Quint)
                     completed(animation, function()
                         if generation ~= sectionAnimationGeneration or not body.Parent then return end
                         setResizing(false)
-                        body.Visible = not section.Collapsed
                         local finalHeight = section.Collapsed and 0 or contentHeight()
-                        local finalTarget = UDim2.new(1, 0, 0, finalHeight)
-                        if body.Size ~= finalTarget then
-                            body.Size = finalTarget
-                        end
+                        if finalHeight ~= height then resizeBody(true) end
                     end)
                 else
                     sectionAnimationGeneration = sectionAnimationGeneration + 1
                     killTween(body, "Size")
-                    body.Visible = not section.Collapsed
+                    killTween(sectionLayout, "Padding")
                     body.Size = target
+                    sectionLayout.Padding = gap
                 end
             end
 
@@ -1740,7 +1744,7 @@ local createNavigation = (function()
                 end
             end)
             rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                if not section.Collapsed and not sectionAnimating then resizeBody(false) end
+                if not section.Collapsed then resizeBody(sectionAnimating) end
             end)
             task.defer(function()
                 if body.Parent and not section.Collapsed and not sectionAnimating then resizeBody(false) end
@@ -8701,6 +8705,7 @@ Components.NavigationTools = (function()
                     dock, panel = nil, nil
                 end
                 self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
+                self:Resize(false)
                 self:RefreshPopOutPlaceholder()
                 ctx.owner:Search(ctx.owner.SearchText or "")
                 if self.AfterPopOut then self.AfterPopOut(value) end
@@ -14297,7 +14302,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.4",
+    Version = "0.16.5",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

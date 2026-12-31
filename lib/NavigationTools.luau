@@ -60,6 +60,7 @@ return function(ctx, components)
                 dock, panel = nil, nil
             end
             self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
+            self:Resize(false)
             self:RefreshPopOutPlaceholder()
             ctx.owner:Search(ctx.owner.SearchText or "")
             if self.AfterPopOut then self.AfterPopOut(value) end

@@ -32,7 +32,7 @@ return function(context, tabsHolder, content, popovers)
             Parent = parent,
         })
 
-        list(sec, GEO.SectionHeadGap)
+        local sectionLayout = list(sec, GEO.SectionHeadGap)
 
         local head = New("TextButton", {
             LayoutOrder = 1,
@@ -196,31 +196,35 @@ return function(context, tabsHolder, content, popovers)
         end
 
         local sectionAnimationGeneration = 0
+        local sectionTarget
 
         local function resizeBody(animate)
             if not body.Parent then return end
-            setResizing(animate)
+            animate = animate and state.motion ~= false and (not state.animations or state.animations.Groupbox ~= false)
             local height = section.Collapsed and 0 or contentHeight()
             local target = UDim2.new(1, 0, 0, height)
+            local gap = UDim.new(0, section.Collapsed and 0 or GEO.SectionHeadGap)
+            if animate and sectionAnimating and sectionTarget == target then return end
+            setResizing(animate)
+            sectionTarget = target
+            body.Visible = true
             if animate then
                 sectionAnimationGeneration = sectionAnimationGeneration + 1
                 local generation = sectionAnimationGeneration
                 local animation = tween(body, 0.28, { Size = target }, Enum.EasingStyle.Quint)
+                tween(sectionLayout, 0.28, { Padding = gap }, Enum.EasingStyle.Quint)
                 completed(animation, function()
                     if generation ~= sectionAnimationGeneration or not body.Parent then return end
                     setResizing(false)
-                    body.Visible = not section.Collapsed
                     local finalHeight = section.Collapsed and 0 or contentHeight()
-                    local finalTarget = UDim2.new(1, 0, 0, finalHeight)
-                    if body.Size ~= finalTarget then
-                        body.Size = finalTarget
-                    end
+                    if finalHeight ~= height then resizeBody(true) end
                 end)
             else
                 sectionAnimationGeneration = sectionAnimationGeneration + 1
                 killTween(body, "Size")
-                body.Visible = not section.Collapsed
+                killTween(sectionLayout, "Padding")
                 body.Size = target
+                sectionLayout.Padding = gap
             end
         end
 
@@ -282,7 +286,7 @@ return function(context, tabsHolder, content, popovers)
             end
         end)
         rowLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-            if not section.Collapsed and not sectionAnimating then resizeBody(false) end
+            if not section.Collapsed then resizeBody(sectionAnimating) end
         end)
         task.defer(function()
             if body.Parent and not section.Collapsed and not sectionAnimating then resizeBody(false) end
