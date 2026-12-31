@@ -80,7 +80,11 @@ return function(state, popovers, inputRouter)
             local frame = section.Frame
             if frame.Parent then
                 frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
-                if frame.Visible then columns[frame.Parent] = true end
+                if section.PoppedOut then section:RefreshPopOutPlaceholder() end
+                if frame.Visible then
+                    local dock = section.PopOutPlaceholder
+                    columns[dock and dock.Parent or frame.Parent] = true
+                end
             end
         end
         for _, tab in ipairs(state.tabs or {}) do

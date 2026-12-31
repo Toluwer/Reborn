@@ -2305,7 +2305,11 @@ local createLifecycle = (function()
                 local frame = section.Frame
                 if frame.Parent then
                     frame.Visible = not section.Hidden and (query == "" or matches[section] == true)
-                    if frame.Visible then columns[frame.Parent] = true end
+                    if section.PoppedOut then section:RefreshPopOutPlaceholder() end
+                    if frame.Visible then
+                        local dock = section.PopOutPlaceholder
+                        columns[dock and dock.Parent or frame.Parent] = true
+                    end
                 end
             end
             for _, tab in ipairs(state.tabs or {}) do
@@ -8609,9 +8613,9 @@ Components.NavigationTools = (function()
                 if dock then
                     dock.Text = "Dock " .. self.Title.Text
                     dock.LayoutOrder = self.Frame.LayoutOrder
-                    dock.Visible = not self.Hidden
+                    dock.Visible = not self.Hidden and self.Frame.Visible
                 end
-                if panel then panel:SetVisible(not self.Hidden) end
+                if panel then panel:SetVisible(not self.Hidden and self.Frame.Visible) end
             end
             function section:SetDescription(text)
                 if not self.Description then
@@ -8660,6 +8664,7 @@ Components.NavigationTools = (function()
                 end
                 self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
                 self:RefreshPopOutPlaceholder()
+                ctx.owner:Search(ctx.owner.SearchText or "")
                 if self.AfterPopOut then self.AfterPopOut(value) end
             end
             function section:TogglePoppedOut() self:SetPoppedOut(not self.PoppedOut) end
@@ -14254,7 +14259,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.2",
+    Version = "0.16.3",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

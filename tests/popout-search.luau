@@ -1,0 +1,33 @@
+return function(library)
+ local w=library:CreateWindow({Title="Pop out checks",Size=Vector2.new(620,450)})
+ w.Gui.Enabled=false
+ local tab=w:Tab("Play","play")tab:SetColumns(2)
+ local left=tab:Section("Play")left:Toggle({Text="Suggestions",Value=true})
+ local right=tab:Section("Move timing")right:Paragraph("Clock")
+ right:SetPopOutWidth(250)
+ local button=right:Button("Pop out",function()right:TogglePoppedOut()end)
+ local picker=w.Gui:FindFirstChild("DeviceSelection",true)
+ firesignal(picker:FindFirstChild("Choices",true).Desktop.Activated)
+ task.wait(1.8)
+ w.MainFrame.Position=UDim2.fromOffset(-2000,0)w.Gui.Enabled=true
+ local function check()
+  w:Search("clock")task.wait(.2)
+  firesignal(button.Button.Activated)
+  task.wait(.3)
+  assert(right.PoppedOut and right.PopOutPlaceholder.Visible)
+  local noResults=tab.Page:FindFirstChild("NoResults")
+  assert(not noResults or not noResults.Visible,"Matching floating section treated as empty")
+  assert(right.PopOutFloat.AbsoluteSize.X>=240,"Pop out too narrow")
+  w:Search("nothing matches")task.wait(.2)
+  assert(not right.PopOutPlaceholder.Visible,"Unmatched dock still visible")
+  assert(not right.PopOutFloat.Visible,"Unmatched panel visible")
+  assert(tab.Page.NoResults.Visible,"Missing no matches message")
+  w:Search("")task.wait(.2)
+  assert(right.PopOutPlaceholder.Visible and right.PopOutFloat.Visible)
+  assert(not tab.Page.NoResults.Visible)
+  right:SetPoppedOut(false)task.wait(.2)
+  assert(not right.PoppedOut and right.PopOutPlaceholder==nil)
+ end
+ local ok,err=pcall(check)w:Destroy()assert(ok,err)
+ return "Pop out and search checks passed"
+end

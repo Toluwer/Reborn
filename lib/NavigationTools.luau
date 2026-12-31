@@ -10,9 +10,9 @@ return function(ctx, components)
             if dock then
                 dock.Text = "Dock " .. self.Title.Text
                 dock.LayoutOrder = self.Frame.LayoutOrder
-                dock.Visible = not self.Hidden
+                dock.Visible = not self.Hidden and self.Frame.Visible
             end
-            if panel then panel:SetVisible(not self.Hidden) end
+            if panel then panel:SetVisible(not self.Hidden and self.Frame.Visible) end
         end
         function section:SetDescription(text)
             if not self.Description then
@@ -61,6 +61,7 @@ return function(ctx, components)
             end
             self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
             self:RefreshPopOutPlaceholder()
+            ctx.owner:Search(ctx.owner.SearchText or "")
             if self.AfterPopOut then self.AfterPopOut(value) end
         end
         function section:TogglePoppedOut() self:SetPoppedOut(not self.PoppedOut) end
