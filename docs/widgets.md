@@ -9,7 +9,9 @@ local widget = Reborn:CreateWidget({
     Id = "Playback",
     Title = "Playback",
     Position = Vector2.new(24, 80),
-    Width = 280,
+    Width = 220,
+    Height = "Auto",
+    MaxHeight = 320,
 })
 
 local state = widget:Paragraph("Playing")
@@ -36,6 +38,8 @@ widget:Keybind({
 | `SetVisible(false)` | Hide the whole widget |
 | `SetPosition(Vector2.new(40, 120))` | Move the widget |
 | `SetWidth(320)` | Resize within the configured limits |
+| `SetHeight(240)` | Set the expanded widget height within its limits |
+| `SetHeight("Auto")` | Fit the height to the controls |
 | `SetTheme("Teal")` | Change this widget's theme |
 | `SetBackground(options)` | Give the widget its own background |
 | `SaveConfig("default")` | Save flagged controls |

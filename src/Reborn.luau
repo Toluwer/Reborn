@@ -3279,6 +3279,8 @@ local createWidget = (function()
             local width = math.clamp(number(config.Width, 290), minWidth, maxWidth)
             local maxHeight = math.clamp(number(config.MaxHeight, GEO.WidgetMaxH),
                 HEADER + 24, GEO.WidgetMaxH)
+            local fixedHeight = config.Height ~= "Auto" and tonumber(config.Height) or nil
+            if fixedHeight then fixedHeight = math.max(HEADER, number(fixedHeight, maxHeight)) end
             local offset = #Reborn._widgets * 24
             local position = typeof(config.Position) == "Vector2" and config.Position or Vector2.new(24 + offset, 70 + offset)
 
@@ -3382,7 +3384,8 @@ local createWidget = (function()
                 Size = UDim2.new(1, -4, 1, -HEADER - 6),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
-                ScrollBarThickness = 4,
+                ScrollBarThickness = 0,
+                ScrollingEnabled = false,
                 CanvasSize = UDim2.fromOffset(0, 0),
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 ClipsDescendants = true,
@@ -3433,6 +3436,14 @@ local createWidget = (function()
             local targetHeight = HEADER + INSET * 2
             local targetWidth = width
             local generation = 0
+            local layoutGeneration = 0
+            local resizing = false
+            local function refreshScroll()
+                local overflow = not state.min and body.Visible and body.CanvasSize.Y.Offset > body.AbsoluteSize.Y + 1
+                body.ScrollBarThickness = overflow and not resizing and 4 or 0
+                body.ScrollingEnabled = overflow and not resizing
+                if not overflow and not resizing and not state.min then body.CanvasPosition = Vector2.zero end
+            end
             local function contentHeight()
                 return layout.AbsoluteContentSize.Y + INSET + bottomInset
             end
@@ -3457,23 +3468,35 @@ local createWidget = (function()
                 local content = contentHeight()
                 body.CanvasSize = UDim2.fromOffset(0, math.max(0, content - 6))
                 local available = math.max(HEADER, math.min(maxHeight, viewport.Y - panel.Position.Y.Offset))
-                local height = state.min and HEADER or math.min(HEADER + content, available)
+                local height = state.min and HEADER or math.min(fixedHeight or HEADER + content, available)
                 local size = UDim2.fromOffset(width, height)
                 if targetHeight == height and targetWidth == width and (animate or panel.Size == size) then
                     if state.min and panel.Size.Y.Offset == HEADER then body.Visible = false end
+                    refreshScroll()
                     return
                 end
                 targetHeight, targetWidth = height, width
+                layoutGeneration += 1
+                local currentLayout = layoutGeneration
+                resizing = animate == true
+                refreshScroll()
                 if animate then
                     local transition = tween(panel, 0.20, { Size = size }, Enum.EasingStyle.Quart)
                     local current = generation
                     completed(transition, function()
-                        if not state.destroyed and generation == current and state.min then body.Visible = false end
+                        if state.destroyed or currentLayout ~= layoutGeneration then return end
+                        if generation == current and state.min then body.Visible = false end
+                        resizing = false
+                        task.defer(function()
+                            if not state.destroyed and currentLayout == layoutGeneration then refreshScroll() end
+                        end)
                     end)
                 else
                     killTween(panel, "Size")
                     panel.Size = size
                     if state.min then body.Visible = false end
+                    resizing = false
+                    refreshScroll()
                 end
             end
             local function foreground()
@@ -3543,7 +3566,6 @@ local createWidget = (function()
                 if state.listening then state.listening._cancel() end
                 if not value then body.Visible = true end
                 body.Interactable = not value
-                body.ScrollingEnabled = not value
                 separator.Visible = not value
                 closeHighlight.Size = UDim2.new(1, GEO.WindowRadius * 2, 1, value and 0 or GEO.WindowRadius * 2)
                 grip.Visible = not value
@@ -3656,6 +3678,17 @@ local createWidget = (function()
             function Widget:SetWidth(value)
                 if state.destroyed then return end
                 width = number(value, width)
+                popovers.CloseAll()
+                updateLayout(true)
+                constrainPosition()
+            end
+
+            function Widget:SetHeight(value)
+                if state.destroyed then return end
+                assert(value == nil or value == "Auto" or type(value) == "number" and value > 0 and value < math.huge,
+                    "Widget height must be a positive number or Auto")
+                fixedHeight = value ~= "Auto" and value or nil
+                if fixedHeight then fixedHeight = math.max(HEADER, fixedHeight) end
                 popovers.CloseAll()
                 updateLayout(true)
                 constrainPosition()
@@ -14611,7 +14644,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.11",
+    Version = "0.16.12",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
