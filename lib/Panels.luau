@@ -19,7 +19,8 @@ return function(window, ctx, root)
             Position = UDim2.fromOffset(12, 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
         })
         local layout = ctx.list(rows, geo.RowGap)
-        local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset, MaxWidth = options.MaxWidth }
+        local view = { Frame = card, Rows = rows, Container = rows, Visible = true,
+            Width = card.Size.X.Offset, Height = options.Height, MaxWidth = options.MaxWidth }
         ctx.install(view)
         local targetSize
         function view:Resize()
@@ -28,7 +29,7 @@ return function(window, ctx, root)
             local height = math.ceil(layout.AbsoluteContentSize.Y / scale) + 24
             local bounds = root.AbsoluteSize / scale
             local size = UDim2.fromOffset(math.min(self.Width, self.MaxWidth or math.huge, math.max(140, bounds.X - 20)),
-                math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
+                math.min(self.Height or height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
             if not self.AnimateSize or ctx.state.motion == false or not self.Visible then
                 ctx.killTween(card, "Size")
                 card.Size = size
@@ -43,6 +44,7 @@ return function(window, ctx, root)
             if not overflow then scroll.CanvasPosition = Vector2.zero end
         end
         function view:SetWidth(value) self.Width = value self:Resize() end
+        function view:SetHeight(value) self.Height = value self:Resize() end
         function view:SetMaxWidth(value) self.MaxWidth = value self:Resize() end
         function view:SetVisible(value) self.Visible, card.Visible = value, value end
         function view:Destroy()

@@ -1660,13 +1660,11 @@ local createNavigation = (function()
                 local rowsHeight = math.ceil(rowLayout.AbsoluteContentSize.Y / scale)
                 local height = rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
                 local limit = section.MaxHeight or math.huge
-                local fixed = not section.PoppedOut and section.DockedHeight
-                if fixed then limit = math.min(limit, math.max(0, fixed - head.Size.Y.Offset - GEO.SectionHeadGap)) end
                 clip.ScrollingEnabled = height > limit
                 clip.ScrollBarThickness = clip.ScrollingEnabled and not sectionAnimating and 3 or 0
                 clip.CanvasSize = UDim2.fromOffset(0, clip.ScrollingEnabled and math.max(0, height - 10) or 0)
                 if not clip.ScrollingEnabled then clip.CanvasPosition = Vector2.zero end
-                return fixed and limit or math.min(height, limit)
+                return math.min(height, limit)
             end
 
             local sectionAnimationGeneration = 0
@@ -1770,44 +1768,6 @@ local createNavigation = (function()
             context.install(section)
             section.Title = title
             function section:Resize(instant) resizeBody(instant == false) end
-            local function dimension(value)
-                if value == nil or value == "Auto" then return nil end
-                assert(type(value) == "number" and value > 0 and value < math.huge, "Section size must be a positive number or Auto")
-                return value
-            end
-            function section:_layoutDockedSize()
-                local width = self.DockedWidth
-                local size = UDim2.new(1, 0, 0, 0)
-                if not self.PoppedOut and width and sec.Parent then
-                    local available = sec.Parent.AbsoluteSize.X / math.max(.01, state.scale or 1)
-                    size = UDim2.fromOffset(math.min(width, math.max(0, available)), 0)
-                end
-                if sec.Size ~= size then sec.Size = size end
-            end
-            function section:SetWidth(value)
-                self.DockedWidth = dimension(value)
-                self:_layoutDockedSize()
-                if self.PopOutWidth == "Auto" and self._refreshPopOutWidth then self:_refreshPopOutWidth() end
-            end
-            function section:SetHeight(value)
-                self.DockedHeight = dimension(value)
-                resizeBody(false)
-            end
-            local parentSizeConnection
-            local function watchParent()
-                if parentSizeConnection then parentSizeConnection:Disconnect() end
-                if sec.Parent then
-                    parentSizeConnection = sec.Parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                        section:_layoutDockedSize()
-                    end)
-                end
-                section:_layoutDockedSize()
-            end
-            sec:GetPropertyChangedSignal("Parent"):Connect(watchParent)
-            sec.Destroying:Once(function()
-                if parentSizeConnection then parentSizeConnection:Disconnect() end
-            end)
-            watchParent()
             function section:SetText(value)
                 title.Text = tostring(value)
                 self:RefreshPopOutPlaceholder()
@@ -1828,8 +1788,6 @@ local createNavigation = (function()
                 self.MaxHeight = height
                 resizeBody(false)
             end
-            section:SetWidth(options.Width)
-            section:SetHeight(options.Height)
             context.decorateSection(section, options)
             return section
         end
@@ -8120,7 +8078,8 @@ Components.Panels = (function()
                 Position = UDim2.fromOffset(12, 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
             })
             local layout = ctx.list(rows, geo.RowGap)
-            local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset, MaxWidth = options.MaxWidth }
+            local view = { Frame = card, Rows = rows, Container = rows, Visible = true,
+                Width = card.Size.X.Offset, Height = options.Height, MaxWidth = options.MaxWidth }
             ctx.install(view)
             local targetSize
             function view:Resize()
@@ -8129,7 +8088,7 @@ Components.Panels = (function()
                 local height = math.ceil(layout.AbsoluteContentSize.Y / scale) + 24
                 local bounds = root.AbsoluteSize / scale
                 local size = UDim2.fromOffset(math.min(self.Width, self.MaxWidth or math.huge, math.max(140, bounds.X - 20)),
-                    math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
+                    math.min(self.Height or height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
                 if not self.AnimateSize or ctx.state.motion == false or not self.Visible then
                     ctx.killTween(card, "Size")
                     card.Size = size
@@ -8144,6 +8103,7 @@ Components.Panels = (function()
                 if not overflow then scroll.CanvasPosition = Vector2.zero end
             end
             function view:SetWidth(value) self.Width = value self:Resize() end
+            function view:SetHeight(value) self.Height = value self:Resize() end
             function view:SetMaxWidth(value) self.MaxWidth = value self:Resize() end
             function view:SetVisible(value) self.Visible, card.Visible = value, value end
             function view:Destroy()
@@ -8905,11 +8865,12 @@ Components.NavigationTools = (function()
             section.PoppedOut = false
             section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
             section.PopOutButtonVisible = options.PopOutButton == true
-            section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+            section.PopOutWidth, section.PopOutHeight = options.Width or options.PopOutWidth or "Auto", options.MaxPopOutHeight
+            section.PopOutFixedHeight = options.Height ~= "Auto" and options.Height or nil
             section.PopOutMaxWidth = options.MaxPopOutWidth
             local function popOutWidth()
                 if section.PopOutWidth == "Auto" then
-                    return (section.DockedWidth or original.AbsoluteSize.X / math.max(.01, state.scale or 1)) + 24
+                    return original.AbsoluteSize.X / math.max(.01, state.scale or 1) + 24
                 end
                 return section.PopOutWidth or 300
             end
@@ -8997,6 +8958,13 @@ Components.NavigationTools = (function()
                 self.PopOutWidth = width or "Auto"
                 self:_refreshPopOutWidth()
             end
+            function section:SetWidth(width) self:SetPopOutWidth(width) end
+            function section:SetHeight(height)
+                assert(height == nil or height == "Auto" or type(height) == "number" and height > 0 and height < math.huge,
+                    "Pop-out height must be a positive number or Auto")
+                self.PopOutFixedHeight = height ~= "Auto" and height or nil
+                if panel then panel:SetHeight(self.PopOutFixedHeight) end
+            end
             function section:SetMaxPopOutWidth(width)
                 assert(width == nil or type(width) == "number" and width > 0 and width < math.huge,
                     "Maximum pop-out width must be a positive number or nil")
@@ -9017,7 +8985,8 @@ Components.NavigationTools = (function()
                 self:_layoutHeader(value)
                 if value then
                     original = self.Frame.Parent
-                    panel = ctx.panel({ Width = popOutWidth(), MaxWidth = self.PopOutMaxWidth, Position = position })
+                    panel = ctx.panel({ Width = popOutWidth(), Height = self.PopOutFixedHeight,
+                        MaxWidth = self.PopOutMaxWidth, Position = position })
                     panel.MaxHeight = self.PopOutHeight
                     widthConnection = original:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
                         if self.PopOutWidth == "Auto" then self:_refreshPopOutWidth() end
@@ -14642,7 +14611,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.10",
+    Version = "0.16.11",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

@@ -6,11 +6,12 @@ return function(ctx, components)
         section.PoppedOut = false
         section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
         section.PopOutButtonVisible = options.PopOutButton == true
-        section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+        section.PopOutWidth, section.PopOutHeight = options.Width or options.PopOutWidth or "Auto", options.MaxPopOutHeight
+        section.PopOutFixedHeight = options.Height ~= "Auto" and options.Height or nil
         section.PopOutMaxWidth = options.MaxPopOutWidth
         local function popOutWidth()
             if section.PopOutWidth == "Auto" then
-                return (section.DockedWidth or original.AbsoluteSize.X / math.max(.01, state.scale or 1)) + 24
+                return original.AbsoluteSize.X / math.max(.01, state.scale or 1) + 24
             end
             return section.PopOutWidth or 300
         end
@@ -98,6 +99,13 @@ return function(ctx, components)
             self.PopOutWidth = width or "Auto"
             self:_refreshPopOutWidth()
         end
+        function section:SetWidth(width) self:SetPopOutWidth(width) end
+        function section:SetHeight(height)
+            assert(height == nil or height == "Auto" or type(height) == "number" and height > 0 and height < math.huge,
+                "Pop-out height must be a positive number or Auto")
+            self.PopOutFixedHeight = height ~= "Auto" and height or nil
+            if panel then panel:SetHeight(self.PopOutFixedHeight) end
+        end
         function section:SetMaxPopOutWidth(width)
             assert(width == nil or type(width) == "number" and width > 0 and width < math.huge,
                 "Maximum pop-out width must be a positive number or nil")
@@ -118,7 +126,8 @@ return function(ctx, components)
             self:_layoutHeader(value)
             if value then
                 original = self.Frame.Parent
-                panel = ctx.panel({ Width = popOutWidth(), MaxWidth = self.PopOutMaxWidth, Position = position })
+                panel = ctx.panel({ Width = popOutWidth(), Height = self.PopOutFixedHeight,
+                    MaxWidth = self.PopOutMaxWidth, Position = position })
                 panel.MaxHeight = self.PopOutHeight
                 widthConnection = original:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
                     if self.PopOutWidth == "Auto" then self:_refreshPopOutWidth() end

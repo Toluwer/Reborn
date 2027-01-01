@@ -202,13 +202,11 @@ return function(context, tabsHolder, content, popovers)
             local rowsHeight = math.ceil(rowLayout.AbsoluteContentSize.Y / scale)
             local height = rowsHeight > 0 and rowsHeight + sectionInset * 2 or 0
             local limit = section.MaxHeight or math.huge
-            local fixed = not section.PoppedOut and section.DockedHeight
-            if fixed then limit = math.min(limit, math.max(0, fixed - head.Size.Y.Offset - GEO.SectionHeadGap)) end
             clip.ScrollingEnabled = height > limit
             clip.ScrollBarThickness = clip.ScrollingEnabled and not sectionAnimating and 3 or 0
             clip.CanvasSize = UDim2.fromOffset(0, clip.ScrollingEnabled and math.max(0, height - 10) or 0)
             if not clip.ScrollingEnabled then clip.CanvasPosition = Vector2.zero end
-            return fixed and limit or math.min(height, limit)
+            return math.min(height, limit)
         end
 
         local sectionAnimationGeneration = 0
@@ -312,44 +310,6 @@ return function(context, tabsHolder, content, popovers)
         context.install(section)
         section.Title = title
         function section:Resize(instant) resizeBody(instant == false) end
-        local function dimension(value)
-            if value == nil or value == "Auto" then return nil end
-            assert(type(value) == "number" and value > 0 and value < math.huge, "Section size must be a positive number or Auto")
-            return value
-        end
-        function section:_layoutDockedSize()
-            local width = self.DockedWidth
-            local size = UDim2.new(1, 0, 0, 0)
-            if not self.PoppedOut and width and sec.Parent then
-                local available = sec.Parent.AbsoluteSize.X / math.max(.01, state.scale or 1)
-                size = UDim2.fromOffset(math.min(width, math.max(0, available)), 0)
-            end
-            if sec.Size ~= size then sec.Size = size end
-        end
-        function section:SetWidth(value)
-            self.DockedWidth = dimension(value)
-            self:_layoutDockedSize()
-            if self.PopOutWidth == "Auto" and self._refreshPopOutWidth then self:_refreshPopOutWidth() end
-        end
-        function section:SetHeight(value)
-            self.DockedHeight = dimension(value)
-            resizeBody(false)
-        end
-        local parentSizeConnection
-        local function watchParent()
-            if parentSizeConnection then parentSizeConnection:Disconnect() end
-            if sec.Parent then
-                parentSizeConnection = sec.Parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                    section:_layoutDockedSize()
-                end)
-            end
-            section:_layoutDockedSize()
-        end
-        sec:GetPropertyChangedSignal("Parent"):Connect(watchParent)
-        sec.Destroying:Once(function()
-            if parentSizeConnection then parentSizeConnection:Disconnect() end
-        end)
-        watchParent()
         function section:SetText(value)
             title.Text = tostring(value)
             self:RefreshPopOutPlaceholder()
@@ -370,8 +330,6 @@ return function(context, tabsHolder, content, popovers)
             self.MaxHeight = height
             resizeBody(false)
         end
-        section:SetWidth(options.Width)
-        section:SetHeight(options.Height)
         context.decorateSection(section, options)
         return section
     end

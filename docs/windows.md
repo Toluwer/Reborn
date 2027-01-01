@@ -51,7 +51,7 @@ tools:SetPopOutButtonVisible(true)
 
 `PopOutButton` defaults to `false`. Set `PopOutEnabled = false` to disable detaching the section.
 
-Set docked section sizes in pixels. `Height` includes the header. Content scrolls when it exceeds the available height. Width stays within its column.
+`Width` and `Height` set the popped-out panel size in pixels. Height includes its header and padding. Content scrolls when it exceeds the panel height. Inside the main window, sections always fill their column width and fit their content height.
 
 ```luau
 local guide = editor:Section({ Name = "Color guide", Width = 240, Height = 300, PopOutButton = true })
@@ -59,14 +59,13 @@ guide:SetWidth(260)
 guide:SetHeight(320)
 guide:SetWidth("Auto")
 guide:SetHeight("Auto")
-guide:SetPopOutWidth(280)
 guide:SetMaxPopOutWidth(320)
 guide:SetMaxPopOutHeight(380)
 ```
 
-Both sizes default to `"Auto"`. Automatic width fills the column and automatic height fits the content. Docked sizes are restored after docking. Pop-out sizes use their own settings.
+Both pop-out sizes default to `"Auto"`. Automatic width follows the section's column with room for panel padding. Automatic height fits the content. `SetWidth()` and `SetHeight()` update these pop-out sizes.
 
-`SetPopOutWidth(280)` requests a fixed floating width. `SetPopOutWidth("Auto")` follows the docked section width with room for the floating panel padding. `SetMaxPopOutWidth(320)` caps either choice. Pass `nil` to remove the cap. The creation option is `MaxPopOutWidth`.
+`SetMaxPopOutWidth(320)` caps fixed or automatic width. Pass `nil` to remove the cap. The creation option is `MaxPopOutWidth`. `SetPopOutWidth()` remains an alias for older scripts.
 
 ### Tabs inside a section
 
