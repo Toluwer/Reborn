@@ -1,13 +1,13 @@
 # Windows
 
-[All guides](README.md) | [Controls](components.md) | [Full example](../examples/basic.luau)
+[All guides](README.md) | [Full API](api.md) | [Panels](panels.md) | [Full example](../examples/basic.luau)
 
 ```luau
-local window = Reborn:CreateWindow({
+local window = reborn:CreateWindow({
     Title = "Editor",
     Icon = "layers",
     IconSize = 20,
-    Footer = Reborn.Version,
+    Footer = reborn.Version,
     Size = Vector2.new(620, 450),
     ToggleKeybind = "RightShift",
     AutoScale = true,

@@ -1,6 +1,10 @@
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau?t=" .. DateTime.now().UnixTimestampMillis))()
+local reborn = loadstring(
+    game:HttpGet(
+        "https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau?t=" .. DateTime.now().UnixTimestampMillis
+    )
+)()
 
-return Reborn:CreateKeyWindow({
+return reborn:CreateKeyWindow({
     Preview = true,
     Title = "Reborn",
     Description = "Choose Premium or Freemium to preview the providers.",

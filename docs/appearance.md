@@ -5,7 +5,7 @@
 ## Add the Background tab
 
 ```luau
-local window = Reborn:CreateWindow({ Title = "Reborn", Theme = "Teal" })
+local window = reborn:CreateWindow({ Title = "Reborn", Theme = "Teal" })
 local background, page = window:Appearance("Editor")
 ```
 
@@ -89,6 +89,48 @@ Use `image:SetImage(source)` to swap images. Use `scene:Focus()` and `scene:SetZ
 
 For a playable video control, pass a permitted Roblox video asset to `preview:Video({ Video = assetId, Looped = true, Volume = 0 })`. The control supports `Play`, `Pause`, `Seek` and `SetVolume`.
 
-## Photos
+## Theme reference
+
+Theme slots are Background, Surface, SectionSurface, Overlay, Chip, RowHover, OptionHover, Line, LineStrong, Text, TextMuted, TextFaint, Accent, AccentHover, Success, Error, ToggleOff and Handle. Derived colors include Root, AccentText, OnAccent, ToggleKnob and Selection.
+
+| Method | Contract |
+| --- | --- |
+| `window.Theme:Set(value)` | Apply a preset, hex, Color3 or palette table |
+| `window.Theme:Slot(name)` | Return a value suitable for Reborn's instance property binding |
+| `window.Theme:Bind(instance, property, slot)` | Bind a color and return a release function |
+| `window.Theme:Watch(instance, fn)` | Watch theme updates for an instance and return a release function |
+| `window.ThemeManager:SetColor(slot, color)` | Set one valid palette slot. Return false for invalid input |
+| `window.ThemeManager:Contrast(foregroundSlot, backgroundSlot)` | Return the contrast ratio |
+| `window.ThemeManager:LoadDefault()` | Load the chosen default palette |
+
+`ThemeManager:Save`, `Load`, `Delete`, `SetDefault` and `Import` return success and an optional error. Export returns JSON. List returns saved names. ThemeSection returns the section and exposes its ValuePicker and ColorKey controls.
+
+## Background reference
+
+The controller returned by SetBackground is shared by the window's Background controls.
+
+| Method | Contract |
+| --- | --- |
+| `Configure(options)` | Apply source and renderer options |
+| `Set(source)` | Select or clear a source |
+| `SetBlur(number)`, `SetDim(number)`, `SetOpacity(number)` | Change rendering without changing the source |
+| `Get()` | Current source |
+| `GetError()` | Latest loading error or nil |
+| `GetFolder()` | Background folder path |
+| `List(extra?)` | Return source names, including None, bundled photos and local files |
+| `Refresh()` | Rescan local files and retry an active failed source |
+| `Snapshot()` | Return decoded background sampling data when available |
+
+A section's Background control returns an editor with Set, SetBlur, SetDim, SetOpacity, Refresh, GetError and Destroy. Destroy removes its editor controls, while the window keeps its background. `Sync(list?)` refreshes the source and path display when AllowUserChange is enabled.
+
+Supported image inputs include PNG, JPEG, GIF, WebP, BMP, TGA, QOI and ICO. Unsupported encoding variants report an error. URL sources are rejected. File paths resolve inside the executor workspace. Some formats are decoded by Reborn and written to its local asset cache before display.
+
+For MP4 and WebM files, the importer creates an adjacent `.reborn.json` manifest and frame atlases. Keep those generated files beside the original video. The importer needs Node.js and FFmpeg on the computer preparing the files. It is separate from the Luau loader and does not run silently on another user's device.
+
+## Custom icon provider
+
+Call `reborn:SetIconModule(provider)` before creating UI. Reborn calls `provider.GetAsset(name, size)` with a normalized icon name and a size of 48 or 256. Return `{ Url = uri, ImageRectOffset = Vector2.zero, ImageRectSize = Vector2.zero }`, or nil when unavailable. GetIcon returns that metadata. CreateIcon creates an ImageLabel. Title icons and media controls also accept local images through the media loader.
+
+## Photo credits
 
 [Tunnel View, Yosemite](https://commons.wikimedia.org/wiki/File:Tunnel_view,_Yosemite.jpg) by Ted Wakabayashi and [Grand Teton Mountains](https://commons.wikimedia.org/wiki/File:GrandTetonMountains.jpg) by ZYjacklin are public domain.

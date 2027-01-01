@@ -1,11 +1,11 @@
 # Controls
 
-[All guides](README.md) | [Working example](../examples/basic.luau)
+[All guides](README.md) | [Options](control-options.md) | [Methods](api.md#controls) | [Working example](../examples/basic.luau)
 
 A section owns its controls. Give a control a unique name when you need to find it later or save its value in a profile.
 
 ```luau
-local window = Reborn:CreateWindow({ Title = "Audio" })
+local window = reborn:CreateWindow({ Title = "Audio" })
 local tab = window:Tab("Mixer", "sliders-horizontal")
 local output = tab:Section("Output")
 
@@ -106,7 +106,7 @@ local tracks = output:Dropdown("tracks", {
     Text = "Tracks",
     Options = {
         "Music", "Dialogue",
-        Reborn:DropdownDivider("Effects"),
+        reborn:DropdownDivider("Effects"),
         "Ambience", "Footsteps", "UI",
     },
     Multi = true,

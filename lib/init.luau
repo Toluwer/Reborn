@@ -1,4 +1,4 @@
-local Theme = require(script.Theme)
+local themeModule = require(script.Theme)
 local createAnimation = require(script.Animation)
 local createFade = require(script.Fade)
 local createCore = require(script.Core)
@@ -14,11 +14,13 @@ local bindKeybinds = require(script.Keybinds)
 local createTooltip = require(script.Tooltip)
 local createWidget = require(script.Widget)
 local createPillLayout = require(script.PillLayout)
+local createWindowChrome = require(script.WindowChrome)
+local createWindowTabs = require(script.WindowTabs)
 local createWindow = require(script.Window)
 
 local createKeyVerifier = require(script.KeyVerifier)
 local addKeyWindow = require(script.KeyWindow)
-local Components = {
+local components = {
     DeviceSelector = require(script.DeviceSelector),
     TitleIcon = require(script.TitleIcon),
     KeyBox = require(script.Components.KeyBox),
@@ -60,8 +62,8 @@ local Components = {
     Row = require(script.Components.Row),
 }
 
-local Reborn = {
-    Version = "0.16.12",
+local reborn = {
+    Version = "0.16.13",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
@@ -70,39 +72,75 @@ local Reborn = {
     _configs = {},
 }
 
-Components.Media.Photos = Components.Photos
-Reborn.Theme = Theme.Default
-Reborn.Themes = Theme.Presets
-Reborn.ThemeNames = Theme.Names
-local Core = createCore(Theme, createAnimation, createFade)
-Reborn.KeyVerifier = createKeyVerifier(Core.HttpService, Components.Media.Runtime)
-Components.KeyVerifier = Reborn.KeyVerifier
-local Icons = createIcons(Core)
-local Notifications = createNotifications(Reborn, Core, Theme, Icons)
-createWindow(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createNavigation, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip, createPillLayout)
-createWidget(Reborn, Core, Theme, Icons, Notifications, Components, attachConfig, createPopovers, createLifecycle, createInput, createComponentContext, bindKeybinds, createTooltip)
+local core = createCore(themeModule, createAnimation, createFade)
 
-Components.LibraryTools(Reborn, Core, Icons)
-addKeyWindow(Reborn, Theme)
-
-function Reborn:Unload()
-    for _, fn in ipairs(self._cleanup or {}) do pcall(fn) end
+function reborn:Unload()
+    for _, fn in ipairs(self._cleanup or {}) do
+        core.runCleanup(fn)
+    end
     self._cleanup = nil
     for _, widget in ipairs(table.clone(self._widgets)) do
-        pcall(function() widget:Destroy() end)
+        core.runCleanup(widget.Destroy, widget)
     end
     table.clear(self._widgets)
     for i = #self._windows, 1, -1 do
-        pcall(function() self._windows[i]:Destroy() end)
+        local window = self._windows[i]
+        core.runCleanup(window.Destroy, window)
     end
     self._windows = {}
     if self._toastGui then
-        pcall(function() self._toastGui:Destroy() end)
+        core.runCleanup(self._toastGui.Destroy, self._toastGui)
         self._toastGui = nil
         self._toastLayer = nil
     end
 end
 
-Reborn.Destroy = Reborn.Unload
+reborn.Destroy = reborn.Unload
 
-return Reborn
+components.Media.Photos = components.Photos
+reborn.Theme = themeModule.Default
+reborn.Themes = themeModule.Presets
+reborn.ThemeNames = themeModule.Names
+reborn.KeyVerifier = createKeyVerifier(core.HttpService, components.Media.Runtime)
+components.KeyVerifier = reborn.KeyVerifier
+local icons = createIcons(core)
+local notifications = createNotifications(reborn, core, themeModule, icons)
+createWindow(
+    reborn,
+    core,
+    themeModule,
+    icons,
+    notifications,
+    components,
+    attachConfig,
+    createNavigation,
+    createPopovers,
+    createLifecycle,
+    createInput,
+    createComponentContext,
+    bindKeybinds,
+    createTooltip,
+    createPillLayout,
+    createWindowTabs,
+    createWindowChrome
+)
+createWidget(
+    reborn,
+    core,
+    themeModule,
+    icons,
+    notifications,
+    components,
+    attachConfig,
+    createPopovers,
+    createLifecycle,
+    createInput,
+    createComponentContext,
+    bindKeybinds,
+    createTooltip
+)
+
+components.LibraryTools(reborn, core, icons)
+addKeyWindow(reborn, themeModule)
+
+return reborn

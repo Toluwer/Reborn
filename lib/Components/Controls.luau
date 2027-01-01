@@ -1,11 +1,20 @@
 return function(ctx, modules)
     local state, geo, theme = ctx.state, ctx.GEO, ctx.theme
     local factories = {
-        Label = ctx.addParagraph, Paragraph = ctx.addParagraph, Button = ctx.addButton,
-        Toggle = ctx.addToggle, Input = ctx.addInput, Slider = ctx.addSlider,
-        Dropdown = ctx.addDropdown, ColorPicker = ctx.addColorPicker, Keybind = ctx.addKeybind,
-        ProgressBar = ctx.addProgressBar, Image = ctx.addImage, ThemePicker = ctx.addThemePicker,
-        Row = ctx.addRowContainer, Background = ctx.addBackground,
+        Label = ctx.addParagraph,
+        Paragraph = ctx.addParagraph,
+        Button = ctx.addButton,
+        Toggle = ctx.addToggle,
+        Input = ctx.addInput,
+        Slider = ctx.addSlider,
+        Dropdown = ctx.addDropdown,
+        ColorPicker = ctx.addColorPicker,
+        Keybind = ctx.addKeybind,
+        ProgressBar = ctx.addProgressBar,
+        Image = ctx.addImage,
+        ThemePicker = ctx.addThemePicker,
+        Row = ctx.addRowContainer,
+        Background = ctx.addBackground,
     }
     modules.MediaControls(ctx, factories)
     modules.Groups(ctx, factories)
@@ -20,7 +29,9 @@ return function(ctx, modules)
         local right = math.max(0, tonumber(cfg.RightMargin) or geo.RowPad)
         local height = 2 * margin + (caption and 20 or 1)
         local frame = ctx.New("Frame", {
-            BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, height), Parent = section.Rows,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, height),
+            Parent = section.Rows,
         })
         local label
         if caption then
@@ -46,10 +57,16 @@ return function(ctx, modules)
 
     local function extend(section, el, cfg)
         local row = el._row
-        if not row or el.Type == "Group" then return end
-        if cfg.LayoutOrder then row.LayoutOrder = cfg.LayoutOrder end
+        if not row or el.Type == "Group" then
+            return
+        end
+        if cfg.LayoutOrder then
+            row.LayoutOrder = cfg.LayoutOrder
+        end
         local label = el.Label or el.Button or row:FindFirstChild("RowLabel", true)
-        if label and cfg.Risky then label.TextColor3 = theme.Error end
+        if label and cfg.Risky then
+            label.TextColor3 = theme.Error
+        end
         if label and cfg.Icon then
             local icon = ctx.icon(row, cfg.Icon, 16, theme.TextMuted)
             if icon then
@@ -66,12 +83,16 @@ return function(ctx, modules)
                 end
             end
         end
-        if section._isRow or el.Type == "Row" then return end
+        if section._isRow or el.Type == "Row" then
+            return
+        end
         local slots = {}
         local labelSize = label and label.Size
         local labelWidth = 0
         local function align()
-            if not row.Parent then return end
+            if not row.Parent then
+                return
+            end
             local offset = geo.RowPad
             local gap = el.Track and 4 or 8
             local available = row.AbsoluteSize.X / math.max(0.01, state.scale or 1)
@@ -79,7 +100,9 @@ return function(ctx, modules)
             if el.Track then
                 local space = 0
                 for _, frame in ipairs(slots) do
-                    if frame.Visible then space += frame.Size.X.Offset + gap end
+                    if frame.Visible then
+                        space += frame.Size.X.Offset + gap
+                    end
                 end
                 local inset = offset + el.Track.Size.X.Offset + 6
                 local minimum = math.min(labelWidth, 50) + label.Position.X.Offset
@@ -91,14 +114,17 @@ return function(ctx, modules)
                 el.Track.Position = UDim2.new(1, -geo.RowPad, 0, geo.RowH / 2)
                 label.Position = UDim2.fromOffset(label.Position.X.Offset, geo.RowH / 2)
                 el.HitTarget.Size = UDim2.new(1, 0, 0, geo.RowH)
-                if not secondLine then offset = inset end
+                if not secondLine then
+                    offset = inset
+                end
             elseif label == row then
                 offset = 0
             end
             for _, frame in ipairs(slots) do
-                if not frame.Visible then continue end
-                frame.Position = secondLine and UDim2.new(1, -offset, 0, geo.RowH + 11)
-                    or UDim2.new(1, -offset, 0.5, 0)
+                if not frame.Visible then
+                    continue
+                end
+                frame.Position = secondLine and UDim2.new(1, -offset, 0, geo.RowH + 11) or UDim2.new(1, -offset, 0.5, 0)
                 offset += frame.Size.X.Offset + gap
             end
             if el.Button then
@@ -113,11 +139,16 @@ return function(ctx, modules)
                 row.TextYAlignment = Enum.TextYAlignment.Center
                 row.TextTruncate = Enum.TextTruncate.AtEnd
             elseif label then
-                local reserve = secondLine and labelSize.X.Offset or math.min(labelSize.X.Offset, -offset - label.Position.X.Offset)
+                local reserve = secondLine and labelSize.X.Offset
+                    or math.min(labelSize.X.Offset, -offset - label.Position.X.Offset)
                 label.Size = UDim2.new(labelSize.X.Scale, reserve, labelSize.Y.Scale, labelSize.Y.Offset)
             end
         end
-        el.UpdateAddons = function() if #slots > 0 then align() end end
+        el.UpdateAddons = function()
+            if #slots > 0 then
+                align()
+            end
+        end
         local function attach(kind, a, b)
             local options = arguments(a, b)
             local slot = { Rows = row, _parent = section, _isRow = true, Frame = row, Inline = true }
@@ -127,8 +158,12 @@ return function(ctx, modules)
                 options.Mode = "Toggle"
                 local callback = options.Callback
                 options.Callback = function(active, ...)
-                    if el.Set then el:Set(active, true) end
-                    if callback then callback(active, ...) end
+                    if el.Set then
+                        el:Set(active, true)
+                    end
+                    if callback then
+                        callback(active, ...)
+                    end
                 end
             end
             local child = factories[kind](slot, options)
@@ -151,7 +186,9 @@ return function(ctx, modules)
             frame:GetPropertyChangedSignal("Size"):Connect(align)
             frame.Destroying:Once(function()
                 local index = table.find(slots, frame)
-                if index then table.remove(slots, index) end
+                if index then
+                    table.remove(slots, index)
+                end
                 align()
             end)
             ctx.disableRowHover(row)
@@ -159,7 +196,9 @@ return function(ctx, modules)
             if options.SyncToggleState then
                 local function sync()
                     child.Active = el.Value == true
-                    if child._renderMobileButton then child._renderMobileButton() end
+                    if child._renderMobileButton then
+                        child._renderMobileButton()
+                    end
                 end
                 child:Observe(sync)
                 sync()
@@ -167,29 +206,55 @@ return function(ctx, modules)
             end
             return child
         end
-        function el:AddColorPicker(a, b) return attach("ColorPicker", a, b) end
-        function el:AddKeyPicker(a, b) return attach("Keybind", a, b) end
-        function el:AddButton(a, b) return attach("Button", a, b) end
+        function el:AddColorPicker(a, b)
+            return attach("ColorPicker", a, b)
+        end
+        function el:AddKeyPicker(a, b)
+            return attach("Keybind", a, b)
+        end
+        function el:AddButton(a, b)
+            return attach("Button", a, b)
+        end
         function el:AddSettings(options)
             options = options or {}
             if ctx.panel then
                 local menu = ctx.owner:ContextMenu(nil, { Width = options.Width or 252 })
-                local gear = attach("Button", { Text = "", Width = 24, Icon = "settings", Callback = function()
-                    menu:Toggle()
-                end })
+                local gear = attach("Button", {
+                    Text = "",
+                    Width = 24,
+                    Icon = "settings",
+                    Callback = function()
+                        menu:Toggle()
+                    end,
+                })
                 menu.Gear = gear
-                row.Destroying:Once(function() menu:Destroy() end)
+                row.Destroying:Once(function()
+                    menu:Destroy()
+                end)
                 return menu
             end
             local group = ctx.group(section, options)
-            function group:Open() self:SetVisible(true) end
-            function group:Close() self:SetVisible(false) end
-            function group:ToggleOpen() self:SetVisible(not self.Visible) end
+            function group:Open()
+                self:SetVisible(true)
+            end
+            function group:Close()
+                self:SetVisible(false)
+            end
+            function group:ToggleOpen()
+                self:SetVisible(not self.Visible)
+            end
             group:SetVisible(false)
-            attach("Button", { Text = "", Icon = "settings", Width = 24, Callback = function()
-                group:SetVisible(not group.Visible)
-            end })
-            row.Destroying:Once(function() group:Destroy() end)
+            attach("Button", {
+                Text = "",
+                Icon = "settings",
+                Width = 24,
+                Callback = function()
+                    group:SetVisible(not group.Visible)
+                end,
+            })
+            row.Destroying:Once(function()
+                group:Destroy()
+            end)
             return group
         end
     end
@@ -197,19 +262,29 @@ return function(ctx, modules)
     function ctx.install(section, target, addCell)
         target = target or section
         for name, factory in pairs(factories) do
-            if addCell and (name == "Row" or name == "Background" or name == "ThemePicker") then continue end
+            if addCell and (name == "Row" or name == "Background" or name == "ThemePicker") then
+                continue
+            end
             local function create(_, a, b)
-                if state.destroyed then return end
+                if state.destroyed then
+                    return
+                end
                 local cfg = arguments(a, b)
-                if name == "Toggle" and state.library and state.library.ForceCheckbox then cfg.Checkbox = true end
+                if name == "Toggle" and state.library and state.library.ForceCheckbox then
+                    cfg.Checkbox = true
+                end
                 local el = factory(section, cfg)
                 if el then
                     extend(section, el, cfg)
-                    if addCell and el._row then addCell(el, cfg) end
+                    if addCell and el._row then
+                        addCell(el, cfg)
+                    end
                 end
                 return el
             end
-            if target[name] == nil then target[name] = create end
+            if target[name] == nil then
+                target[name] = create
+            end
             target["Add" .. name] = create
         end
         target.AddDependencyGroupbox = target.DependencyBox

@@ -15,7 +15,7 @@
 ## Load Reborn
 
 ```luau
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
+local reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 ```
 
 ![Reborn on desktop with a sidebar, two columns of controls and a live brightness preview](docs/assets/desktop.png)
@@ -27,7 +27,7 @@ One script supports both layouts. Desktop puts tabs in a sidebar. Mobile moves t
 Run this below the loader to build a volume slider with a live meter and a reset button.
 
 ```luau
-local window = Reborn:CreateWindow({
+local window = reborn:CreateWindow({
     Title = "Audio",
     ToggleKeybind = "RightShift",
 })
@@ -66,4 +66,4 @@ See [installation](docs/README.md#installation) for executor requirements and ve
 | A background picker for bundled photos | [Backgrounds](examples/backgrounds.luau) |
 | A separate access window before your app starts | [Key windows](docs/key-system.md) |
 
-[Browse the API](docs/README.md) or [build Reborn from source](docs/development.md).
+[Browse the API](docs/api.md), [check control options](docs/control-options.md) or [build Reborn from source](docs/development.md).

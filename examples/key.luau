@@ -1,6 +1,6 @@
-return function(Reborn, config)
+return function(reborn, config)
     assert(type(config.Start) == "function", "Provide a Start function")
-    return Reborn:CreateKeyWindow({
+    return reborn:CreateKeyWindow({
         Title = config.Title,
         Description = "Select a provider to copy its link.",
         Endpoint = config.Endpoint,

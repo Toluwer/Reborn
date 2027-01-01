@@ -5,11 +5,15 @@ local function heading(window, tab, title)
 end
 
 local function providers(window, name, icon, options)
-    if not options then return end
+    if not options then
+        return
+    end
     local tab = window:AddKeyTab(name, icon)
     heading(window, tab, options.Title or name)
     local links = tab:AddProviders(options)
-    if options.Customize then options.Customize(tab, links) end
+    if options.Customize then
+        options.Customize(tab, links)
+    end
     return links
 end
 
@@ -17,14 +21,24 @@ local function settings(window, names)
     local tab = window:Tab("Settings", "settings")
     local menu = tab:Section("Window")
     menu:Keybind({
-        Text = "Menu key", Value = window.ToggleKey, NoUI = true,
-        ChangedCallback = function(name) window.ToggleKey = name end,
+        Text = "Menu key",
+        Value = window.ToggleKey,
+        NoUI = true,
+        ChangedCallback = function(name)
+            window.ToggleKey = name
+        end,
     })
     menu:Dropdown({
-        Text = "Theme", Options = names, Value = window.Theme.Preset or "Custom",
-        Callback = function(value) window:SetTheme(value) end,
+        Text = "Theme",
+        Options = names,
+        Value = window.Theme.Preset or "Custom",
+        Callback = function(value)
+            window:SetTheme(value)
+        end,
     })
-    menu:Button("Unload", function() window:Destroy() end)
+    menu:Button("Unload", function()
+        window:Destroy()
+    end)
 end
 
 return function(library, theme)
@@ -38,16 +52,22 @@ return function(library, theme)
         config.IconSize = config.IconSize or options.IconSize
         config.Footer = config.Footer or "Key System"
         config.Size = config.Size or Vector2.new(660, 418)
-        if config.ToggleKeybind == nil and config.ToggleKey == nil then config.ToggleKeybind = "RightShift" end
+        if config.ToggleKeybind == nil and config.ToggleKey == nil then
+            config.ToggleKeybind = "RightShift"
+        end
         config.DestroyOnClose = true
         local window = self:CreateWindow(config)
         local function setup()
             local key = window:AddKeyTab("Key", "key")
             heading(window, key, options.Heading or "Enter your key")
-            if options.Description then key:AddLabel(options.Description) end
+            if options.Description then
+                key:AddLabel(options.Description)
+            end
             local starting = false
             local function start(session, field, submitted)
-                if starting or preview or not window.Gui.Parent then return end
+                if starting or preview or not window.Gui.Parent then
+                    return
+                end
                 starting = true
                 field:SetDisabled(true)
                 field:Status("Opening…")
@@ -56,10 +76,16 @@ return function(library, theme)
                     if options.Main then
                         local target = table.clone(options.Main)
                         target.Title = target.Title or config.Title
-                        if target.Icon == nil then target.Icon = config.Icon end
-                        if target.IconSize == nil then target.IconSize = config.IconSize end
+                        if target.Icon == nil then
+                            target.Icon = config.Icon
+                        end
+                        if target.IconSize == nil then
+                            target.IconSize = config.IconSize
+                        end
                         target.Theme = target.Theme or window.Theme.Preset
-                        if target.ToggleKeybind == nil and target.ToggleKey == nil then target.ToggleKeybind = window.ToggleKey end
+                        if target.ToggleKeybind == nil and target.ToggleKey == nil then
+                            target.ToggleKeybind = window.ToggleKey
+                        end
                         main = self:CreateWindow(target, window)
                     end
                     options.OnVerified(session, main, submitted)
@@ -67,7 +93,9 @@ return function(library, theme)
                 if ok then
                     window:Destroy()
                 else
-                    if main then main:Destroy() end
+                    if main then
+                        main:Destroy()
+                    end
                     starting = false
                     if not field.Destroyed then
                         field:SetDisabled(false)
@@ -76,9 +104,14 @@ return function(library, theme)
                 end
             end
             local box = {
-                Providers = options.Providers, Provider = options.Provider, Link = options.Link,
-                Image = options.Image, Copy = options.Copy, Timeout = options.Timeout,
-                ButtonText = options.ButtonText or "Verify", Placeholder = options.Placeholder or "Key",
+                Providers = options.Providers,
+                Provider = options.Provider,
+                Link = options.Link,
+                Image = options.Image,
+                Copy = options.Copy,
+                Timeout = options.Timeout,
+                ButtonText = options.ButtonText or "Verify",
+                Placeholder = options.Placeholder or "Key",
             }
             if preview then
                 box.Placeholder = "Preview only"
@@ -92,8 +125,12 @@ return function(library, theme)
             window.KeyField = key:AddKeyBox(box)
             window.Premium = providers(window, "Premium", "crown", options.Premium)
             window.Freemium = providers(window, "Freemium", "gift", options.Freemium)
-            if options.Customize then options.Customize(window, key) end
-            if options.Settings ~= false then settings(window, theme.Names) end
+            if options.Customize then
+                options.Customize(window, key)
+            end
+            if options.Settings ~= false then
+                settings(window, theme.Names)
+            end
             key:Select()
         end
         local ok, reason = pcall(setup)

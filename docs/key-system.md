@@ -9,7 +9,7 @@
 ## Start with a preview
 
 ```luau
-local gate = Reborn:CreateKeyWindow({
+local gate = reborn:CreateKeyWindow({
     Title = "Reborn",
     Preview = true,
     Premium = {
@@ -34,7 +34,7 @@ These links open provider homepages when pasted into a browser. Replace them wit
 Replace the preview with this block. Set `Endpoint` to your verification URL and `Link` to the page that issues keys. The example addresses are placeholders.
 
 ```luau
-local gate = Reborn:CreateKeyWindow({
+local gate = reborn:CreateKeyWindow({
     Title = "Editor",
     Provider = "WorkInk",
     Link = "https://example.com/get-key",
@@ -59,8 +59,8 @@ Choose one method. The provider a user clicks only determines which link gets co
 | --- | --- |
 | `Verify = function(key) ... end` | Your app already has a verifier. Return `true, session` or `false, reason`. |
 | `Endpoint = verificationUrl` | Your server accepts an HTTPS POST. The runtime needs `request` or `http_request`. |
-| `Verify = Reborn.KeyVerifier.WorkInk(linkId)` | Check a Work.ink token, its issuing link ID and expiry. |
-| `Verify = Reborn.KeyVerifier.Luarmor(api)` | Pass a configured SDK. Only `KEY_VALID` succeeds. |
+| `Verify = reborn.KeyVerifier.WorkInk(linkId)` | Check a Work.ink token, its issuing link ID and expiry. |
+| `Verify = reborn.KeyVerifier.Luarmor(api)` | Pass a configured SDK. Only `KEY_VALID` succeeds. |
 
 For Linkvertise, verify the key issued at the destination using your endpoint or callback.
 
@@ -92,3 +92,13 @@ If clipboard access fails, Reborn selects the link for manual copying. To provid
 ## Add a field to an existing window
 
 `window:AddKeyTab("Access", "key")` creates a centered tab. Call `tab:AddProviders({ Providers = links })` for cards or `tab:AddKeyBox(callback)` for a field. A plain callback receives the submitted text and field. It leaves validation and startup to your script. Key boxes stay out of saved profiles.
+
+## Key field reference
+
+AddKeyBox accepts Value or Default, Placeholder, ButtonText, Callback, Verify, Endpoint, Timeout, Provider, Providers, Link, Image and Copy. `field:Set(text)` changes the entry. `field:Submit()` starts validation or calls the plain callback. `field:Status(message, colorSlot?)` updates its status text when present. SetDisabled, SetVisible and Destroy use the normal control contract. Read Text, Value, Busy, Box and Button.
+
+Provider entries accept Name, Link and Image. Providers can be an ordered array or a map keyed by provider name. Provider cards copy links. They do not replace verification. WorkInk, Linkvertise and Luarmor branding is recognized. Other names use a custom card.
+
+`reborn.KeyVerifier.IsLink(url)` tests an HTTPS provider link. `reborn.KeyVerifier.Endpoint(url)` returns the same endpoint verifier used by the Endpoint option. WorkInk takes the expected issuing link ID. Luarmor takes the configured SDK table with check_key. No private service token belongs in distributed Luau.
+
+CreateKeyWindow also accepts Heading, Description, ButtonText, Placeholder, IconSize and Timeout, plus the options above. Premium and Freemium each accept Title, Description, Providers and Customize. Their Customize callback receives the tab and provider controls. The top-level Customize callback receives the access window and key tab.

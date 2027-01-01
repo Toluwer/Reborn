@@ -1,12 +1,12 @@
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
+local reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 
-local Window = Reborn:CreateWindow({
+local window = reborn:CreateWindow({
     Title = "Mobile actions",
     Size = Vector2.new(620, 450),
     AutoScale = true,
 })
 
-local Main = Window:Tab("Actions", "home")
+local Main = window:Tab("Actions", "home")
 local Actions = Main:Section("On-screen buttons")
 local TurnCount = 0
 local TurnStatus = Actions:Paragraph("Turn presses: 0")

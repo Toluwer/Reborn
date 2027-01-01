@@ -5,7 +5,7 @@ local center = (diameter - cellSize) / 2
 local offsets = {}
 for y = -4, 4 do
     for x = -4, 4 do
-        local radiusSquared = x*x + y*y
+        local radiusSquared = x * x + y * y
         if radiusSquared > 0 and radiusSquared <= 19 then
             table.insert(offsets, Vector2.new(x, y))
         end
@@ -130,14 +130,18 @@ return function(ctx, sampler, source, data, accept)
 
     local function resize()
         local viewport = canvas.AbsoluteSize
-        if viewport.X <= 0 or viewport.Y <= 0 then return end
+        if viewport.X <= 0 or viewport.Y <= 0 then
+            return
+        end
         sample = sampler.project(data, source.Fit, viewport, ctx.theme.Surface)
         step = Vector2.new(2 / viewport.X, 2 / viewport.Y)
         paint(point)
     end
 
     local function move(input)
-        if not sample or canvas.AbsoluteSize.X <= 0 or canvas.AbsoluteSize.Y <= 0 then return end
+        if not sample or canvas.AbsoluteSize.X <= 0 or canvas.AbsoluteSize.Y <= 0 then
+            return
+        end
         local p = input.Position
         local relative = (Vector2.new(p.X, p.Y) - canvas.AbsolutePosition) / canvas.AbsoluteSize
         paint(Vector2.new(math.clamp(relative.X, 0, 1), math.clamp(relative.Y, 0, 1)))
@@ -145,12 +149,20 @@ return function(ctx, sampler, source, data, accept)
 
     canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     canvas.InputBegan:Connect(function(input)
-        if ctx.input.Begin(canvas, input, move) then move(input) end
+        if ctx.input.Begin(canvas, input, move) then
+            move(input)
+        end
     end)
-    canvas.Destroying:Connect(function() ctx.input.Cancel(canvas) end)
-    cancel.Activated:Connect(function() canvas:Destroy() end)
+    canvas.Destroying:Connect(function()
+        ctx.input.Cancel(canvas)
+    end)
+    cancel.Activated:Connect(function()
+        canvas:Destroy()
+    end)
     apply.Activated:Connect(function()
-        if picked then accept(ctx.colorToHex(picked)) end
+        if picked then
+            accept(ctx.colorToHex(picked))
+        end
     end)
     resize()
     return canvas

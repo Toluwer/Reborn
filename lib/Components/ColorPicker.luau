@@ -2,15 +2,15 @@ return function(ctx)
     local inputRouter = ctx.input
     local clamp = ctx.clamp
     local toWidth = ctx.toWidth
-    local New = ctx.New
+    local createInstance = ctx.New
     local corner = ctx.corner
     local tween = ctx.tween
     local measureText = ctx.measureText
     local colorToHex = ctx.colorToHex
     local hexToColor = ctx.hexToColor
     local theme = ctx.theme
-    local GEO = ctx.GEO
-    local F = ctx.F
+    local geometry = ctx.GEO
+    local fonts = ctx.F
     local closeAllPops = ctx.closeAllPops
     local registerPop = ctx.registerPop
     local unregisterPop = ctx.unregisterPop
@@ -23,24 +23,24 @@ return function(ctx)
 
     local function addColorPicker(section, cfg)
         cfg = cfg or {}
-        local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
-        local hexW = math.ceil(math.max(60, measureText(colorToHex(theme.Accent), 13, F.Mono) + 6))
-        local lbl = rowLabel(row, cfg.Text, hexW + 9 + GEO.Swatch + GEO.RowPad + GEO.ControlGap)
+        local row, face = makeRow(section, geometry.RowH, toWidth(cfg.Width, nil))
+        local hexW = math.ceil(math.max(60, measureText(colorToHex(theme.Accent), 13, fonts.Mono) + 6))
+        local lbl = rowLabel(row, cfg.Text, hexW + 9 + geometry.Swatch + geometry.RowPad + geometry.ControlGap)
 
-        local trigger = New("TextButton", {
+        local trigger = createInstance("TextButton", {
             AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-            Size = UDim2.new(0, hexW + 9 + GEO.Swatch, 0, GEO.Swatch),
+            Position = UDim2.new(1, -geometry.RowPad, 0.5, 0),
+            Size = UDim2.new(0, hexW + 9 + geometry.Swatch, 0, geometry.Swatch),
             BackgroundTransparency = 1,
             Text = "",
             AutoButtonColor = false,
             ZIndex = 5,
             Parent = row,
         })
-        local hexLbl = New("TextLabel", {
+        local hexLbl = createInstance("TextLabel", {
             Size = UDim2.new(0, hexW, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = F.Mono,
+            FontFace = fonts.Mono,
             TextSize = 13,
             TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -49,16 +49,16 @@ return function(ctx)
             ZIndex = 6,
             Parent = trigger,
         })
-        local swatch = New("Frame", {
+        local swatch = createInstance("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, 0, 0.5, 0),
-            Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
+            Size = UDim2.new(0, geometry.Swatch, 0, geometry.Swatch),
             BackgroundColor3 = theme.Accent,
             BorderSizePixel = 0,
             ZIndex = 6,
             Parent = trigger,
         })
-        corner(swatch, GEO.ControlRadius)
+        corner(swatch, geometry.ControlRadius)
         local function layoutTrigger()
             if cfg.Inline then
                 lbl.Visible, hexLbl.Visible = false, false
@@ -71,13 +71,14 @@ return function(ctx)
                 swatch.Size = UDim2.fromOffset(20, 20)
                 return
             end
-            local available = math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - GEO.RowPad * 2 - GEO.ControlGap)
-            local showHex = available >= (hexW + 9 + GEO.Swatch) * 2
-            local width = math.min(available, showHex and hexW + 9 + GEO.Swatch or GEO.Swatch)
-            trigger.Size = UDim2.fromOffset(width, GEO.Swatch)
-            trigger.Visible = width >= GEO.Swatch
+            local available =
+                math.max(0, row.AbsoluteSize.X / (ctx.state.scale or 1) - geometry.RowPad * 2 - geometry.ControlGap)
+            local showHex = available >= (hexW + 9 + geometry.Swatch) * 2
+            local width = math.min(available, showHex and hexW + 9 + geometry.Swatch or geometry.Swatch)
+            trigger.Size = UDim2.fromOffset(width, geometry.Swatch)
+            trigger.Visible = width >= geometry.Swatch
             hexLbl.Visible = showHex
-            lbl.Size = UDim2.new(1, -(GEO.RowPad * 2 + GEO.ControlGap + width), 0, 16)
+            lbl.Size = UDim2.new(1, -(geometry.RowPad * 2 + geometry.ControlGap + width), 0, 16)
         end
         if cfg.Inline then
             corner(trigger, 7)
@@ -88,12 +89,12 @@ return function(ctx)
         layoutTrigger()
 
         local extra = cfg.Transparency ~= nil and 22 or 0
-        local popH = extra + 22 + GEO.SVH + 10 + GEO.Swatch
-        local popW = GEO.PopW
-        local pop = New("Frame", {
+        local popH = extra + 22 + geometry.SVH + 10 + geometry.Swatch
+        local popW = geometry.PopW
+        local pop = createInstance("Frame", {
             ClipsDescendants = true,
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, -GEO.RowPad, 0, GEO.RowH + 6),
+            Position = UDim2.new(1, -geometry.RowPad, 0, geometry.RowH + 6),
             Size = UDim2.new(0, popW, 0, popH),
             BackgroundColor3 = Color3.fromRGB(43, 43, 43),
             BorderSizePixel = 0,
@@ -101,8 +102,8 @@ return function(ctx)
             ZIndex = 25,
             Parent = row,
         })
-        corner(pop, GEO.PopupRadius)
-        local popFace = New("Frame", {
+        corner(pop, geometry.PopupRadius)
+        local popFace = createInstance("Frame", {
             Position = UDim2.fromOffset(10, 10),
             Size = UDim2.new(1, -20, 1, -20),
             BackgroundTransparency = 1,
@@ -110,35 +111,35 @@ return function(ctx)
             Parent = pop,
         })
 
-        local sv = New("Frame", {
+        local sv = createInstance("Frame", {
             Name = "SaturationValue",
-            Size = UDim2.new(1, -(GEO.HueW + 10), 1, -GEO.Swatch - 10 - extra),
+            Size = UDim2.new(1, -(geometry.HueW + 10), 1, -geometry.Swatch - 10 - extra),
             Active = true,
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             Parent = popFace,
         })
         corner(sv, 8)
-        local svHue = New("Frame", {
+        local svHue = createInstance("Frame", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             Parent = sv,
         })
         corner(svHue, 8)
-        local svGrad = New("UIGradient", {
+        local svGrad = createInstance("UIGradient", {
             Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 0, 0)),
             Rotation = 0,
             Parent = svHue,
         })
-        local svDark = New("Frame", {
+        local svDark = createInstance("Frame", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             Parent = sv,
         })
         corner(svDark, 8)
-        New("UIGradient", {
+        createInstance("UIGradient", {
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 1),
                 NumberSequenceKeypoint.new(1, 0),
@@ -146,7 +147,7 @@ return function(ctx)
             Rotation = 90,
             Parent = svDark,
         })
-        local dot = New("Frame", {
+        local dot = createInstance("Frame", {
             Name = "Marker",
             AnchorPoint = Vector2.new(0.5, 0.5),
             Size = UDim2.fromOffset(16, 16),
@@ -156,7 +157,7 @@ return function(ctx)
             Parent = sv,
         })
         corner(dot, 8)
-        local dotFace = New("Frame", {
+        local dotFace = createInstance("Frame", {
             Position = UDim2.new(0, 2, 0, 2),
             Size = UDim2.new(1, -4, 1, -4),
             BackgroundColor3 = Color3.new(1, 1, 1),
@@ -164,20 +165,20 @@ return function(ctx)
             Parent = dot,
         })
         corner(dotFace, 6)
-        New("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Parent = dotFace })
+        createInstance("UIStroke", { Thickness = 1, Color = Color3.new(1, 1, 1), Parent = dotFace })
 
-        local hue = New("Frame", {
+        local hue = createInstance("Frame", {
             Name = "Hue",
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0, GEO.HueW, 1, -GEO.Swatch - 10 - extra),
+            Size = UDim2.new(0, geometry.HueW, 1, -geometry.Swatch - 10 - extra),
             Active = true,
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             Parent = popFace,
         })
         corner(hue, 7)
-        New("UIGradient", {
+        createInstance("UIGradient", {
             Color = ColorSequence.new({
                 ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
                 ColorSequenceKeypoint.new(1 / 6, Color3.fromRGB(255, 255, 0)),
@@ -190,18 +191,18 @@ return function(ctx)
             Rotation = 90,
             Parent = hue,
         })
-        local hdot = New("Frame", {
+        local hdot = createInstance("Frame", {
             Name = "Marker",
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0),
-            Size = UDim2.fromOffset(GEO.HueW + 4, 8),
+            Size = UDim2.fromOffset(geometry.HueW + 4, 8),
             BackgroundColor3 = Color3.new(0, 0, 0),
             BorderSizePixel = 0,
             ZIndex = 3,
             Parent = hue,
         })
         corner(hdot, 4)
-        local hdotFace = New("Frame", {
+        local hdotFace = createInstance("Frame", {
             Position = UDim2.new(0, 1, 0, 1),
             Size = UDim2.new(1, -2, 1, -2),
             BackgroundColor3 = Color3.new(1, 1, 1),
@@ -210,16 +211,16 @@ return function(ctx)
         })
         corner(hdotFace, 3)
 
-        local preview = New("Frame", {
+        local preview = createInstance("Frame", {
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(0, GEO.Swatch, 0, GEO.Swatch),
+            Size = UDim2.new(0, geometry.Swatch, 0, geometry.Swatch),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = popFace,
         })
         corner(preview, 6)
-        local previewFace = New("Frame", {
+        local previewFace = createInstance("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundColor3 = theme.Accent,
@@ -227,25 +228,25 @@ return function(ctx)
             Parent = preview,
         })
         corner(previewFace, 6)
-        New("TextLabel", {
+        createInstance("TextLabel", {
             AnchorPoint = Vector2.new(0, 1),
-            Position = UDim2.new(0, GEO.Swatch + 10, 1, 0),
-            Size = UDim2.new(0, 0, 0, GEO.Swatch),
+            Position = UDim2.new(0, geometry.Swatch + 10, 1, 0),
+            Size = UDim2.new(0, 0, 0, geometry.Swatch),
             BackgroundTransparency = 1,
-            FontFace = F.Mono,
+            FontFace = fonts.Mono,
             TextSize = 11,
             TextColor3 = theme:Slot("TextFaint"),
             TextXAlignment = Enum.TextXAlignment.Left,
             Text = "HEX",
             Parent = popFace,
         })
-        local hexVal = New("TextBox", {
+        local hexVal = createInstance("TextBox", {
             ClearTextOnFocus = false,
             AnchorPoint = Vector2.new(1, 1),
             Position = UDim2.fromScale(1, 1),
-            Size = UDim2.new(0, hexW, 0, GEO.Swatch),
+            Size = UDim2.new(0, hexW, 0, geometry.Swatch),
             BackgroundTransparency = 1,
-            FontFace = F.Mono,
+            FontFace = fonts.Mono,
             TextSize = 13,
             TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Right,
@@ -259,16 +260,22 @@ return function(ctx)
         local cp = { Hex = colorToHex(startColor), Transparency = clamp(ctx.finiteNumber(cfg.Transparency) or 0, 0, 1) }
         local alpha, indicator
         if extra > 0 then
-            alpha = New("Frame", {
+            alpha = createInstance("Frame", {
                 Name = "Transparency",
-                Position = UDim2.new(0, 0, 1, -GEO.Swatch - 22), Size = UDim2.new(1, 0, 0, 12),
-                Active = true, BorderSizePixel = 0, Parent = popFace,
+                Position = UDim2.new(0, 0, 1, -geometry.Swatch - 22),
+                Size = UDim2.new(1, 0, 0, 12),
+                Active = true,
+                BorderSizePixel = 0,
+                Parent = popFace,
             })
             corner(alpha, 5)
-            New("UIGradient", { Transparency = NumberSequence.new(0, 1), Parent = alpha })
-            indicator = New("Frame", {
-                BackgroundColor3 = theme.Text, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0),
-                Size = UDim2.fromOffset(3, 12), Parent = alpha,
+            createInstance("UIGradient", { Transparency = NumberSequence.new(0, 1), Parent = alpha })
+            indicator = createInstance("Frame", {
+                BackgroundColor3 = theme.Text,
+                BorderSizePixel = 0,
+                AnchorPoint = Vector2.new(0.5, 0),
+                Size = UDim2.fromOffset(3, 12),
+                Parent = alpha,
             })
         end
 
@@ -285,8 +292,12 @@ return function(ctx)
             dotFace.BackgroundColor3 = color
             swatch.BackgroundColor3 = color
             previewFace.BackgroundColor3 = color
-            if hexLbl.Text ~= hex then hexLbl.Text = hex end
-            if hexVal.Text ~= hex and not hexVal:IsFocused() then hexVal.Text = hex end
+            if hexLbl.Text ~= hex then
+                hexLbl.Text = hex
+            end
+            if hexVal.Text ~= hex and not hexVal:IsFocused() then
+                hexVal.Text = hex
+            end
             if alpha then
                 alpha.BackgroundColor3 = color
                 indicator.Position = UDim2.fromScale(cp.Transparency, 0)
@@ -295,13 +306,17 @@ return function(ctx)
             cp.Value = color
             cp.Hex = hex
             cp.Color = color
-            if fire and cfg.Callback then cfg.Callback(hex, color, cp.Transparency) end
+            if fire and cfg.Callback then
+                cfg.Callback(hex, color, cp.Transparency)
+            end
         end
 
         local open = false
         local function bindPad(el, apply)
             el.InputBegan:Connect(function(input)
-                if not open then return end
+                if not open then
+                    return
+                end
                 ctx.killTween(pop, "Position")
                 if inputRouter.Begin(row, input, apply) then
                     apply(input)
@@ -310,18 +325,26 @@ return function(ctx)
         end
         local function applySV(input)
             local r, sz = sv.AbsolutePosition, sv.AbsoluteSize
-            if sz.X < 1 or sz.Y < 1 then return end
+            if sz.X < 1 or sz.Y < 1 then
+                return
+            end
             local saturation = clamp((input.Position.X - r.X) / sz.X, 0, 1)
             local brightness = 1 - clamp((input.Position.Y - r.Y) / sz.Y, 0, 1)
-            if s == saturation and v == brightness then return end
+            if s == saturation and v == brightness then
+                return
+            end
             s, v = saturation, brightness
             render(true)
         end
         local function applyHue(input)
             local r, sz = hue.AbsolutePosition, hue.AbsoluteSize
-            if sz.Y < 1 then return end
+            if sz.Y < 1 then
+                return
+            end
             local hueValue = clamp((input.Position.Y - r.Y) / sz.Y, 0, 1)
-            if h == hueValue then return end
+            if h == hueValue then
+                return
+            end
             h = hueValue
             render(true)
         end
@@ -329,28 +352,39 @@ return function(ctx)
         bindPad(hue, applyHue)
         if alpha then
             bindPad(alpha, function(input)
-                cp:SetTransparency((input.Position.X - alpha.AbsolutePosition.X) / math.max(1, alpha.AbsoluteSize.X), true)
+                cp:SetTransparency(
+                    (input.Position.X - alpha.AbsolutePosition.X) / math.max(1, alpha.AbsoluteSize.X),
+                    true
+                )
             end)
         end
         hexVal.FocusLost:Connect(function(enter)
-            if enter then cp:Set(hexVal.Text, true) end
+            if enter then
+                cp:Set(hexVal.Text, true)
+            end
             hexVal.Text = cp.Hex
         end)
         preview.Active = true
         preview.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then cp:Copy()
-            elseif input.UserInputType == Enum.UserInputType.MouseButton2 then cp:Paste() end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                cp:Copy()
+            elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+                cp:Paste()
+            end
         end)
 
         local transition = 0
         local popFade = ctx.fade(pop)
         local direction = -1
         local function setOpen(o)
-            if open == o then return end
+            if open == o then
+                return
+            end
             open = o
             transition = transition + 1
             local generation = transition
-            local animate = ctx.state.motion ~= false and (not ctx.state.animations or ctx.state.animations.ColorPicker ~= false)
+            local animate = ctx.state.motion ~= false
+                and (not ctx.state.animations or ctx.state.animations.ColorPicker ~= false)
             if o then
                 closeAllPops(pop)
                 local x, y, cappedH, opensUp = mountPop(row, pop, popH, popW, true)
@@ -367,10 +401,19 @@ return function(ctx)
             else
                 inputRouter.Cancel(row)
                 unregisterPop(pop)
-                if not animate then pop.Visible = false return end
+                if not animate then
+                    pop.Visible = false
+                    return
+                end
                 local pos = pop.Position
                 pop.Interactable = false
-                tween(pop, 0.15, { Position = UDim2.new(0, pos.X.Offset, 0, pos.Y.Offset + direction * 4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                tween(
+                    pop,
+                    0.15,
+                    { Position = UDim2.new(0, pos.X.Offset, 0, pos.Y.Offset + direction * 4) },
+                    Enum.EasingStyle.Quad,
+                    Enum.EasingDirection.In
+                )
                 popFade.Play(1, 0.15, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, function()
                     if generation == transition and not open and pop.Parent then
                         pop.Visible = false
@@ -380,7 +423,9 @@ return function(ctx)
         end
         local disabled = false
         trigger.Activated:Connect(function()
-            if disabled then return end
+            if disabled then
+                return
+            end
             setOpen(not open)
         end)
         registerSearch(row, cfg.Text, section)
@@ -388,10 +433,16 @@ return function(ctx)
 
         function cp:Set(hex, fire)
             local color = hexToColor(hex)
-            if not color then return end
+            if not color then
+                return
+            end
             local hueValue, saturation, brightness = Color3.toHSV(color)
-            if saturation > 0 then h = hueValue end
-            if brightness > 0 then s = saturation end
+            if saturation > 0 then
+                h = hueValue
+            end
+            if brightness > 0 then
+                s = saturation
+            end
             v = brightness
             render(fire and true or false)
         end
@@ -400,8 +451,12 @@ return function(ctx)
             render(fire)
         end
         function cp:SetValueRGB(color, transparency)
-            if not hexToColor(color) then return end
-            if transparency ~= nil then self.Transparency = clamp(ctx.finiteNumber(transparency) or 0, 0, 1) end
+            if not hexToColor(color) then
+                return
+            end
+            if transparency ~= nil then
+                self.Transparency = clamp(ctx.finiteNumber(transparency) or 0, 0, 1)
+            end
             self:Set(color, true)
         end
         function cp:SetHSV(hueValue, saturation, brightness, fire)
@@ -411,12 +466,16 @@ return function(ctx)
             render(fire)
         end
         function cp:GetConfigValue()
-            if not alpha then return self.Hex end
+            if not alpha then
+                return self.Hex
+            end
             return { Hex = self.Hex, Transparency = self.Transparency }
         end
         function cp:SetConfigValue(data, fire)
             if type(data) == "table" then
-                if not hexToColor(data.Hex) then return end
+                if not hexToColor(data.Hex) then
+                    return
+                end
                 self:SetTransparency(data.Transparency)
                 data = data.Hex
             end
@@ -425,7 +484,9 @@ return function(ctx)
         function cp:Copy()
             ctx.state.clipColor = self:GetConfigValue()
             local copy = ctx.Media.Runtime("setclipboard")
-            if copy then pcall(copy, self.Hex) end
+            if copy then
+                pcall(copy, self.Hex)
+            end
             return self.Hex
         end
         function cp:Paste(value)
@@ -441,9 +502,15 @@ return function(ctx)
             end
         end
         if cfg.Resizable then
-            local handle = New("TextButton", {
-                AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(12, 12),
-                BackgroundTransparency = 1, TextColor3 = theme.TextMuted, Text = utf8.char(8599), TextSize = 11, Parent = pop,
+            local handle = createInstance("TextButton", {
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, 0, 0, 0),
+                Size = UDim2.fromOffset(12, 12),
+                BackgroundTransparency = 1,
+                TextColor3 = theme.TextMuted,
+                Text = utf8.char(8599),
+                TextSize = 11,
+                Parent = pop,
             })
             handle.InputBegan:Connect(function(input)
                 local origin, width, height = input.Position, popW, popH
@@ -453,26 +520,38 @@ return function(ctx)
                 end)
             end)
         end
-        function cp:Open() if not disabled then setOpen(true) end end
-        function cp:Close() setOpen(false) end
+        function cp:Open()
+            if not disabled then
+                setOpen(true)
+            end
+        end
+        function cp:Close()
+            setOpen(false)
+        end
         local function setEnabled(v)
             disabled = not v
             setRowDim(row, face, disabled)
-            if disabled and open then setOpen(false) end
+            if disabled and open then
+                setOpen(false)
+            end
             lbl.TextTransparency = disabled and 0.5 or 0
             hexLbl.TextTransparency = disabled and 0.5 or 0
             swatch.BackgroundTransparency = disabled and 0.45 or cp.Transparency
         end
         finishElement("ColorPicker", cp, cfg, row, { trigger }, pop, setEnabled)
         function cp:SetValue(value, amount)
-            if type(amount) == "number" then self.Transparency = clamp(amount, 0, 1) end
+            if type(amount) == "number" then
+                self.Transparency = clamp(amount, 0, 1)
+            end
             if type(value) == "table" then
                 self:SetHSV(value[1], value[2], value[3], amount ~= false)
             else
                 self:Set(value, amount ~= false)
             end
         end
-        function cp:SetHSVFromRGB(value) self:Set(value, false) end
+        function cp:SetHSVFromRGB(value)
+            self:Set(value, false)
+        end
         return cp
     end
 

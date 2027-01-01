@@ -1,8 +1,8 @@
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
+local reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 
 local StaticBackground = "Yosemite"
 
-local Window = Reborn:CreateWindow({
+local window = reborn:CreateWindow({
     Title = "Background demonstration",
     Size = Vector2.new(620, 450),
     AutoScale = true,
@@ -14,7 +14,7 @@ local Window = Reborn:CreateWindow({
     },
 })
 
-local Appearance = Window:Tab("Appearance", "image")
+local Appearance = window:Tab("Appearance", "image")
 Appearance:SetColumns(2)
 
 local Library = Appearance:Section("Background library")
@@ -70,7 +70,7 @@ Effects:Button("Remove background", function()
     Status:Set("Background cleared.")
 end)
 
-local WidgetDemo = Window:Tab("Widget example", "panels-top-left")
+local WidgetDemo = window:Tab("Widget example", "panels-top-left")
 local WidgetSection = WidgetDemo:Section("Independent background")
 local DemoWidget
 
@@ -79,7 +79,7 @@ WidgetSection:Button("Open background widget", function()
         DemoWidget:Destroy()
         DemoWidget = nil
     end
-    local Widget = Reborn:CreateWidget({
+    local widget = reborn:CreateWidget({
         Title = "Background preview",
         Width = 290,
         Background = {
@@ -88,16 +88,18 @@ WidgetSection:Button("Open background widget", function()
             Fit = "Crop",
         },
     })
-    DemoWidget = Widget
-    Widget:Background({
+    DemoWidget = widget
+    widget:Background({
         Text = "Widget background",
         Source = StaticBackground,
         AllowUserChange = true,
         Dim = 0.25,
     })
-    Widget:Button("Close widget", function()
-        Widget:Destroy()
-        if DemoWidget == Widget then DemoWidget = nil end
+    widget:Button("Close widget", function()
+        widget:Destroy()
+        if DemoWidget == widget then
+            DemoWidget = nil
+        end
     end)
 end)
 

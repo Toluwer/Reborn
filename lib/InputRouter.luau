@@ -11,14 +11,20 @@ return function(UserInputService, connect)
     end
 
     local function cancel(owner)
-        if not capture or (owner and capture.owner ~= owner) then return end
+        if not capture or (owner and capture.owner ~= owner) then
+            return
+        end
         local previous = capture
         capture = nil
-        if previous.finished then previous.finished() end
+        if previous.finished then
+            previous.finished()
+        end
     end
 
     local function begin(owner, input, moved, finished)
-        if not isPointer(input) or capture then return false end
+        if not isPointer(input) or capture then
+            return false
+        end
         capture = {
             owner = owner,
             input = input,
@@ -39,15 +45,21 @@ return function(UserInputService, connect)
 
     connect(UserInputService.InputBegan, function(input, processed)
         for _, callback in ipairs(beganHandlers) do
-            if callback(input, processed) == true then break end
+            if callback(input, processed) == true then
+                break
+            end
         end
     end)
 
     connect(UserInputService.InputChanged, function(input)
         local current = capture
-        if not current then return end
+        if not current then
+            return
+        end
         if current.mouse then
-            if input.UserInputType ~= mouseMovement then return end
+            if input.UserInputType ~= mouseMovement then
+                return
+            end
         elseif input ~= current.input then
             return
         end

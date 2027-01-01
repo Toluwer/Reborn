@@ -1,4 +1,4 @@
-return function(ctx, Theme, sampler, openLens)
+return function(ctx, themeModule, sampler, openLens)
     local host, theme = ctx.backgroundHost, ctx.theme
     local function source()
         return ctx.background.Snapshot and ctx.background:Snapshot()
@@ -10,7 +10,7 @@ return function(ctx, Theme, sampler, openLens)
         local menu, button, lens
         local fallback = theme.Preset or ctx.colorToHex(theme.Root)
         local current = fallback
-        local custom = not Theme.Presets[fallback] and fallback or nil
+        local custom = not themeModule.Presets[fallback] and fallback or nil
         local request, failed, destroyed
 
         local function cancel()
@@ -24,9 +24,13 @@ return function(ctx, Theme, sampler, openLens)
         local function refresh()
             local snapshot = source()
             local ready = snapshot ~= nil and snapshot ~= failed
-            local choices = table.clone(Theme.Names)
-            if ready then table.insert(choices, 1, "Auto") end
-            if custom then table.insert(choices, custom) end
+            local choices = table.clone(themeModule.Names)
+            if ready then
+                table.insert(choices, 1, "Auto")
+            end
+            if custom then
+                table.insert(choices, custom)
+            end
             menu:SetOptions(choices)
             menu:Set(current == "Auto" and not ready and fallback or current)
             button:SetEnabled(ready and not request)
@@ -43,7 +47,9 @@ return function(ctx, Theme, sampler, openLens)
             cancel()
             local snapshot = source()
             if not snapshot or snapshot == failed then
-                if current == "Auto" then theme:Set(fallback) end
+                if current == "Auto" then
+                    theme:Set(fallback)
+                end
                 refresh()
                 return
             end
@@ -53,7 +59,9 @@ return function(ctx, Theme, sampler, openLens)
             refresh()
             task.spawn(function()
                 local ok, pixels = pcall(sampler.read, ctx, snapshot)
-                if request ~= ticket or source() ~= snapshot then return end
+                if request ~= ticket or source() ~= snapshot then
+                    return
+                end
                 request = nil
                 if ok and pixels then
                     if manual then
@@ -63,31 +71,47 @@ return function(ctx, Theme, sampler, openLens)
                     else
                         local sample = sampler.project(pixels, snapshot.Fit, host.AbsoluteSize, theme.Surface)
                         local color = sampler.dominant(sample)
-                        if color then theme:Set(color) else failed = snapshot end
+                        if color then
+                            theme:Set(color)
+                        else
+                            failed = snapshot
+                        end
                     end
                 else
                     failed = snapshot
                 end
-                if failed and current == "Auto" then theme:Set(fallback) end
+                if failed and current == "Auto" then
+                    theme:Set(fallback)
+                end
                 refresh()
             end)
         end
 
         function picker:Set(value, fire)
-            if destroyed or type(value) ~= "string" then return false end
+            if destroyed or type(value) ~= "string" then
+                return false
+            end
             if value == "Auto" then
-                if fire and (not source() or source() == failed) then return false end
+                if fire and (not source() or source() == failed) then
+                    return false
+                end
                 current = value
                 sampleBackground(false)
             else
-                if not Theme.Presets[value] and not value:match("^#%x%x%x%x%x%x$") then return false end
+                if not themeModule.Presets[value] and not value:match("^#%x%x%x%x%x%x$") then
+                    return false
+                end
                 cancel()
-                if not Theme.Presets[value] then custom = value end
+                if not themeModule.Presets[value] then
+                    custom = value
+                end
                 current, fallback = value, value
                 theme:Set(value)
                 refresh()
             end
-            if fire and cfg.Callback then cfg.Callback(value) end
+            if fire and cfg.Callback then
+                cfg.Callback(value)
+            end
             return true
         end
 
@@ -96,33 +120,47 @@ return function(ctx, Theme, sampler, openLens)
         end
 
         function picker:Pick()
-            if not destroyed and source() then sampleBackground(true) end
+            if not destroyed and source() then
+                sampleBackground(true)
+            end
         end
 
         menu = ctx.addDropdown(section, {
             Text = cfg.Text or "Theme",
-            Options = Theme.Names,
+            Options = themeModule.Names,
             Value = current,
-            Swatches = Theme.Presets,
-            Callback = function(value) picker:Set(value, true) end,
+            Swatches = themeModule.Presets,
+            Callback = function(value)
+                picker:Set(value, true)
+            end,
         })
         button = ctx.addButton(section, {
             Text = "Pick color",
-            Callback = function() picker:Pick() end,
+            Callback = function()
+                picker:Pick()
+            end,
         })
 
         if theme.Watch then
             theme:Watch(button.Button, function()
-                if destroyed or current == "Auto" then return end
+                if destroyed or current == "Auto" then
+                    return
+                end
                 local value = theme.Preset or ctx.colorToHex(theme.Root)
-                if value == current then return end
+                if value == current then
+                    return
+                end
                 current, fallback = value, value
-                if not Theme.Presets[value] then custom = value end
+                if not themeModule.Presets[value] then
+                    custom = value
+                end
                 refresh()
             end)
         end
         local connection = host:GetAttributeChangedSignal("HasBackground"):Connect(function()
-            if destroyed then return end
+            if destroyed then
+                return
+            end
             failed = nil
             if current == "Auto" then
                 sampleBackground(false)
@@ -139,13 +177,17 @@ return function(ctx, Theme, sampler, openLens)
         end
 
         function picker:Destroy()
-            if destroyed then return end
+            if destroyed then
+                return
+            end
             cleanup()
             menu:Destroy()
             button:Destroy()
         end
         button.Button.Destroying:Once(cleanup)
-        if not picker:Set(cfg.Value) then picker:Set(fallback) end
+        if not picker:Set(cfg.Value) then
+            picker:Set(fallback)
+        end
         return picker
     end
 end

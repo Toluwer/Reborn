@@ -1,4 +1,4 @@
-# Reborn 0.15.3
+# Reborn
 
 [Quick start](../README.md#quick-start) | [Examples](../examples/README.md) | [Source](../lib)
 
@@ -8,12 +8,12 @@ Run the loader once at the top of your script. Your executor needs `game:HttpGet
 
 ```luau
 local url = "https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"
-local Reborn = loadstring(game:HttpGet(url))()
+local reborn = loadstring(game:HttpGet(url))()
 ```
 
-The URL tracks `main`. To pin a build, replace `main` with the full commit hash you tested. If your executor caches an older build, append `"?t=" .. DateTime.now().UnixTimestampMillis` to the URL. Check `Reborn.Version` after loading.
+The URL tracks `main`. To pin a build, replace `main` with the full commit hash you tested. If your executor caches an older build, append `"?t=" .. DateTime.now().UnixTimestampMillis` to the URL. Check `reborn.Version` after loading.
 
-Reborn loads Lucide icons automatically. For a custom icon provider, call `Reborn:SetIconModule(provider)` before creating a window. The provider must expose `GetAsset`.
+Reborn loads Lucide icons automatically. For a custom icon provider, call `reborn:SetIconModule(provider)` before creating a window. The provider must expose `GetAsset`.
 
 ## Guides
 
@@ -21,6 +21,9 @@ Reborn loads Lucide icons automatically. For a custom icon provider, call `Rebor
 | --- | --- |
 | [Windows](windows.md) | Device selection, tabs, columns, search and dialogs |
 | [Controls](components.md) | Values, callbacks, dropdowns, shortcuts and dependencies |
+| [Control options](control-options.md) | Types, defaults and callbacks for every control |
+| [API reference](api.md) | Library, window, tab, section and control methods |
+| [Panels](panels.md) | Floating panels, dialogs, loading screens, notifications and cursor |
 | [Profiles](configuration.md) | Saving, restoring, autoload and JSON |
 | [Appearance](appearance.md) | Themes, color selection, backgrounds and video import |
 | [Widgets](widgets.md) | Floating controls, visibility and cleanup |
@@ -39,4 +42,4 @@ Reborn loads Lucide icons automatically. For a custom icon provider, call `Rebor
 
 ## Reading the examples
 
-Each guide starts with `Reborn` already loaded. Run the snippets on a page in order unless the text gives an alternative. Use `window:Destroy()` to remove one window or `Reborn:Unload()` to remove every window and widget created by that library instance.
+Each guide starts with `reborn` already loaded. Run the snippets on a page in order unless the text gives an alternative. Use `window:Destroy()` to remove one window or `reborn:Unload()` to remove every window and widget created by that library instance.

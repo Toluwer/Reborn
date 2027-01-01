@@ -14,6 +14,8 @@ Run any of these files directly in your executor. Each loads Reborn from `main`.
 
 ## Start after verification
 
-[key.luau](key.luau) returns a function that takes `Reborn` and a table with `Title`, `Providers`, `Start` and either `Endpoint` or `Verify`. Reborn calls `Start(window, session)` only after the key passes.
+[key.luau](key.luau) returns a function that takes `reborn` and a table with `Title`, `Providers`, `Start` and either `Endpoint` or `Verify`. Reborn calls `Start(window, session)` only after the key passes.
 
 [Configure the verifier](../docs/key-system.md#verification)
+
+[Control options](../docs/control-options.md) | [API reference](../docs/api.md) | [Panels](../docs/panels.md)

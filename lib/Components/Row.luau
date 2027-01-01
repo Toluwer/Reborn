@@ -1,22 +1,23 @@
 return function(ctx)
     local rnd = ctx.rnd
-    local New = ctx.New
-    local GEO = ctx.GEO
+    local createInstance = ctx.New
+    local geometry = ctx.GEO
     local finishElement = ctx.finishElement
-
 
     local function addRowContainer(section, cfg)
         cfg = cfg or {}
-        local gap = tonumber(cfg.Gap) or GEO.GridGap
-        if gap ~= gap or math.abs(gap) == math.huge then gap = GEO.GridGap end
+        local gap = tonumber(cfg.Gap) or geometry.GridGap
+        if gap ~= gap or math.abs(gap) == math.huge then
+            gap = geometry.GridGap
+        end
         gap = math.max(0, gap)
-        local container = New("Frame", {
-            Size = UDim2.new(1, 0, 0, GEO.RowH),
+        local container = createInstance("Frame", {
+            Size = UDim2.new(1, 0, 0, geometry.RowH),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Parent = section.Rows,
         })
-        New("UIListLayout", {
+        createInstance("UIListLayout", {
             Padding = UDim.new(0, gap),
             SortOrder = Enum.SortOrder.LayoutOrder,
             FillDirection = Enum.FillDirection.Horizontal,
@@ -33,7 +34,9 @@ return function(ctx)
         }
         local function layoutCells()
             local count = #r._cells
-            if count == 0 then return end
+            if count == 0 then
+                return
+            end
             local flexible = 0
             local fixedScale, fixedOffset = 0, 0
             for _, cell in ipairs(r._cells) do
@@ -67,10 +70,16 @@ return function(ctx)
             table.insert(r._cells, cell)
             cell.frame.Destroying:Connect(function()
                 local index = table.find(r._cells, cell)
-                if index then table.remove(r._cells, index) end
+                if index then
+                    table.remove(r._cells, index)
+                end
                 index = table.find(r._children, el)
-                if index then table.remove(r._children, index) end
-                if container.Parent then layoutCells() end
+                if index then
+                    table.remove(r._children, index)
+                end
+                if container.Parent then
+                    layoutCells()
+                end
             end)
             layoutCells()
         end

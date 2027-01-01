@@ -3,7 +3,9 @@ return function(TweenService)
 
     local function detachTween(registry, animation)
         for property, current in pairs(registry) do
-            if current == animation then registry[property] = nil end
+            if current == animation then
+                registry[property] = nil
+            end
         end
     end
 
@@ -12,18 +14,20 @@ return function(TweenService)
         local conflicts = {}
         for property in pairs(properties) do
             local previous = registry[property]
-            if previous then conflicts[previous] = true end
+            if previous then
+                conflicts[previous] = true
+            end
         end
         for previous in pairs(conflicts) do
             detachTween(registry, previous)
             previous:Cancel()
         end
 
-        local animation = TweenService:Create(instance, TweenInfo.new(
-            duration,
-            style or Enum.EasingStyle.Quad,
-            direction or Enum.EasingDirection.Out
-        ), properties)
+        local animation = TweenService:Create(
+            instance,
+            TweenInfo.new(duration, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out),
+            properties
+        )
 
         liveTweens[instance] = registry
         for property in pairs(properties) do
@@ -42,9 +46,13 @@ return function(TweenService)
 
     local function killTween(instance, property)
         local registry = liveTweens[instance]
-        if not registry then return end
+        if not registry then
+            return
+        end
         local animation = registry[property]
-        if not animation then return end
+        if not animation then
+            return
+        end
 
         detachTween(registry, animation)
         animation:Cancel()
@@ -58,9 +66,13 @@ return function(TweenService)
             callback()
             return
         end
-        if animation.PlaybackState == Enum.PlaybackState.Cancelled then return end
+        if animation.PlaybackState == Enum.PlaybackState.Cancelled then
+            return
+        end
         animation.Completed:Once(function(playback)
-            if playback == Enum.PlaybackState.Completed then callback() end
+            if playback == Enum.PlaybackState.Completed then
+                callback()
+            end
         end)
     end
 

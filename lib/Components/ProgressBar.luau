@@ -1,11 +1,11 @@
 return function(ctx)
-    local New = ctx.New
+    local createInstance = ctx.New
     local finiteNumber = ctx.finiteNumber
     local corner = ctx.corner
     local tween = ctx.tween
     local killTween = ctx.killTween
     local theme = ctx.theme
-    local GEO = ctx.GEO
+    local geometry = ctx.GEO
 
     local function addProgressBar(section, cfg)
         cfg = cfg or {}
@@ -13,19 +13,19 @@ return function(ctx)
         local value = math.clamp(finiteNumber(cfg.Value) or min, min, max)
         local showValue = cfg.ShowValue ~= false
         local duration = math.clamp(finiteNumber(cfg.Duration) or 0.20, 0, 2)
-        local row, face = ctx.makeRow(section, GEO.ProgressH, ctx.toWidth(cfg.Width, nil))
+        local row, face = ctx.makeRow(section, geometry.ProgressH, ctx.toWidth(cfg.Width, nil))
         local label, display = ctx.meterHeader(row, cfg.Text, showValue and 0.28 or 0)
-        local track = New("Frame", {
+        local track = createInstance("Frame", {
             AnchorPoint = Vector2.new(0, 1),
-            Position = UDim2.new(0, GEO.RowPad, 1, -GEO.RowPad - 1),
-            Size = UDim2.new(1, -GEO.RowPad * 2, 0, 6),
+            Position = UDim2.new(0, geometry.RowPad, 1, -geometry.RowPad - 1),
+            Size = UDim2.new(1, -geometry.RowPad * 2, 0, 6),
             BackgroundColor3 = theme:Slot("LineStrong"),
             BorderSizePixel = 0,
             ClipsDescendants = true,
             Parent = row,
         })
         corner(track, 3)
-        local fill = New("Frame", {
+        local fill = createInstance("Frame", {
             Size = UDim2.new(0, 0, 1, 0),
             BorderSizePixel = 0,
             Parent = track,
@@ -49,7 +49,9 @@ return function(ctx)
             if showValue then
                 if type(cfg.Format) == "function" then
                     local ok, text = pcall(cfg.Format, value, fraction)
-                    if destroyed then return end
+                    if destroyed then
+                        return
+                    end
                     display.Text = ok and tostring(text) or ctx.fmtNum(value)
                 elseif cfg.Suffix ~= nil then
                     display.Text = ctx.fmtNum(value) .. tostring(cfg.Suffix)
@@ -67,19 +69,29 @@ return function(ctx)
         end
 
         function bar:Set(nextValue, animate)
-            if destroyed then return end
+            if destroyed then
+                return
+            end
             nextValue = finiteNumber(nextValue)
-            if nextValue == nil then return end
+            if nextValue == nil then
+                return
+            end
             nextValue = math.clamp(nextValue, min, max)
-            if value == nextValue and animate ~= false then return end
+            if value == nextValue and animate ~= false then
+                return
+            end
             value = nextValue
             render(animate ~= false)
         end
 
         function bar:SetRange(mn, mx)
-            if destroyed then return false end
+            if destroyed then
+                return false
+            end
             mn, mx = ctx.meterRange(mn, mx)
-            if not mn then return false end
+            if not mn then
+                return false
+            end
             min, max = mn, mx
             value = math.clamp(value, min, max)
             render(false)
@@ -87,13 +99,17 @@ return function(ctx)
         end
 
         function bar:SetText(text)
-            if destroyed then return end
+            if destroyed then
+                return
+            end
             label.Text = tostring(text or "")
             ctx.registerSearch(row, label.Text, section)
         end
 
         function bar:SetColor(color)
-            if destroyed or typeof(color) ~= "Color3" then return end
+            if destroyed or typeof(color) ~= "Color3" then
+                return
+            end
             if unbind then
                 unbind()
                 unbind = nil

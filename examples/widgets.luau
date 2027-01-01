@@ -1,6 +1,6 @@
-local Reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
+local reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 
-local Controls = Reborn:CreateWidget({
+local Controls = reborn:CreateWidget({
     Title = "Controls",
     Id = "example-controls",
     Width = 280,
@@ -51,6 +51,8 @@ Controls:Keybind({
     Text = "Collapse",
     Value = "K",
     Callback = function(_, _, processed)
-        if not processed then Controls:ToggleCollapsed() end
+        if not processed then
+            Controls:ToggleCollapsed()
+        end
     end,
 })

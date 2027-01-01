@@ -1,19 +1,19 @@
 return function(ctx)
-    local New = ctx.New
+    local createInstance = ctx.New
     local padding = ctx.padding
     local theme = ctx.theme
-    local F = ctx.F
-    local GEO = ctx.GEO
+    local fonts = ctx.F
+    local geometry = ctx.GEO
     local registerSearch = ctx.registerSearch
     local finishElement = ctx.finishElement
 
     local function addParagraph(section, cfg)
         cfg = cfg or {}
-        local lbl = New("TextLabel", {
+        local lbl = createInstance("TextLabel", {
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             BackgroundTransparency = 1,
-            FontFace = F.Regular,
+            FontFace = fonts.Regular,
             TextSize = cfg.Size or 14,
             RichText = cfg.RichText == true,
             LineHeight = 1.2,
@@ -24,7 +24,7 @@ return function(ctx)
             Text = tostring(cfg.Text or ""),
             Parent = section.Rows,
         })
-        padding(lbl, 5, GEO.RowPad, 5, GEO.RowPad)
+        padding(lbl, 5, geometry.RowPad, 5, geometry.RowPad)
         registerSearch(lbl, cfg.Text, section)
         local p = { Label = lbl }
         function p:Set(text)

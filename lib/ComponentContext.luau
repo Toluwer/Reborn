@@ -1,10 +1,10 @@
-return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifecycle, popovers, backgroundHost)
-    local F = Theme.Fonts
-    local GEO = Theme.Geometry
-    local New = Core.New
-    local corner = Core.corner
-    local tween = Core.tween
-    local killTween = Core.killTween
+return function(core, themeModule, icons, components, state, theme, inputRouter, lifecycle, popovers, backgroundHost)
+    local fonts = themeModule.Fonts
+    local geometry = themeModule.Geometry
+    local createInstance = core.New
+    local corner = core.corner
+    local tween = core.tween
+    local killTween = core.killTween
     local closeAllPops = popovers.CloseAll
 
     local rowStates = setmetatable({}, { __mode = "k" })
@@ -22,38 +22,48 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
 
     local function setRowDim(row, face, disabled)
         local rowState = rowStates[row]
-        if not rowState then return end
+        if not rowState then
+            return
+        end
         rowState.disabled = disabled
         renderRow(face, rowState, true)
     end
 
     local function makeRow(section, h, w)
-        local row = New("Frame", {
+        local row = createInstance("Frame", {
             Size = w and UDim2.new(w.Scale, w.Offset, 0, h) or UDim2.new(1, 0, 0, h),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 1,
             Parent = section.Rows,
         })
-        local face = New("Frame", {
+        local face = createInstance("Frame", {
             Position = UDim2.new(0, 0, 0, 0),
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundColor3 = theme:Slot("Overlay"),
             BorderSizePixel = 0,
             Parent = row,
         })
-        corner(face, GEO.RowRadius)
+        corner(face, geometry.RowRadius)
         local rowState = { hovered = false, disabled = false, inline = section.Inline, face = face }
-        if section.Inline then face.BackgroundTransparency = 1 end
+        if section.Inline then
+            face.BackgroundTransparency = 1
+        end
         rowStates[row] = rowState
-        if section.Inline then return row, face end
+        if section.Inline then
+            return row, face
+        end
         row.MouseEnter:Connect(function()
-            if rowState.still then return end
+            if rowState.still then
+                return
+            end
             rowState.hovered = true
             renderRow(face, rowState, false)
         end)
         row.MouseLeave:Connect(function()
-            if rowState.still then return end
+            if rowState.still then
+                return
+            end
             rowState.hovered = false
             renderRow(face, rowState, false)
         end)
@@ -67,13 +77,13 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     end
 
     local function rowLabel(row, text, clear)
-        local lbl = New("TextLabel", {
+        local lbl = createInstance("TextLabel", {
             Name = "RowLabel",
             AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, GEO.RowPad, 0.5, 0),
-            Size = UDim2.new(1, -(GEO.RowPad + (clear or 60)), 0, 16),
+            Position = UDim2.new(0, geometry.RowPad, 0.5, 0),
+            Size = UDim2.new(1, -(geometry.RowPad + (clear or 60)), 0, 16),
             BackgroundTransparency = 1,
-            FontFace = F.Medium,
+            FontFace = fonts.Medium,
             TextSize = 14,
             TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -86,7 +96,7 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     end
 
     local function overlayBtn(row)
-        return New("TextButton", {
+        return createInstance("TextButton", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
             Text = "",
@@ -97,18 +107,22 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     end
 
     local function meterRange(minimum, maximum)
-        local low, high = Core.finiteNumber(minimum), Core.finiteNumber(maximum)
-        if low and high and high > low and Core.finiteNumber(high - low) then
+        local low, high = core.finiteNumber(minimum), core.finiteNumber(maximum)
+        if low and high and high > low and core.finiteNumber(high - low) then
             return low, high
         end
         return nil, nil
     end
 
     local function initialRange(cfg, isSlider)
-        local low = Core.finiteNumber(cfg.Min) or 0
-        local high = Core.finiteNumber(cfg.Max) or 100
-        if isSlider and high <= low then high = low + 1 end
-        if not meterRange(low, high) then return 0, 100 end
+        local low = core.finiteNumber(cfg.Min) or 0
+        local high = core.finiteNumber(cfg.Max) or 100
+        if isSlider and high <= low then
+            high = low + 1
+        end
+        if not meterRange(low, high) then
+            return 0, 100
+        end
         return low, high
     end
 
@@ -122,17 +136,17 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
     end
 
     local function meterHeader(row, text, valueWidth)
-        local top = New("Frame", {
-            Position = UDim2.fromOffset(GEO.RowPad, GEO.MeterPadTop),
-            Size = UDim2.new(1, -GEO.RowPad * 2, 0, GEO.MeterLabelH),
+        local top = createInstance("Frame", {
+            Position = UDim2.fromOffset(geometry.RowPad, geometry.MeterPadTop),
+            Size = UDim2.new(1, -geometry.RowPad * 2, 0, geometry.MeterLabelH),
             BackgroundTransparency = 1,
             Parent = row,
         })
-        local label = New("TextLabel", {
+        local label = createInstance("TextLabel", {
             Name = "RowLabel",
-            Size = UDim2.new(1 - valueWidth, valueWidth > 0 and -GEO.MeterValueGap or 0, 1, 0),
+            Size = UDim2.new(1 - valueWidth, valueWidth > 0 and -geometry.MeterValueGap or 0, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = F.Medium,
+            FontFace = fonts.Medium,
             TextSize = 14,
             TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -140,12 +154,12 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
             Text = tostring(text or ""),
             Parent = top,
         })
-        local display = New("TextLabel", {
+        local display = createInstance("TextLabel", {
             AnchorPoint = Vector2.new(1, 0),
             Position = UDim2.new(1, 0, 0, 0),
             Size = UDim2.new(valueWidth, 0, 1, 0),
             BackgroundTransparency = 1,
-            FontFace = F.Medium,
+            FontFace = fonts.Medium,
             TextSize = 13,
             TextColor3 = theme:Slot("TextMuted"),
             TextXAlignment = Enum.TextXAlignment.Right,
@@ -159,10 +173,13 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
 
     local function dividerLines(parent, label, left, right)
         local function line(name, anchor)
-            return New("Frame", {
-                Name = name, AnchorPoint = Vector2.new(anchor, 0.5),
-                BackgroundColor3 = theme:Slot("LineStrong"), BorderSizePixel = 0,
-                Visible = false, Parent = parent,
+            return createInstance("Frame", {
+                Name = name,
+                AnchorPoint = Vector2.new(anchor, 0.5),
+                BackgroundColor3 = theme:Slot("LineStrong"),
+                BorderSizePixel = 0,
+                Visible = false,
+                Parent = parent,
             })
         end
         local first = line("Rule", 1)
@@ -204,73 +221,75 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         meterRange = meterRange,
         initialRange = initialRange,
         dimMeter = dimMeter,
-        F = F,
-        GEO = GEO,
+        F = fonts,
+        GEO = geometry,
         backgroundHost = backgroundHost,
-        Media = Components.Media,
-        decodeGIF = Components.GifDecoder.Decode,
-        decodeImage = Components.ImageDecoder.Decode,
-        MOUSE_NAMES = Core.MOUSE_NAMES,
-        New = New,
-        TweenService = Core.TweenService,
-        UserInputService = Core.UserInputService,
+        Media = components.Media,
+        decodeGIF = components.GifDecoder.Decode,
+        decodeImage = components.ImageDecoder.Decode,
+        MOUSE_NAMES = core.MOUSE_NAMES,
+        New = createInstance,
+        TweenService = core.TweenService,
+        UserInputService = core.UserInputService,
         input = inputRouter,
-        clamp = Core.clamp,
+        clamp = core.clamp,
         closeAllPops = closeAllPops,
-        colorToHex = Core.colorToHex,
+        colorToHex = core.colorToHex,
         connect = lifecycle.Connect,
         corner = corner,
-        finiteNumber = Core.finiteNumber,
+        finiteNumber = core.finiteNumber,
         finishElement = lifecycle.Finish,
-        fmtNum = Core.fmtNum,
-        hexToColor = Core.hexToColor,
-        icon = Icons.Create,
+        fmtNum = core.fmtNum,
+        hexToColor = core.hexToColor,
+        icon = icons.Create,
         killTween = killTween,
-        completed = Core.completed,
-        fade = Core.fade,
-        list = Core.list,
+        completed = core.completed,
+        fade = core.fade,
+        list = core.list,
         makeRow = makeRow,
         disableRowHover = function(row)
             local style = rowStates[row]
-            if not style then return end
+            if not style then
+                return
+            end
             style.still = true
             renderRow(style.face, style, true)
         end,
-        measureText = Core.measureText,
+        measureText = core.measureText,
         mountPop = popovers.Mount,
-        nextOrder = Core.nextOrder,
-        normCfg = Core.normCfg,
+        nextOrder = core.nextOrder,
+        normCfg = core.normCfg,
         overlayBtn = overlayBtn,
-        padding = Core.padding,
+        padding = core.padding,
         registerPop = popovers.Register,
         registerSearch = lifecycle.RegisterSearch,
-        rnd = Core.rnd,
+        rnd = core.rnd,
         rowLabel = rowLabel,
         setRowDim = setRowDim,
         state = state,
         theme = theme,
-        themeModule = Theme,
-        foreground = Theme.Foreground,
-        toWidth = Core.toWidth,
+        themeModule = themeModule,
+        foreground = themeModule.Foreground,
+        toWidth = core.toWidth,
         tween = tween,
         unregisterPop = popovers.Unregister,
     }
 
-    context.addToggle = Components.Toggle(context)
-    context.addSlider = Components.Slider(context)
-    context.addProgressBar = Components.ProgressBar(context)
-    context.addDropdown = Components.Dropdown(context, Components.DropdownModel, Components.DropdownRows)
-    context.addKeybind = Components.Keybind(context)
-    context.addColorPicker = Components.ColorPicker(context)
-    context.addInput = Components.Input(context)
-    context.addButton = Components.Button(context)
-    context.addParagraph = Components.Paragraph(context)
-    context.addImage = Components.Image(context)
-    context.addRowContainer = Components.Row(context)
+    context.addToggle = components.Toggle(context)
+    context.addSlider = components.Slider(context)
+    context.addProgressBar = components.ProgressBar(context)
+    context.addDropdown = components.Dropdown(context, components.DropdownModel, components.DropdownRows)
+    context.addKeybind = components.Keybind(context)
+    context.addColorPicker = components.ColorPicker(context)
+    context.addInput = components.Input(context)
+    context.addButton = components.Button(context)
+    context.addParagraph = components.Paragraph(context)
+    context.addImage = components.Image(context)
+    context.addRowContainer = components.Row(context)
     local backgrounds
     local function ensureBackground()
         if not backgrounds then
-            backgrounds = Components.Background(context)
+            backgrounds = components.Background(context)
             context.background = backgrounds.Controller
         end
         return backgrounds
@@ -284,8 +303,9 @@ return function(Core, Theme, Icons, Components, state, theme, inputRouter, lifec
         return ensureBackground().Add(section, config)
     end
 
-    context.addThemePicker = Components.ThemePicker(context, Theme, Components.BackgroundSampler, Components.ThemeLens)
-    Components.Controls(context, Components)
-    Components.NavigationTools(context, Components)
+    context.addThemePicker =
+        components.ThemePicker(context, themeModule, components.BackgroundSampler, components.ThemeLens)
+    components.Controls(context, components)
+    components.NavigationTools(context, components)
     return context
 end

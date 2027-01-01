@@ -1,9 +1,12 @@
-return function(Core)
-    local New = Core.New
-    local sourceUrl = "https://raw.githubusercontent.com/latte-soft/lucide-roblox/11213a3a4938c5594e0765d8671f2af52c5ab47e/lib/Icons.luau"
+return function(core)
+    local createInstance = core.New
+    local sourceUrl =
+        "https://raw.githubusercontent.com/latte-soft/lucide-roblox/11213a3a4938c5594e0765d8671f2af52c5ab47e/lib/Icons.luau"
 
     local function moduleAt(instance)
-        if not instance or typeof(instance) ~= "Instance" then return nil end
+        if not instance or typeof(instance) ~= "Instance" then
+            return nil
+        end
         if instance:IsA("Folder") then
             return moduleAt(instance:FindFirstChild("init") or instance:FindFirstChild("Init"))
         end
@@ -17,11 +20,17 @@ return function(Core)
     end
 
     local function fromContainer(container)
-        if not container or typeof(container) ~= "Instance" then return nil end
+        if not container or typeof(container) ~= "Instance" then
+            return nil
+        end
         local direct = moduleAt(container:FindFirstChild("Lucide"))
-        if direct then return direct end
+        if direct then
+            return direct
+        end
         local packages = container:FindFirstChild("Packages")
-        if packages then return moduleAt(packages:FindFirstChild("Lucide")) end
+        if packages then
+            return moduleAt(packages:FindFirstChild("Lucide"))
+        end
         return nil
     end
 
@@ -29,7 +38,9 @@ return function(Core)
     if typeof(script) == "Instance" then
         local parent = script.Parent
         provider = fromContainer(parent)
-        if not provider and parent then provider = fromContainer(parent.Parent) end
+        if not provider and parent then
+            provider = fromContainer(parent.Parent)
+        end
     end
     if not provider then
         provider = fromContainer(game:GetService("ReplicatedStorage"))
@@ -37,7 +48,9 @@ return function(Core)
 
     local catalog
     if not provider then
-        local ok, source = pcall(function() return game:HttpGet(sourceUrl) end)
+        local ok, source = pcall(function()
+            return game:HttpGet(sourceUrl)
+        end)
         if not ok or type(source) ~= "string" or source == "" then
             ok, source = pcall(function()
                 return game:GetService("HttpService"):GetAsync(sourceUrl)
@@ -47,9 +60,12 @@ return function(Core)
             local compiled = loadstring(source)
             if compiled then
                 local loaded, data = pcall(compiled)
-                if loaded and type(data) == "table"
+                if
+                    loaded
+                    and type(data) == "table"
                     and type(data["48px"]) == "table"
-                    and type(data["256px"]) == "table" then
+                    and type(data["256px"]) == "table"
+                then
                     catalog = data
                 end
             end
@@ -57,15 +73,25 @@ return function(Core)
     end
 
     if not provider and not catalog then
-        warn("[Reborn] Lucide icons unavailable. Install latte-soft/lucide-icons or allow access to its pinned catalog.")
+        warn(
+            "[Reborn] Lucide icons unavailable. Install latte-soft/lucide-icons or allow access to its pinned catalog."
+        )
     end
 
     local resolved = {}
     local function getAsset(name, size)
-        if type(name) == "table" and type(name.Url) == "string" then return name end
-        if type(name) == "number" then return { Url = "rbxassetid://" .. name } end
-        if type(name) ~= "string" then return nil end
-        if name:match("^rbxasset") then return { Url = name } end
+        if type(name) == "table" and type(name.Url) == "string" then
+            return name
+        end
+        if type(name) == "number" then
+            return { Url = "rbxassetid://" .. name }
+        end
+        if type(name) ~= "string" then
+            return nil
+        end
+        if name:match("^rbxasset") then
+            return { Url = name }
+        end
         name = name:lower():match("^%s*(.-)%s*$")
         local iconSize = size and size > 48 and 256 or 48
         local cacheKey = name .. ":" .. iconSize
@@ -76,15 +102,23 @@ return function(Core)
         local asset
         if provider then
             local ok, result = pcall(provider.GetAsset, name, iconSize)
-            if ok and type(result) == "table" and type(result.Url) == "string"
+            if
+                ok
+                and type(result) == "table"
+                and type(result.Url) == "string"
                 and typeof(result.ImageRectSize) == "Vector2"
-                and typeof(result.ImageRectOffset) == "Vector2" then
+                and typeof(result.ImageRectOffset) == "Vector2"
+            then
                 asset = result
             end
         elseif catalog then
             local entry = catalog[iconSize == 48 and "48px" or "256px"][name]
-            if type(entry) == "table" and type(entry[1]) == "number"
-                and type(entry[2]) == "table" and type(entry[3]) == "table" then
+            if
+                type(entry) == "table"
+                and type(entry[1]) == "number"
+                and type(entry[2]) == "table"
+                and type(entry[3]) == "table"
+            then
                 asset = {
                     Url = "rbxassetid://" .. string.format("%.0f", entry[1]),
                     ImageRectSize = Vector2.new(entry[2][1], entry[2][2]),
@@ -99,8 +133,10 @@ return function(Core)
     local function create(parent, name, size, color)
         size = type(size) == "number" and math.max(1, size) or 16
         local asset = getAsset(name, size)
-        if not asset and (provider or catalog) then return nil end
-        return New("ImageLabel", {
+        if not asset and (provider or catalog) then
+            return nil
+        end
+        return createInstance("ImageLabel", {
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Size = UDim2.fromOffset(size, size),

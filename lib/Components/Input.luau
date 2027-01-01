@@ -1,13 +1,13 @@
 return function(ctx)
     local toWidth = ctx.toWidth
-    local New = ctx.New
+    local createInstance = ctx.New
     local corner = ctx.corner
     local tween = ctx.tween
     local killTween = ctx.killTween
     local measureText = ctx.measureText
     local theme = ctx.theme
-    local GEO = ctx.GEO
-    local F = ctx.F
+    local geometry = ctx.GEO
+    local fonts = ctx.F
     local makeRow = ctx.makeRow
     local setRowDim = ctx.setRowDim
     local rowLabel = ctx.rowLabel
@@ -17,24 +17,24 @@ return function(ctx)
     local function addInput(section, cfg)
         cfg = cfg or {}
         cfg.Verify = cfg.Verify or cfg.VerifyValue
-        local row, face = makeRow(section, GEO.RowH, toWidth(cfg.Width, nil))
+        local row, face = makeRow(section, geometry.RowH, toWidth(cfg.Width, nil))
         local minWidth = 88
-        local gap = GEO.ControlGap
-        local lbl = rowLabel(row, cfg.Text, minWidth + GEO.RowPad + gap)
+        local gap = geometry.ControlGap
+        local lbl = rowLabel(row, cfg.Text, minWidth + geometry.RowPad + gap)
 
-        local field = New("Frame", {
+        local field = createInstance("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -GEO.RowPad, 0.5, 0),
-            Size = UDim2.new(0, minWidth, 0, GEO.FieldH),
+            Position = UDim2.new(1, -geometry.RowPad, 0.5, 0),
+            Size = UDim2.new(0, minWidth, 0, geometry.FieldH),
             BackgroundColor3 = theme:Slot("Surface"),
             ClipsDescendants = true,
             BorderSizePixel = 0,
             ZIndex = 5,
             Parent = row,
         })
-        corner(field, GEO.ControlRadius)
-        local edge = New("UIStroke", { Color = theme.LineStrong, Parent = field })
-        local box = New("TextBox", {
+        corner(field, geometry.ControlRadius)
+        local edge = createInstance("UIStroke", { Color = theme.LineStrong, Parent = field })
+        local box = createInstance("TextBox", {
             Position = UDim2.fromOffset(9, 0),
             Size = UDim2.new(1, -18, 1, 0),
             BackgroundTransparency = 1,
@@ -43,7 +43,7 @@ return function(ctx)
             Text = cfg.Value == nil and "" or tostring(cfg.Value),
             PlaceholderText = tostring(cfg.Placeholder or ""),
             PlaceholderColor3 = theme:Slot("TextMuted"),
-            FontFace = F.Medium,
+            FontFace = fonts.Medium,
             TextSize = 14,
             TextColor3 = theme:Slot("Text"),
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -62,24 +62,30 @@ return function(ctx)
 
         local function maximumWidth()
             local width = row.AbsoluteSize.X / (ctx.state.scale or 1)
-            if width <= 0 then return GEO.FieldW end
-            local available = math.max(0, width - GEO.RowPad * 2 - gap)
+            if width <= 0 then
+                return geometry.FieldW
+            end
+            local available = math.max(0, width - geometry.RowPad * 2 - gap)
             local labelReserve = math.min(64, available * 0.5)
-            return math.max(0, math.floor(math.min(GEO.FieldW, available * 0.60, available - labelReserve)))
+            return math.max(0, math.floor(math.min(geometry.FieldW, available * 0.60, available - labelReserve)))
         end
 
         local function updateLabel()
-            local reserved = field.Size.X.Offset + GEO.RowPad * 2 + gap
+            local reserved = field.Size.X.Offset + geometry.RowPad * 2 + gap
             lbl.Size = UDim2.new(1, -reserved, 0, 16)
         end
 
         local function updateWidth(animate)
-            if destroyed or not row.Parent then return end
+            if destroyed or not row.Parent then
+                return
+            end
             local limit = maximumWidth()
             local width = box:IsFocused() and limit or math.min(limit, math.max(minWidth, desiredWidth))
-            if width == targetWidth and field.Size.X.Offset <= limit then return end
+            if width == targetWidth and field.Size.X.Offset <= limit then
+                return
+            end
             targetWidth = width
-            local size = UDim2.new(0, width, 0, GEO.FieldH)
+            local size = UDim2.new(0, width, 0, geometry.FieldH)
             if animate and field.Size.X.Offset <= limit then
                 tween(field, 0.18, { Size = size }, Enum.EasingStyle.Quart)
             else
@@ -91,20 +97,28 @@ return function(ctx)
 
         local function queueMeasurement()
             measurementVersion = measurementVersion + 1
-            if measurementQueued or destroyed then return end
+            if measurementQueued or destroyed then
+                return
+            end
             measurementQueued = true
             task.defer(function()
                 measurementQueued = false
-                if destroyed or not row.Parent then return end
+                if destroyed or not row.Parent then
+                    return
+                end
                 local version = measurementVersion
                 local text = box.Text
-                if text == "" then text = box.PlaceholderText end
+                if text == "" then
+                    text = box.PlaceholderText
+                end
                 local width = minWidth
                 if text ~= "" then
                     width = math.ceil(measureText(text, box.TextSize, box.FontFace)) + 20
                 end
-                if destroyed or not row.Parent or version ~= measurementVersion then return end
-                desiredWidth = math.clamp(width, minWidth, GEO.FieldW)
+                if destroyed or not row.Parent or version ~= measurementVersion then
+                    return
+                end
+                desiredWidth = math.clamp(width, minWidth, geometry.FieldW)
                 updateWidth(true)
             end)
         end
@@ -123,7 +137,9 @@ return function(ctx)
         queueMeasurement()
 
         local debounce = tonumber(cfg.Debounce)
-        if debounce ~= nil and debounce <= 0 then debounce = nil end
+        if debounce ~= nil and debounce <= 0 then
+            debounce = nil
+        end
         local dbGen = 0
         local disabled, hovered, focused = false, false, false
         local function renderField(immediate)
@@ -137,7 +153,9 @@ return function(ctx)
                 tween(field, 0.12, { BackgroundColor3 = color })
             end
         end
-        theme:Watch(field, function() renderField(true) end)
+        theme:Watch(field, function()
+            renderField(true)
+        end)
         field.MouseEnter:Connect(function()
             hovered = true
             renderField(false)
@@ -158,30 +176,48 @@ return function(ctx)
             local value = tostring(text or "")
             if cfg.MaxLength and utf8.len(value) then
                 local stop = utf8.offset(value, math.max(0, math.floor(cfg.MaxLength)) + 1)
-                if stop then value = value:sub(1, stop - 1) end
+                if stop then
+                    value = value:sub(1, stop - 1)
+                end
             end
-            if value == "" and (editing or cfg.AllowEmpty ~= false) then return value end
-            if value == "" then return cfg.EmptyReset and tostring(cfg.Value or "") or nil end
+            if value == "" and (editing or cfg.AllowEmpty ~= false) then
+                return value
+            end
+            if value == "" then
+                return cfg.EmptyReset and tostring(cfg.Value or "") or nil
+            end
             if cfg.Numeric and not ctx.finiteNumber(value) then
-                if editing and value:match("^%-?%.?$") then return value end
+                if editing and value:match("^%-?%.?$") then
+                    return value
+                end
                 return nil
             end
             if cfg.Verify and not editing then
                 local ok, valid = pcall(cfg.Verify, value)
-                if not ok or not valid then return nil end
+                if not ok or not valid then
+                    return nil
+                end
             end
             return value
         end
         function inp:Set(text, fire)
             local value = sanitize(text, false)
-            if not value then return false end
+            if not value then
+                return false
+            end
             dbGen += 1
             committed, self.Text, self.Value, box.Text = value, value, value, value
-            if fire then cfg.Callback(value, false) end
+            if fire then
+                cfg.Callback(value, false)
+            end
             return true
         end
-        function inp:SetPlaceholder(text) box.PlaceholderText = tostring(text) end
-        if not inp:Set(box.Text) then box.Text = "" end
+        function inp:SetPlaceholder(text)
+            box.PlaceholderText = tostring(text)
+        end
+        if not inp:Set(box.Text) then
+            box.Text = ""
+        end
         box.FocusLost:Connect(function(enter)
             focused = false
             box.TextTruncate = Enum.TextTruncate.AtEnd
@@ -193,10 +229,14 @@ return function(ctx)
                 return
             end
             cfg.Callback(committed, enter == true)
-            if cfg.ClearOnBlur or cfg.ClearTextOnBlur then inp:Set("") end
+            if cfg.ClearOnBlur or cfg.ClearTextOnBlur then
+                inp:Set("")
+            end
         end)
         row:GetPropertyChangedSignal("Visible"):Connect(function()
-            if row.Visible then return end
+            if row.Visible then
+                return
+            end
             hovered = false
             box:ReleaseFocus()
             focused = false
@@ -207,9 +247,14 @@ return function(ctx)
 
         box:GetPropertyChangedSignal("Text"):Connect(function()
             queueMeasurement()
-            if inp.Text == box.Text then return end
+            if inp.Text == box.Text then
+                return
+            end
             local nextText = sanitize(box.Text, true)
-            if not nextText then box.Text = inp.Text return end
+            if not nextText then
+                box.Text = inp.Text
+                return
+            end
             inp.Text, inp.Value, box.Text = nextText, nextText, nextText
             if (cfg.Live or cfg.Finished == false) and sanitize(nextText, false) then
                 if debounce then

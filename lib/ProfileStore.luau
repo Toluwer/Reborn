@@ -1,9 +1,19 @@
 local function segment(name)
     local text = tostring(name or ""):match("^%s*(.-)%s*$")
-    if text == "" or #text > 96 or text:find("[^%w _%-]") then return nil end
+    if text == "" or #text > 96 or text:find("[^%w _%-]") then
+        return nil
+    end
     local upper = text:upper()
-    if upper == "CON" or upper == "PRN" or upper == "AUX" or upper == "NUL"
-        or upper:match("^COM%d$") or upper:match("^LPT%d$") then return nil end
+    if
+        upper == "CON"
+        or upper == "PRN"
+        or upper == "AUX"
+        or upper == "NUL"
+        or upper:match("^COM%d$")
+        or upper:match("^LPT%d$")
+    then
+        return nil
+    end
     return text
 end
 
@@ -17,23 +27,33 @@ local function openStore(cache, folder, runtime)
 
     local function path(name)
         local key = segment(name)
-        if not key then error("Use 1-96 letters, numbers, spaces, dashes or underscores", 0) end
+        if not key then
+            error("Use 1-96 letters, numbers, spaces, dashes or underscores", 0)
+        end
         return folder .. "/" .. key .. ".json"
     end
 
     local function ensureFolder()
-        if not mkdir or not isdir then return end
+        if not mkdir or not isdir then
+            return
+        end
         local current = ""
         for part in folder:gmatch("[^/]+") do
             current = current == "" and part or current .. "/" .. part
-            if not isdir(current) then mkdir(current) end
+            if not isdir(current) then
+                mkdir(current)
+            end
         end
     end
 
     function store:Read(name)
         local file = path(name)
-        if not disk then return cache[file] end
-        if exists(file) then return read(file) end
+        if not disk then
+            return cache[file]
+        end
+        if exists(file) then
+            return read(file)
+        end
         return nil
     end
 
@@ -47,7 +67,9 @@ local function openStore(cache, folder, runtime)
         local previous = self:Read(name)
         local ok, why = pcall(function()
             write(file, data)
-            if self:Read(name) ~= data then error("Could not verify the saved file", 0) end
+            if self:Read(name) ~= data then
+                error("Could not verify the saved file", 0)
+            end
         end)
         if not ok then
             if previous then
@@ -67,8 +89,12 @@ local function openStore(cache, folder, runtime)
             cache[file] = nil
             return found
         end
-        if not exists(file) then return false end
-        if not remove then error("File deletion unavailable", 0) end
+        if not exists(file) then
+            return false
+        end
+        if not remove then
+            error("File deletion unavailable", 0)
+        end
         remove(file)
         return not exists(file)
     end
@@ -83,14 +109,20 @@ local function openStore(cache, folder, runtime)
             end
         end
         if disk then
-            if not list then error("File listing unavailable", 0) end
+            if not list then
+                error("File listing unavailable", 0)
+            end
             if not isdir or isdir(folder) then
-                for _, file in ipairs(list(folder)) do add(file:gsub("\\", "/")) end
+                for _, file in ipairs(list(folder)) do
+                    add(file:gsub("\\", "/"))
+                end
             end
         else
             local prefix = folder .. "/"
             for file in pairs(cache) do
-                if file:sub(1, #prefix) == prefix and not file:sub(#prefix + 1):find("/") then add(file) end
+                if file:sub(1, #prefix) == prefix and not file:sub(#prefix + 1):find("/") then
+                    add(file)
+                end
             end
         end
         table.sort(names)

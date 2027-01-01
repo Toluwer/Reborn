@@ -1,7 +1,9 @@
-return function(owner, profile, storage, http, ctx)
+return function(owner, profile, storage, HttpService, ctx)
     local ok, json = pcall(storage.Read, storage, profile)
-    local valid, data = pcall(http.JSONDecode, http, ok and json or "")
-    if not valid or type(data) ~= "table" then data = {} end
+    local valid, data = pcall(HttpService.JSONDecode, HttpService, ok and json or "")
+    if not valid or type(data) ~= "table" then
+        data = {}
+    end
     local saved = type(data.Source) == "string" and ctx.Media.Source(data.Source)
     local prefs = {
         Source = saved and (saved.Photo or saved.Path) or "",
@@ -16,30 +18,46 @@ return function(owner, profile, storage, http, ctx)
     local status = display:Paragraph("")
     local function report(message)
         status:SetVisible(message ~= nil)
-        if message then status:Set(tostring(message)) end
+        if message then
+            status:Set(tostring(message))
+        end
     end
     report(nil)
     local dirty = false
     local function flush()
-        if not dirty then return end
+        if not dirty then
+            return
+        end
         dirty = false
-        local saved, why = pcall(storage.Write, storage, profile, http:JSONEncode(prefs))
-        if not saved then report(why) end
+        local saved, why = pcall(storage.Write, storage, profile, HttpService:JSONEncode(prefs))
+        if not saved then
+            report(why)
+        end
     end
     local function change(key, value)
-        if prefs[key] == value then return end
+        if prefs[key] == value then
+            return
+        end
         prefs[key] = value
-        if dirty then return end
+        if dirty then
+            return
+        end
         dirty = true
         task.delay(0.35, flush)
     end
     owner:AddCleanup(flush)
     local controller = owner:SetBackground({})
     local background = source:Background({
-        AllowUserChange = true, Source = prefs.Source, Fit = "Crop",
-        Blur = prefs.Blur, Dim = prefs.Dim, Opacity = prefs.Opacity,
+        AllowUserChange = true,
+        Source = prefs.Source,
+        Fit = "Crop",
+        Blur = prefs.Blur,
+        Dim = prefs.Dim,
+        Opacity = prefs.Opacity,
         OnError = report,
-        OnBlur = function(value) change("Blur", value) end,
+        OnBlur = function(value)
+            change("Blur", value)
+        end,
         Callback = function(value)
             change("Source", value and tostring(value) or "")
             report(controller:GetError())
@@ -47,7 +65,11 @@ return function(owner, profile, storage, http, ctx)
     })
     local function percentage(key, maximum, apply)
         display:Slider({
-            Text = key, Min = 0, Max = maximum, Value = prefs[key] * 100, Suffix = "%",
+            Text = key,
+            Min = 0,
+            Max = maximum,
+            Value = prefs[key] * 100,
+            Suffix = "%",
             Callback = function(value)
                 apply(background, value / 100)
                 change(key, value / 100)
@@ -58,7 +80,9 @@ return function(owner, profile, storage, http, ctx)
     percentage("Opacity", 100, background.SetOpacity)
     display:ThemePicker({
         Value = prefs.Theme,
-        Callback = function(value) change("Theme", value) end,
+        Callback = function(value)
+            change("Theme", value)
+        end,
     })
     return background, page
 end

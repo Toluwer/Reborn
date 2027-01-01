@@ -9,7 +9,7 @@ A profile stores control values by flag. Changing a label leaves its saved value
 ## Set up a profile
 
 ```luau
-local window = Reborn:CreateWindow({
+local window = reborn:CreateWindow({
     Title = "Mixer",
     Theme = "Purple",
     Config = {
@@ -73,3 +73,64 @@ Use 1 to 96 letters, numbers, spaces, hyphens or underscores in profile names. A
 | `Autoload = true` | Schedule startup loading automatically instead of calling `LoadAutoloadConfig()` |
 
 Keep credentials out of profiles. Reborn key boxes ignore flags.
+
+## Add profiles to your own script
+
+1. Give each saved control a unique Flag or use the first string argument.
+2. Create all controls before restoring state.
+3. Add `window:ConfigSection(settingsTab)` for profile management.
+4. Call `window:LoadAutoloadConfig()` after creating controls, or enable Config.Autoload.
+5. Release application connections with `window:AddCleanup(fn)`.
+
+The library saves values, not your application functions. Put feature changes in callbacks and load with `fire = true` when restoring must also start or stop features. Two controls with the same flag share a storage key, so use unique flags.
+
+`SaveConfig(name)` overwrites an existing profile with that name. The profile UI separates Create profile from Save. Autosave writes the active profile after a short batch delay and flushes pending changes on cleanup. It starts only after a successful save or load.
+
+## Config manager reference
+
+`window.Config` and `widget.Config` expose the same manager.
+
+| Method | Contract |
+| --- | --- |
+| `SetFolder(path)`, `SetSubFolder(name)` | Change storage location and clear the active profile |
+| `SetIgnoreIndexes(flags)` | Exclude an array of flags or a flag-to-boolean map |
+| `SetLoadingOrder(flags)` | Set callback restore order. Pass false to clear it |
+| `SetLoadingOrder(true, flags)` | Compatibility form of the same operation |
+| `IgnoreThemeSettings()` | Stop including palettes in exports and restores |
+| `Current()` | Active profile name or nil |
+| `Save(name?)` | Save or overwrite. Return success and an optional error |
+| `Load(name?, fire?)` | Restore. Return values or nil and an error. Silent by default |
+| `Delete(name?)` | Delete a saved profile. Return success and an optional error |
+| `RefreshConfigList()` | Return names, plus an error if listing failed |
+| `SaveJSON()` | Return encoded current state or nil and an error |
+| `LoadJSON(json, fire?)` | Restore exported JSON or a plain values table encoded as JSON |
+| `SetAutoSave(boolean)` | Enable or disable saving changes to the active profile |
+| `GetAutoloadConfig()` | Return the saved startup profile name or nil |
+| `SaveAutoloadConfig(name)` | Choose an existing profile for startup |
+| `DeleteAutoLoadConfig()` | Remove that startup choice |
+| `LoadAutoloadConfig(fire?)` | Restore the startup profile. Runs callbacks unless false |
+| `BuildConfigSection(target)` | Add profile management controls to a tab or container |
+| `SetDefaultTheme(name?)`, `GetDefaultTheme()` | Store or read the separate startup palette name |
+| `ThemeStore()` | Return the palette store with Read, Write, Delete and List methods |
+
+Owner methods `GetControl(flag)`, `GetConfig()`, `SetConfig(values, fire?)`, `SaveConfig`, `LoadConfig`, `DeleteConfig`, `ListConfigs`, `ExportConfig`, `ImportConfig`, `LoadAutoloadConfig` and `ConfigSection` wrap this system. `SetConfig` returns true or false and an error. JSON import returns restored values or nil and an error.
+
+Serialized values include booleans, finite numbers, strings, multi-select arrays, color state and keybind state. Image controls save their source. Rows, labels, buttons, key fields and controls with IgnoreConfig are excluded.
+
+## Handle failures
+
+```luau
+local values, reason = window:LoadConfig("Headphones", true)
+if not values then
+    warn(reason)
+end
+
+local json, reason = window:ExportConfig()
+if json then
+    print(json)
+else
+    warn(reason)
+end
+```
+
+Profile names are validated before disk access. Invalid JSON, unsupported versions and failed callbacks return errors. Unknown saved flags are ignored. Missing flags leave current controls unchanged.

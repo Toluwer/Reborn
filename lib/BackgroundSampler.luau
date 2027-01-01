@@ -1,9 +1,11 @@
-local Sampler = {}
+local sampler = {}
 local gridSize = 32
 local hueBuckets = 18
 
 local function pixelsFromImage(image, offset, size)
-    if size.X == 0 then size = image.Size end
+    if size.X == 0 then
+        size = image.Size
+    end
     local width = math.max(1, math.floor(size.X))
     local height = math.max(1, math.floor(size.Y))
     local origin = Vector2.new(math.floor(offset.X), math.floor(offset.Y))
@@ -16,14 +18,16 @@ local function pixelsFromImage(image, offset, size)
     end
     local function isOpaque()
         for position = 3, buffer.len(bytes) - 1, 4 do
-            if buffer.readu8(bytes, position) < 255 then return false end
+            if buffer.readu8(bytes, position) < 255 then
+                return false
+            end
         end
         return true
     end
     return { Width = width, Height = height, Get = get, IsOpaque = isOpaque }
 end
 
-function Sampler.read(ctx, source)
+function sampler.read(ctx, source)
     local frame = source.Frame
     local ok, image = pcall(function()
         return game:GetService("AssetService"):CreateEditableImageAsync(Content.fromUri(frame.Uri))
@@ -33,11 +37,13 @@ function Sampler.read(ctx, source)
             return pixelsFromImage(image, ctx.Media.SpriteRect(frame, image.Size))
         end)
         image:Destroy()
-        if success then return pixels end
+        if success then
+            return pixels
+        end
     end
 end
 
-function Sampler.project(data, fit, viewport, surface)
+function sampler.project(data, fit, viewport, surface)
     local width, height = data.Width, data.Height
     local sx, sy = 1, 1
     if fit ~= Enum.ScaleType.Stretch and viewport.X > 0 and viewport.Y > 0 then
@@ -48,22 +54,30 @@ function Sampler.project(data, fit, viewport, surface)
 
     return function(x, y)
         x, y = (x - 0.5) * sx + 0.5, (y - 0.5) * sy + 0.5
-        if x < 0 or x > 1 or y < 0 or y > 1 then return end
+        if x < 0 or x > 1 or y < 0 or y > 1 then
+            return
+        end
         local col = math.min(width - 1, math.floor(x * width))
         local row = math.min(height - 1, math.floor(y * height))
         local color, alpha = data.Get(1 + col + row * width)
-        if not color or alpha <= 0.05 then return end
-        if alpha == 1 then return color end
+        if not color or alpha <= 0.05 then
+            return
+        end
+        if alpha == 1 then
+            return color
+        end
         return surface:Lerp(color, alpha)
     end
 end
 
-function Sampler.dominant(sample)
+function sampler.dominant(sample)
     local groups, best = {}, nil
     for y = 1, gridSize do
         for x = 1, gridSize do
             local color = sample((x - 0.5) / gridSize, (y - 0.5) / gridSize)
-            if not color then continue end
+            if not color then
+                continue
+            end
 
             local hue, saturation, value = color:ToHSV()
             local key = saturation < 0.16 and -1 - math.floor(value * 4) or math.round(hue * hueBuckets) % hueBuckets
@@ -75,10 +89,12 @@ function Sampler.dominant(sample)
             end
             group.score += weight
             group.color = group.color:Lerp(color, weight / group.score)
-            if not best or group.score > best.score then best = group end
+            if not best or group.score > best.score then
+                best = group
+            end
         end
     end
     return best and best.color
 end
 
-return Sampler
+return sampler

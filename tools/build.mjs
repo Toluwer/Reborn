@@ -11,21 +11,21 @@ async function wrap(name, module) {
     sections.push(`${name} = (function()\n${body}\nend)()\n`);
 }
 
-const entry = init.indexOf('local Reborn = {');
+const entry = init.indexOf('local reborn = {');
 if (entry < 0) throw new Error('Missing Reborn entry point');
 
 for (const line of init.slice(0, entry).split('\n')) {
     const statement = line.trim();
     if (!statement || statement === '}') continue;
-    if (statement === 'local Components = {') {
-        sections.push('local Components = {}\n');
+    if (statement === 'local components = {') {
+        sections.push('local components = {}\n');
         continue;
     }
 
     const match = /^(local )?(\w+) = require\(script\.([\w.]+)\),?$/.exec(statement);
     if (!match) throw new Error(`Unrecognized import: ${statement}`);
     const [, declaration, name, module] = match;
-    await wrap((declaration || 'Components.') + name, module);
+    await wrap((declaration || 'components.') + name, module);
 }
 
 const bundle = sections.join('') + init.slice(entry);

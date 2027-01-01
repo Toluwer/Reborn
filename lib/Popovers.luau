@@ -1,6 +1,6 @@
-return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
-    local GEO = Theme.Geometry
-    local killTween = Core.killTween
+return function(core, themeModule, state, gui, windowFrame, connect, viewportBounds)
+    local geometry = themeModule.Geometry
+    local killTween = core.killTween
     local open = state.openPops
 
     local function find(pop)
@@ -14,7 +14,9 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
 
     local function unregisterPop(pop)
         local _, index = find(pop)
-        if index then table.remove(open, index) end
+        if index then
+            table.remove(open, index)
+        end
     end
 
     local function registerPop(row, pop, setOpen, popH, popW, alignRight)
@@ -25,13 +27,17 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
             popH = popH,
             popW = popW,
             alignRight = alignRight == true,
-            close = function() setOpen(false) end,
+            close = function()
+                setOpen(false)
+            end,
         })
     end
 
     local function closePop(pop)
         local record = find(pop)
-        if record then record.close() end
+        if record then
+            record.close()
+        end
     end
 
     local function closeAll(except)
@@ -46,8 +52,10 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
     local function contains(element, point)
         local position = element.AbsolutePosition
         local size = element.AbsoluteSize
-        return point.X >= position.X - 1 and point.X <= position.X + size.X + 1
-            and point.Y >= position.Y - 1 and point.Y <= position.Y + size.Y + 1
+        return point.X >= position.X - 1
+            and point.X <= position.X + size.X + 1
+            and point.Y >= position.Y - 1
+            and point.Y <= position.Y + size.Y + 1
     end
 
     local function closeOutside(point)
@@ -73,7 +81,7 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
         popW = math.min(popW, math.max(1, (bounds.X - 16) / innerScale))
         popH = math.min(popH, math.max(1, math.max(above, below) / innerScale))
         local drawnWidth, drawnHeight = popW * innerScale, popH * innerScale
-        local inset = rs.X > GEO.RowH * innerScale and GEO.RowPad * innerScale or 0
+        local inset = rs.X > geometry.RowH * innerScale and geometry.RowPad * innerScale or 0
         local x = alignRight and rp.X + rs.X - inset - drawnWidth or rp.X
         local y = opensUp and rp.Y - gap - drawnHeight or rp.Y + rs.Y + gap
         x = math.clamp(x, 8, math.max(8, bounds.X - drawnWidth - 8))
@@ -99,18 +107,21 @@ return function(Core, Theme, state, gui, windowFrame, connect, viewportBounds)
             local cy = scroller.CanvasPosition.Y
             local d = cy - lastCanvasY
             lastCanvasY = cy
-            if d == 0 or state.activeTab ~= tab then return end
-            if (state.scale and state.scale ~= 1)
-                or (state.contentScale and state.contentScale ~= 1) then
+            if d == 0 or state.activeTab ~= tab then
+                return
+            end
+            if (state.scale and state.scale ~= 1) or (state.contentScale and state.contentScale ~= 1) then
                 closeAll()
                 return
             end
             local wp = windowFrame.AbsolutePosition - gui.AbsolutePosition
             local wb = wp.Y + windowFrame.AbsoluteSize.Y
-            local topMin = wp.Y + GEO.Header + 8
+            local topMin = wp.Y + geometry.Header + 8
             for i = #open, 1, -1 do
                 local p = open[i]
-                if not p.row:IsDescendantOf(scroller) then continue end
+                if not p.row:IsDescendantOf(scroller) then
+                    continue
+                end
                 local pos = p.pop.Position
                 local ny = pos.Y.Offset - d
                 local pb = ny + (p.popH or 0)

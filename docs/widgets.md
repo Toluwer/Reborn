@@ -5,7 +5,7 @@
 Use a widget for a small panel that stays available while the main window is closed. Add controls directly to the widget.
 
 ```luau
-local widget = Reborn:CreateWidget({
+local widget = reborn:CreateWidget({
     Id = "Playback",
     Title = "Playback",
     Position = Vector2.new(24, 80),
@@ -48,3 +48,22 @@ widget:Keybind({
 | `Destroy()` | Remove the widget |
 
 Drag the bottom right corner to resize. Use different IDs for widgets with separate [profiles](configuration.md).
+
+## Options
+
+| Option | Contract |
+| --- | --- |
+| `Id` | Stable profile namespace |
+| `Title` | Header text |
+| `Position` | Vector2 in pixels |
+| `Width` | Initial width. Default 290 |
+| `MinWidth` | Minimum width. Default 180, allowed down to 120 |
+| `MaxWidth` | Maximum width, capped at 420 |
+| `Height` | Fixed expanded height or `Auto`. Default Auto |
+| `MaxHeight` | Maximum expanded height, capped at 420 |
+| `Theme`, `Background`, `Config`, `Parent` | Same purpose as the window options |
+| `OnClose` | Called with the widget during teardown |
+
+Widgets accept controls directly and share [control options](control-options.md), [profiles](configuration.md), ThemeSection and theme management. Additional methods are `SetTitle`, `Notify`, `Minimize`, `ToggleCollapsed` and `Close`. Close fades out and destroys the widget. Destroy removes it immediately. SetVisible only hides it and keeps its controls alive.
+
+Read `widget.Gui`, `widget.Theme`, `widget.Controls`, `widget.Toggles`, `widget.Config` and `widget.ThemeManager`. Widgets with the same Id use the same profile namespace, so give separate widgets different IDs.
