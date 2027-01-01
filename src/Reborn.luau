@@ -8860,7 +8860,7 @@ Components.NavigationTools = (function()
             local panel, dock, drag
             section.PoppedOut = false
             section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
-            section.PopOutButtonVisible = options.PopOutButton ~= false
+            section.PopOutButtonVisible = options.PopOutButton == true
             section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
             local popButton = ctx.New("TextButton", {
                 Name = "PopOutSection", Text = "", AutoButtonColor = false,
@@ -14574,7 +14574,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.7",
+    Version = "0.16.8",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
