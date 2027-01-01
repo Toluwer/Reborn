@@ -2,11 +2,21 @@ return function(ctx, components)
     local state = ctx.state
     function ctx.decorateSection(section, options)
         local original = section.Frame.Parent
-        local panel, dock, drag
+        local panel, dock, drag, widthConnection
         section.PoppedOut = false
         section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
         section.PopOutButtonVisible = options.PopOutButton == true
         section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+        section.PopOutMaxWidth = options.MaxPopOutWidth
+        local function popOutWidth()
+            if section.PopOutWidth == "Auto" then
+                return (section.DockedWidth or original.AbsoluteSize.X / math.max(.01, state.scale or 1)) + 24
+            end
+            return section.PopOutWidth or 300
+        end
+        function section:_refreshPopOutWidth()
+            if panel then panel:SetWidth(popOutWidth()) end
+        end
         local popButton = ctx.New("TextButton", {
             Name = "PopOutSection", Text = "", AutoButtonColor = false,
             BackgroundTransparency = 1, BackgroundColor3 = ctx.theme:Slot("Overlay"),
@@ -83,8 +93,16 @@ return function(ctx, components)
             self.Description:SetVisible(text ~= nil and text ~= "")
         end
         function section:SetPopOutWidth(width)
-            self.PopOutWidth = width
-            if panel then panel:SetWidth(width) end
+            assert(width == nil or width == "Auto" or type(width) == "number" and width > 0 and width < math.huge,
+                "Pop-out width must be a positive number or Auto")
+            self.PopOutWidth = width or "Auto"
+            self:_refreshPopOutWidth()
+        end
+        function section:SetMaxPopOutWidth(width)
+            assert(width == nil or type(width) == "number" and width > 0 and width < math.huge,
+                "Maximum pop-out width must be a positive number or nil")
+            self.PopOutMaxWidth = width
+            if panel then panel:SetMaxWidth(width) end
         end
         function section:SetMaxPopOutHeight(height)
             self.PopOutHeight = height
@@ -100,8 +118,11 @@ return function(ctx, components)
             self:_layoutHeader(value)
             if value then
                 original = self.Frame.Parent
-                panel = ctx.panel({ Width = self.PopOutWidth or 300, Position = position })
+                panel = ctx.panel({ Width = popOutWidth(), MaxWidth = self.PopOutMaxWidth, Position = position })
                 panel.MaxHeight = self.PopOutHeight
+                widthConnection = original:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                    if self.PopOutWidth == "Auto" then self:_refreshPopOutWidth() end
+                end)
                 self.Frame.Parent = panel.Rows
                 drag = ctx.owner:MakeDraggable(panel.Frame, self.Header, self)
                 dock = ctx.New("TextButton", {
@@ -112,6 +133,8 @@ return function(ctx, components)
                 ctx.corner(dock, ctx.GEO.RowRadius)
                 dock.Activated:Connect(function() self:SetPoppedOut(false) end)
             elseif panel then
+                widthConnection:Disconnect()
+                widthConnection = nil
                 drag:Disconnect()
                 self._dragged = false
                 self.Frame.Parent = original
@@ -130,6 +153,7 @@ return function(ctx, components)
         refreshButton()
         section.Header.MouseButton2Click:Connect(function() section:TogglePoppedOut() end)
         section.Frame.Destroying:Once(function()
+            if widthConnection then widthConnection:Disconnect() end
             if dock then dock:Destroy() end
             if panel and panel.Frame.Parent then panel:Destroy() end
         end)

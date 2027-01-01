@@ -329,6 +329,7 @@ return function(context, tabsHolder, content, popovers)
         function section:SetWidth(value)
             self.DockedWidth = dimension(value)
             self:_layoutDockedSize()
+            if self.PopOutWidth == "Auto" and self._refreshPopOutWidth then self:_refreshPopOutWidth() end
         end
         function section:SetHeight(value)
             self.DockedHeight = dimension(value)

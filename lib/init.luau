@@ -61,7 +61,7 @@ local Components = {
 }
 
 local Reborn = {
-    Version = "0.16.9",
+    Version = "0.16.10",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

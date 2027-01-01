@@ -60,10 +60,13 @@ guide:SetHeight(320)
 guide:SetWidth("Auto")
 guide:SetHeight("Auto")
 guide:SetPopOutWidth(280)
+guide:SetMaxPopOutWidth(320)
 guide:SetMaxPopOutHeight(380)
 ```
 
 Both sizes default to `"Auto"`. Automatic width fills the column and automatic height fits the content. Docked sizes are restored after docking. Pop-out sizes use their own settings.
+
+`SetPopOutWidth(280)` requests a fixed floating width. `SetPopOutWidth("Auto")` follows the docked section width with room for the floating panel padding. `SetMaxPopOutWidth(320)` caps either choice. Pass `nil` to remove the cap. The creation option is `MaxPopOutWidth`.
 
 ### Tabs inside a section
 

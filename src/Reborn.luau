@@ -1787,6 +1787,7 @@ local createNavigation = (function()
             function section:SetWidth(value)
                 self.DockedWidth = dimension(value)
                 self:_layoutDockedSize()
+                if self.PopOutWidth == "Auto" and self._refreshPopOutWidth then self:_refreshPopOutWidth() end
             end
             function section:SetHeight(value)
                 self.DockedHeight = dimension(value)
@@ -8119,7 +8120,7 @@ Components.Panels = (function()
                 Position = UDim2.fromOffset(12, 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = scroll,
             })
             local layout = ctx.list(rows, geo.RowGap)
-            local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset }
+            local view = { Frame = card, Rows = rows, Container = rows, Visible = true, Width = card.Size.X.Offset, MaxWidth = options.MaxWidth }
             ctx.install(view)
             local targetSize
             function view:Resize()
@@ -8127,7 +8128,7 @@ Components.Panels = (function()
                 local scale = ctx.state.rootScale or 1
                 local height = math.ceil(layout.AbsoluteContentSize.Y / scale) + 24
                 local bounds = root.AbsoluteSize / scale
-                local size = UDim2.fromOffset(math.min(self.Width, math.max(140, bounds.X - 20)),
+                local size = UDim2.fromOffset(math.min(self.Width, self.MaxWidth or math.huge, math.max(140, bounds.X - 20)),
                     math.min(height, self.MaxHeight or math.huge, math.max(44, bounds.Y - 24)))
                 if not self.AnimateSize or ctx.state.motion == false or not self.Visible then
                     ctx.killTween(card, "Size")
@@ -8143,6 +8144,7 @@ Components.Panels = (function()
                 if not overflow then scroll.CanvasPosition = Vector2.zero end
             end
             function view:SetWidth(value) self.Width = value self:Resize() end
+            function view:SetMaxWidth(value) self.MaxWidth = value self:Resize() end
             function view:SetVisible(value) self.Visible, card.Visible = value, value end
             function view:Destroy()
                 if self.Destroyed then return end
@@ -8899,11 +8901,21 @@ Components.NavigationTools = (function()
         local state = ctx.state
         function ctx.decorateSection(section, options)
             local original = section.Frame.Parent
-            local panel, dock, drag
+            local panel, dock, drag, widthConnection
             section.PoppedOut = false
             section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
             section.PopOutButtonVisible = options.PopOutButton == true
             section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+            section.PopOutMaxWidth = options.MaxPopOutWidth
+            local function popOutWidth()
+                if section.PopOutWidth == "Auto" then
+                    return (section.DockedWidth or original.AbsoluteSize.X / math.max(.01, state.scale or 1)) + 24
+                end
+                return section.PopOutWidth or 300
+            end
+            function section:_refreshPopOutWidth()
+                if panel then panel:SetWidth(popOutWidth()) end
+            end
             local popButton = ctx.New("TextButton", {
                 Name = "PopOutSection", Text = "", AutoButtonColor = false,
                 BackgroundTransparency = 1, BackgroundColor3 = ctx.theme:Slot("Overlay"),
@@ -8980,8 +8992,16 @@ Components.NavigationTools = (function()
                 self.Description:SetVisible(text ~= nil and text ~= "")
             end
             function section:SetPopOutWidth(width)
-                self.PopOutWidth = width
-                if panel then panel:SetWidth(width) end
+                assert(width == nil or width == "Auto" or type(width) == "number" and width > 0 and width < math.huge,
+                    "Pop-out width must be a positive number or Auto")
+                self.PopOutWidth = width or "Auto"
+                self:_refreshPopOutWidth()
+            end
+            function section:SetMaxPopOutWidth(width)
+                assert(width == nil or type(width) == "number" and width > 0 and width < math.huge,
+                    "Maximum pop-out width must be a positive number or nil")
+                self.PopOutMaxWidth = width
+                if panel then panel:SetMaxWidth(width) end
             end
             function section:SetMaxPopOutHeight(height)
                 self.PopOutHeight = height
@@ -8997,8 +9017,11 @@ Components.NavigationTools = (function()
                 self:_layoutHeader(value)
                 if value then
                     original = self.Frame.Parent
-                    panel = ctx.panel({ Width = self.PopOutWidth or 300, Position = position })
+                    panel = ctx.panel({ Width = popOutWidth(), MaxWidth = self.PopOutMaxWidth, Position = position })
                     panel.MaxHeight = self.PopOutHeight
+                    widthConnection = original:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                        if self.PopOutWidth == "Auto" then self:_refreshPopOutWidth() end
+                    end)
                     self.Frame.Parent = panel.Rows
                     drag = ctx.owner:MakeDraggable(panel.Frame, self.Header, self)
                     dock = ctx.New("TextButton", {
@@ -9009,6 +9032,8 @@ Components.NavigationTools = (function()
                     ctx.corner(dock, ctx.GEO.RowRadius)
                     dock.Activated:Connect(function() self:SetPoppedOut(false) end)
                 elseif panel then
+                    widthConnection:Disconnect()
+                    widthConnection = nil
                     drag:Disconnect()
                     self._dragged = false
                     self.Frame.Parent = original
@@ -9027,6 +9052,7 @@ Components.NavigationTools = (function()
             refreshButton()
             section.Header.MouseButton2Click:Connect(function() section:TogglePoppedOut() end)
             section.Frame.Destroying:Once(function()
+                if widthConnection then widthConnection:Disconnect() end
                 if dock then dock:Destroy() end
                 if panel and panel.Frame.Parent then panel:Destroy() end
             end)
@@ -14616,7 +14642,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.9",
+    Version = "0.16.10",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},
