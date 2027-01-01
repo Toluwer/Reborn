@@ -18,7 +18,7 @@ local window = Reborn:CreateWindow({
 
 local main = window:Tab("Controls", "sliders-horizontal")
 main:SetColumns(2)
-local general = main:Section({ Name = "General", Icon = "settings-2" })
+local general = main:Section({ Name = "General", Icon = "settings-2", PopOutButton = true })
 local enabled = general:Toggle("enabled", { Text = "Enabled", Value = true, Tooltip = "Show display controls" })
 enabled:AddKeyPicker("shortcut", { Text = "Enabled", Value = "E", SyncToggleState = true })
 local settings = enabled:AddSettings()

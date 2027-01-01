@@ -5,7 +5,67 @@ return function(ctx, components)
         local panel, dock, drag
         section.PoppedOut = false
         section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
+        section.PopOutButtonVisible = options.PopOutButton ~= false
         section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+        local popButton = ctx.New("TextButton", {
+            Name = "PopOutSection", Text = "", AutoButtonColor = false,
+            BackgroundTransparency = 1, BackgroundColor3 = ctx.theme:Slot("Overlay"),
+            BorderSizePixel = 0, ZIndex = section.Header.ZIndex + 1, Parent = section.Header,
+        })
+        ctx.corner(popButton, 4)
+        local openIcon = ctx.icon(popButton, "external-link", 14, ctx.theme.TextMuted)
+        local dockIcon = ctx.icon(popButton, "panel-top", 14, ctx.theme.TextMuted)
+        local hasOpenIcon = openIcon and openIcon.Image ~= ""
+        local hasDockIcon = dockIcon and dockIcon.Image ~= ""
+        for _, glyph in pairs({openIcon, dockIcon}) do
+            glyph.AnchorPoint = Vector2.new(.5, .5)
+            glyph.Position = UDim2.fromScale(.5, .5)
+            glyph.ZIndex = popButton.ZIndex
+            ctx.theme:Bind(glyph, "ImageColor3", "TextMuted")
+        end
+        local fallback
+        if not hasOpenIcon or not hasDockIcon then
+            fallback = ctx.New("TextLabel", {
+                BackgroundTransparency = 1, Text = "↗", TextSize = 15,
+                Size = UDim2.fromScale(1, 1), TextColor3 = ctx.theme:Slot("TextMuted"),
+                ZIndex = popButton.ZIndex, Parent = popButton,
+            })
+        end
+        local tooltip = {Tooltip = "Pop out section"}
+        if ctx.tipHover then ctx.tipHover(popButton, tooltip, {popButton}) end
+        section.PopOutButton = popButton
+        local function refreshButton()
+            if openIcon then openIcon.Visible = not section.PoppedOut end
+            if dockIcon then dockIcon.Visible = section.PoppedOut end
+            if fallback then
+                fallback.Visible = section.PoppedOut and not hasDockIcon or not section.PoppedOut and not hasOpenIcon
+                fallback.Text = section.PoppedOut and "↙" or "↗"
+            end
+            tooltip.Tooltip = section.PoppedOut and "Dock section" or "Pop out section"
+            section:_layoutHeader(section.PoppedOut)
+        end
+        function section:SetPopOutButtonVisible(value)
+            self.PopOutButtonVisible = value == true
+            refreshButton()
+        end
+        popButton.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                section._popOutPressedAt = os.clock()
+                section._popOutInput = input
+            end
+        end)
+        popButton.InputEnded:Connect(function(input)
+            if section._popOutInput ~= input then return end
+            task.delay(.1, function()
+                if section._popOutInput == input then section._popOutInput = nil end
+            end)
+        end)
+        popButton.Activated:Connect(function()
+            section._popOutPressedAt = os.clock()
+            section:TogglePoppedOut()
+        end)
+        popButton.MouseEnter:Connect(function() ctx.tween(popButton, .1, {BackgroundTransparency = .25}) end)
+        popButton.MouseLeave:Connect(function() ctx.tween(popButton, .1, {BackgroundTransparency = 1}) end)
         function section:RefreshPopOutPlaceholder()
             if dock then
                 dock.Text = "Dock " .. self.Title.Text
@@ -60,12 +120,14 @@ return function(ctx, components)
                 dock, panel = nil, nil
             end
             self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
+            refreshButton()
             self:Resize(false)
             self:RefreshPopOutPlaceholder()
             ctx.owner:Search(ctx.owner.SearchText or "")
             if self.AfterPopOut then self.AfterPopOut(value) end
         end
         function section:TogglePoppedOut() self:SetPoppedOut(not self.PoppedOut) end
+        refreshButton()
         section.Header.MouseButton2Click:Connect(function() section:TogglePoppedOut() end)
         section.Frame.Destroying:Once(function()
             if dock then dock:Destroy() end

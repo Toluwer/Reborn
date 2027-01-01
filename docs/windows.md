@@ -41,6 +41,16 @@ preview:Label("Select an object to preview it.")
 
 Sections alternate between columns. Use `editor:AddLeftGroupbox("History")` or `editor:AddRightGroupbox("Details")` to choose a side.
 
+Section headers show a pop-out icon on the right. Click it to detach the section. Click the dock icon to return it. Long headings truncate before the header controls.
+
+```luau
+local preview = editor:Section({ Name = "Preview", PopOutButton = true })
+local tools = editor:Section({ Name = "Tools", PopOutButton = false })
+tools:SetPopOutButtonVisible(true)
+```
+
+`PopOutButton` defaults to `true`. Set `PopOutEnabled = false` to disable detaching the section.
+
 ### Tabs inside a section
 
 ```luau

@@ -1517,6 +1517,7 @@ local createNavigation = (function()
             local headingName = options.Icon or options.IconName
             local headingIcon = headingName and icon(head, headingName, 16, theme.TextMuted)
             local updateBadge
+            local headerRight = 30
             if badge then
                 local btext = tostring(badge)
                 local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
@@ -1536,7 +1537,7 @@ local createNavigation = (function()
                 padding(bd, 0, 5, 0, 5)
                 updateBadge = function()
                     local left = title.Position.X.Offset
-                    local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - 30)
+                    local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - headerRight)
                     local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                     local gap = badgeWidth >= 16 and 8 or 0
                     bd.Visible = gap > 0
@@ -1598,6 +1599,12 @@ local createNavigation = (function()
                 local inset = floating and 0 or 2
                 local size = floating and 20 or 16
                 local arrow = floating and 22 or 16
+                local button = self.PopOutButton
+                local hasButton = button and self.PopOutButtonVisible and self.PopOutEnabled
+                local buttonSize = floating and 24 or 20
+                local buttonSpace = hasButton and buttonSize + 6 or 0
+                local hasChevron = not options.DisableCollapsing
+                headerRight = buttonSpace + (hasChevron and arrow + 8 or 4)
                 head.Size = UDim2.new(1, 0, 0, floating and 26 or GEO.SectionHeadH)
                 if headingIcon then
                     headingIcon.Size = UDim2.fromOffset(size, size)
@@ -1606,13 +1613,19 @@ local createNavigation = (function()
                     inset += size + (floating and 9 or 6)
                 end
                 title.Position = UDim2.fromOffset(inset, 0)
-                title.Size = UDim2.new(1, -inset - arrow - 8, 1, 0)
+                title.Size = UDim2.new(1, -inset - headerRight, 1, 0)
                 title.TextSize = floating and 16 or 13
                 local indicator = chevron or chevronFallback
-                indicator.Visible = not options.DisableCollapsing
+                indicator.Visible = hasChevron
                 indicator.AnchorPoint = Vector2.new(1, 0.5)
                 indicator.Size = UDim2.fromOffset(arrow, arrow)
-                indicator.Position = UDim2.fromScale(1, 0.5)
+                indicator.Position = UDim2.new(1, -buttonSpace, 0.5, 0)
+                if button then
+                    button.Visible = hasButton == true
+                    button.AnchorPoint = Vector2.new(1, 0.5)
+                    button.Position = UDim2.fromScale(1, 0.5)
+                    button.Size = UDim2.fromOffset(buttonSize, buttonSize)
+                end
                 if chevronFallback then chevronFallback.TextSize = arrow end
                 if updateBadge then updateBadge() end
             end
@@ -1727,6 +1740,7 @@ local createNavigation = (function()
 
             head.Activated:Connect(function()
                 if section._dragged or options.DisableCollapsing then return end
+                if section._popOutInput or section._popOutPressedAt and os.clock() - section._popOutPressedAt < .2 then return end
                 section:ToggleCollapsed()
             end)
             head.MouseEnter:Connect(function()
@@ -8846,7 +8860,67 @@ Components.NavigationTools = (function()
             local panel, dock, drag
             section.PoppedOut = false
             section.PopOutEnabled = options.PopOutEnabled ~= false and options.DisablePopOut ~= true
+            section.PopOutButtonVisible = options.PopOutButton ~= false
             section.PopOutWidth, section.PopOutHeight = options.PopOutWidth, options.MaxPopOutHeight
+            local popButton = ctx.New("TextButton", {
+                Name = "PopOutSection", Text = "", AutoButtonColor = false,
+                BackgroundTransparency = 1, BackgroundColor3 = ctx.theme:Slot("Overlay"),
+                BorderSizePixel = 0, ZIndex = section.Header.ZIndex + 1, Parent = section.Header,
+            })
+            ctx.corner(popButton, 4)
+            local openIcon = ctx.icon(popButton, "external-link", 14, ctx.theme.TextMuted)
+            local dockIcon = ctx.icon(popButton, "panel-top", 14, ctx.theme.TextMuted)
+            local hasOpenIcon = openIcon and openIcon.Image ~= ""
+            local hasDockIcon = dockIcon and dockIcon.Image ~= ""
+            for _, glyph in pairs({openIcon, dockIcon}) do
+                glyph.AnchorPoint = Vector2.new(.5, .5)
+                glyph.Position = UDim2.fromScale(.5, .5)
+                glyph.ZIndex = popButton.ZIndex
+                ctx.theme:Bind(glyph, "ImageColor3", "TextMuted")
+            end
+            local fallback
+            if not hasOpenIcon or not hasDockIcon then
+                fallback = ctx.New("TextLabel", {
+                    BackgroundTransparency = 1, Text = "↗", TextSize = 15,
+                    Size = UDim2.fromScale(1, 1), TextColor3 = ctx.theme:Slot("TextMuted"),
+                    ZIndex = popButton.ZIndex, Parent = popButton,
+                })
+            end
+            local tooltip = {Tooltip = "Pop out section"}
+            if ctx.tipHover then ctx.tipHover(popButton, tooltip, {popButton}) end
+            section.PopOutButton = popButton
+            local function refreshButton()
+                if openIcon then openIcon.Visible = not section.PoppedOut end
+                if dockIcon then dockIcon.Visible = section.PoppedOut end
+                if fallback then
+                    fallback.Visible = section.PoppedOut and not hasDockIcon or not section.PoppedOut and not hasOpenIcon
+                    fallback.Text = section.PoppedOut and "↙" or "↗"
+                end
+                tooltip.Tooltip = section.PoppedOut and "Dock section" or "Pop out section"
+                section:_layoutHeader(section.PoppedOut)
+            end
+            function section:SetPopOutButtonVisible(value)
+                self.PopOutButtonVisible = value == true
+                refreshButton()
+            end
+            popButton.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                    section._popOutPressedAt = os.clock()
+                    section._popOutInput = input
+                end
+            end)
+            popButton.InputEnded:Connect(function(input)
+                if section._popOutInput ~= input then return end
+                task.delay(.1, function()
+                    if section._popOutInput == input then section._popOutInput = nil end
+                end)
+            end)
+            popButton.Activated:Connect(function()
+                section._popOutPressedAt = os.clock()
+                section:TogglePoppedOut()
+            end)
+            popButton.MouseEnter:Connect(function() ctx.tween(popButton, .1, {BackgroundTransparency = .25}) end)
+            popButton.MouseLeave:Connect(function() ctx.tween(popButton, .1, {BackgroundTransparency = 1}) end)
             function section:RefreshPopOutPlaceholder()
                 if dock then
                     dock.Text = "Dock " .. self.Title.Text
@@ -8901,12 +8975,14 @@ Components.NavigationTools = (function()
                     dock, panel = nil, nil
                 end
                 self.PopOutFloat, self.PopOutPlaceholder = panel and panel.Frame, dock
+                refreshButton()
                 self:Resize(false)
                 self:RefreshPopOutPlaceholder()
                 ctx.owner:Search(ctx.owner.SearchText or "")
                 if self.AfterPopOut then self.AfterPopOut(value) end
             end
             function section:TogglePoppedOut() self:SetPoppedOut(not self.PoppedOut) end
+            refreshButton()
             section.Header.MouseButton2Click:Connect(function() section:TogglePoppedOut() end)
             section.Frame.Destroying:Once(function()
                 if dock then dock:Destroy() end
@@ -14498,7 +14574,7 @@ Components.Row = (function()
     end
 end)()
 local Reborn = {
-    Version = "0.16.6",
+    Version = "0.16.7",
     NotificationsEnabled = true,
     Options = {},
     Toggles = {},

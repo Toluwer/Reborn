@@ -59,6 +59,7 @@ return function(context, tabsHolder, content, popovers)
         local headingName = options.Icon or options.IconName
         local headingIcon = headingName and icon(head, headingName, 16, theme.TextMuted)
         local updateBadge
+        local headerRight = 30
         if badge then
             local btext = tostring(badge)
             local badgeW = math.ceil(measureText(btext, 10, F.Bold)) + 10
@@ -78,7 +79,7 @@ return function(context, tabsHolder, content, popovers)
             padding(bd, 0, 5, 0, 5)
             updateBadge = function()
                 local left = title.Position.X.Offset
-                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - 30)
+                local width = math.max(0, head.AbsoluteSize.X / (state.scale or 1) - left - headerRight)
                 local badgeWidth = math.min(badgeW, math.floor(width * 0.4))
                 local gap = badgeWidth >= 16 and 8 or 0
                 bd.Visible = gap > 0
@@ -140,6 +141,12 @@ return function(context, tabsHolder, content, popovers)
             local inset = floating and 0 or 2
             local size = floating and 20 or 16
             local arrow = floating and 22 or 16
+            local button = self.PopOutButton
+            local hasButton = button and self.PopOutButtonVisible and self.PopOutEnabled
+            local buttonSize = floating and 24 or 20
+            local buttonSpace = hasButton and buttonSize + 6 or 0
+            local hasChevron = not options.DisableCollapsing
+            headerRight = buttonSpace + (hasChevron and arrow + 8 or 4)
             head.Size = UDim2.new(1, 0, 0, floating and 26 or GEO.SectionHeadH)
             if headingIcon then
                 headingIcon.Size = UDim2.fromOffset(size, size)
@@ -148,13 +155,19 @@ return function(context, tabsHolder, content, popovers)
                 inset += size + (floating and 9 or 6)
             end
             title.Position = UDim2.fromOffset(inset, 0)
-            title.Size = UDim2.new(1, -inset - arrow - 8, 1, 0)
+            title.Size = UDim2.new(1, -inset - headerRight, 1, 0)
             title.TextSize = floating and 16 or 13
             local indicator = chevron or chevronFallback
-            indicator.Visible = not options.DisableCollapsing
+            indicator.Visible = hasChevron
             indicator.AnchorPoint = Vector2.new(1, 0.5)
             indicator.Size = UDim2.fromOffset(arrow, arrow)
-            indicator.Position = UDim2.fromScale(1, 0.5)
+            indicator.Position = UDim2.new(1, -buttonSpace, 0.5, 0)
+            if button then
+                button.Visible = hasButton == true
+                button.AnchorPoint = Vector2.new(1, 0.5)
+                button.Position = UDim2.fromScale(1, 0.5)
+                button.Size = UDim2.fromOffset(buttonSize, buttonSize)
+            end
             if chevronFallback then chevronFallback.TextSize = arrow end
             if updateBadge then updateBadge() end
         end
@@ -269,6 +282,7 @@ return function(context, tabsHolder, content, popovers)
 
         head.Activated:Connect(function()
             if section._dragged or options.DisableCollapsing then return end
+            if section._popOutInput or section._popOutPressedAt and os.clock() - section._popOutPressedAt < .2 then return end
             section:ToggleCollapsed()
         end)
         head.MouseEnter:Connect(function()
