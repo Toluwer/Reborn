@@ -51,6 +51,20 @@ tools:SetPopOutButtonVisible(true)
 
 `PopOutButton` defaults to `false`. Set `PopOutEnabled = false` to disable detaching the section.
 
+Set docked section sizes in pixels. `Height` includes the header. Content scrolls when it exceeds the available height. Width stays within its column.
+
+```luau
+local guide = editor:Section({ Name = "Color guide", Width = 240, Height = 300, PopOutButton = true })
+guide:SetWidth(260)
+guide:SetHeight(320)
+guide:SetWidth("Auto")
+guide:SetHeight("Auto")
+guide:SetPopOutWidth(280)
+guide:SetMaxPopOutHeight(380)
+```
+
+Both sizes default to `"Auto"`. Automatic width fills the column and automatic height fits the content. Docked sizes are restored after docking. Pop-out sizes use their own settings.
+
 ### Tabs inside a section
 
 ```luau
