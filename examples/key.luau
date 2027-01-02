@@ -1,8 +1,7 @@
 return function(reborn, config)
-    assert(type(config.Start) == "function", "Provide a Start function")
     return reborn:CreateKeyWindow({
         Title = config.Title,
-        Description = "Select a provider to copy its link.",
+        Icon = game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/docs/assets/reborn.png"),
         Endpoint = config.Endpoint,
         Verify = config.Verify,
         Providers = config.Providers,

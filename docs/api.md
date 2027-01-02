@@ -1,6 +1,6 @@
 # API reference
 
-[Guides](README.md) | [Control options](control-options.md) | [Panels](panels.md)
+[Guides](README.md) | [Control options](options.md) | [Panels](panels.md)
 
 Call instance methods with `:`. Provider factories under `reborn.KeyVerifier` use `.`. Examples assume the library is loaded as `reborn`.
 
@@ -9,9 +9,9 @@ Call instance methods with `:`. Provider factories under `reborn.KeyVerifier` us
 | Member | Contract |
 | --- | --- |
 | `Version` | Build version string |
-| `CreateWindow(options)` | Returns a window and opens its device picker |
+| `CreateWindow(options)` | Returns a window |
 | `CreateWidget(options)` | Returns a floating control container |
-| `CreateKeyWindow(options)` | Returns the separate verification window. See [key windows](key-system.md) |
+| `CreateKeyWindow(options)` | Returns the separate verification window. See [key windows](keys.md) |
 | `Unload()`, `Destroy()` | Destroy all windows, widgets and library notifications |
 | `OnUnload(fn)` | Register a library cleanup callback |
 | `GiveSignal(connection)` | Register a connection for disconnect on unload and return it |
@@ -22,8 +22,6 @@ Call instance methods with `:`. Provider factories under `reborn.KeyVerifier` us
 | `Notify(options)`, `Notify(title, descriptionOrSeconds)` | Notify through the latest window or a standalone layer |
 | `NotifySide` | Default placement for new notification layers |
 | `ForceCheckbox` | Set true before creating toggles to render them as checkboxes |
-
-Existing PascalCase methods and option names are preserved. Private fields beginning with `_` are implementation details.
 
 ## Window options
 
@@ -53,8 +51,6 @@ Existing PascalCase methods and option names are preserved. Private fields begin
 | `DestroyOnClose` | Destroys instead of closing when true |
 | `Background` | Background controller options. See [appearance](appearance.md) |
 | `Config` | Profile options. See [profiles](configuration.md) |
-
-The user chooses Desktop or Mobile. Creating a window does not choose a device for them.
 
 ## Window methods
 
@@ -88,12 +84,17 @@ The user chooses Desktop or Mobile. Creating a window does not choose a device f
 | `SetBackground(options)`, `Background(options)` | Configure and return the window background controller |
 | `SetBackgroundImage(source)` | Set the background source |
 | `Appearance(profile)` | Add the Background tab. Return its control and tab |
+| `GetControl(flag)` | Find a flagged control |
+| `GetConfig()`, `SetConfig(values, fire?)` | Read or apply control values |
+| `SaveConfig(name)`, `LoadConfig(name, fire?)`, `DeleteConfig(name)` | Save, restore or delete a profile |
+| `ListConfigs()`, `ExportConfig()`, `ImportConfig(json, fire?)` | List profiles or share values |
+| `LoadAutoloadConfig()`, `ConfigSection(tab)` | Restore startup settings or add profile controls |
 | `Tooltip(host, text)` | Attach a tooltip. Returns an object with `Set(text)` and `Destroy()` |
 | `Notify(title, description)` | Create a notification. Also accepts an options table |
 | `SetNotifySide(side)` | `TopLeft`, `TopRight`, `BottomLeft` or `BottomRight` |
 | `UpdateNotificationPositions(snap)` | Relayout notifications |
 | `AddCleanup(fn)`, `OnUnload(fn)` | Register window cleanup |
-| `Destroy()` | Destroy the window, controls, pop-outs and connections |
+| `Destroy()` | Remove the window, controls, floating panels and connections |
 
 Read `window.Gui`, `window.MainFrame`, `window.Tabs`, `window.ActiveTab`, `window.Theme`, `window.DeviceMode`, `window.Controls` and `window.Toggles`. `DeviceMode` is nil until selection, then `desktop` or `mobile`.
 
@@ -173,7 +174,7 @@ Factories are `Label`, `Paragraph`, `Button`, `Toggle`, `Checkbox`, `Input`, `Sl
 | --- | --- |
 | `Set(value, fire?)` | Set the value silently unless fire is true |
 | `SetValue(value, fire?)` | Compatibility setter that fires callbacks unless fire is false. Some controls provide their own form below |
-| `OnChanged(fn)` | Listen for callback-producing value changes. Returns an unsubscribe function |
+| `OnChanged(fn)` | Listen for callback value changes. Returns an unsubscribe function |
 | `OnClick(fn)` | Listen for actions. Returns an unsubscribe function |
 | `Observe(fn)` | Observe all updates, including silent writes. Receives the control. Returns an unsubscribe function |
 | `SetText(text)` | Change the control label where supported |
@@ -186,7 +187,7 @@ Factories are `Label`, `Paragraph`, `Button`, `Toggle`, `Checkbox`, `Input`, `Sl
 | `Destroy()` | Remove the control and its listeners |
 | `Type`, `Flag`, `Value`, `Visible`, `Disabled`, `Destroyed` | Control state. Input also exposes committed `Text` |
 
-`Set` has control-specific exceptions. Paragraph changes text, ProgressBar's second argument controls animation, and Background selects a source. See the tables below.
+`Set` has individual control exceptions. Paragraph changes text, ProgressBar's second argument controls animation, and Background selects a source. See the tables below.
 
 The options group returned by AddSettings has Open, Close and ToggleOpen when it uses an inline group. A floating settings menu has the context menu methods.
 
@@ -207,14 +208,14 @@ The options group returned by AddSettings has Open, Close and ToggleOpen when it
 
 | Method | Contract |
 | --- | --- |
-| `Set(value, fire?)` | Single value or selected-value array for Multi |
+| `Set(value, fire?)` | Single value or selected value array for Multi |
 | `SetOptions(values, rebuild?)`, `SetValues(values, rebuild?)` | Replace choices and retain valid selections |
 | `GetValues()` | Return the option list |
 | `GetActiveValues()` | Return the selection as an array |
 | `AddValues(values)` | Add unique choices |
 | `SetDisabledValues(values)`, `AddDisabledValues(values)` | Replace or extend unavailable choices |
 | `SetValueImages(map)`, `AddValueImages(map)` | Replace or extend images keyed by option value |
-| `SetDragSelect(boolean)` | Enable multi-select mouse dragging |
+| `SetDragSelect(boolean)` | Enable multiple selection mouse dragging |
 | `Open()`, `Close()`, `Search(text)` | Manage and filter the menu |
 | `RecalculateListSize()`, `RefreshPool()` | Refresh menu geometry or recycled rows after custom changes |
 
@@ -245,10 +246,10 @@ Callback arguments are `hex, color, transparency`.
 | `SetMode(mode, fire?)` | Choose Always, Hold or Toggle |
 | `GetState()` | Return the effective active state |
 | `SetMenuVisibility(boolean)` | Show or hide mode choices |
-| `SetMobileButton(boolean)`, `GetMobileButton()` | Request or read its Mobile-only touch button |
+| `SetMobileButton(boolean)`, `GetMobileButton()` | Request or read its mobile touch button |
 | `SetText(text)` | Update the label and touch button text |
 | `GetConfigValue()`, `SetConfigValue(data, fire?)` | Read or restore key, mode and modifier state |
-| `Name`, `Mode`, `Active`, `Text`, `NoUI` | Binding state and shortcut-panel visibility |
+| `Name`, `Mode`, `Active`, `Text`, `NoUI` | Binding state and shortcut panel visibility |
 
 Always triggers on press. Hold passes true on press and false on release. Toggle passes its new state. `ChangedCallback(name, mode)` reports rebinding separately from action callbacks.
 
@@ -269,7 +270,7 @@ Image exposes `Source`, `Loaded` and `Error`. Use `OnLoaded(source)` and `OnErro
 
 The library forwards these calls to its most recently created window: `SetDPIScale`, `SetFont`, `SetBackgroundImage`, `SetWatermark`, `SetWatermarkVisibility`, `CreateLoading`, `Toggle`, `MakeDraggable`, `MakeResizable`, `UpdateDependencyBoxes`, `UpdateNotificationPositions`, `SetNotifySide`, `SetCornerRadius`, `SetAlwaysOnTop`, `SetAnimations`, `SetCompact` and `SetSidebarWidth`. They require an existing window.
 
-`AddDraggableMenu`, `AddDraggableButton`, `AddDraggableLabel`, `AddDraggableImageButton`, `AddContextMenu` and `AddTooltip` also use that window. `AddDraggableButton` has no matching window implementation in this build. Use `DraggableLabel({ Callback = fn })` or `DraggableImageButton` instead.
+`AddDraggableMenu`, `AddDraggableLabel`, `AddDraggableImageButton`, `AddContextMenu` and `AddTooltip` use the active window.
 
 | Library helper | Contract |
 | --- | --- |

@@ -1,21 +1,18 @@
 # Examples
 
-[Installation](../docs/README.md#installation) | [API guides](../docs/README.md)
+[Documentation](../docs/README.md) | [API](../docs/api.md)
 
-Run any of these files directly in your executor. Each loads Reborn from `main`. Windows prompt for Desktop or Mobile. Widgets open immediately.
+![Window](assets/window.png)
 
-| File | Try this |
+| Example | Source |
 | --- | --- |
-| [basic.luau](basic.luau) | Drag Brightness. Turn Enabled off and back on. Open Settings to save the result. |
-| [mobile-actions.luau](mobile-actions.luau) | Choose Mobile. Tap Turn, toggle Mark and hold Run. On desktop, use C, V and Left Shift. |
-| [widgets.luau](widgets.luau) | Press K to collapse the floating panel. Reset restores the initial controls. |
-| [backgrounds.luau](backgrounds.luau) | Choose an image and compare window and widget backgrounds. |
-| [key-window.luau](key-window.luau) | Open Freemium and copy a provider link. Preview mode sends no keys. |
+| Split window with controls and a live preview | [Window](basic.luau) |
+| Touch actions and keyboard shortcuts | [Mobile](mobile.luau) |
+| Floating controls | [Widget](widgets.luau) |
+| Images and background effects | [Backgrounds](backgrounds.luau) |
+| Access window preview | [Keys](access.luau) |
+| Start after key verification | [Startup](key.luau) |
 
-## Start after verification
+![Background](assets/background.png)
 
-[key.luau](key.luau) returns a function that takes `reborn` and a table with `Title`, `Providers`, `Start` and either `Endpoint` or `Verify`. Reborn calls `Start(window, session)` only after the key passes.
-
-[Configure the verifier](../docs/key-system.md#verification)
-
-[Control options](../docs/control-options.md) | [API reference](../docs/api.md) | [Panels](../docs/panels.md)
+Run an example in your executor.

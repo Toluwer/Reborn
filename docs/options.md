@@ -97,7 +97,7 @@ Callback receives `text, enterPressed`. `input.Text` is the committed string.
 | `KeepDisabledValuePosition` | Retain disabled entries in their original position |
 | `Searchable`, `Search` | Enable the filter field |
 | `MaxVisibleDropdownItems` | Visible row limit. Default 7, minimum 1 |
-| `DragSelect` | Allow mouse dragging across multi-select choices |
+| `DragSelect` | Allow mouse dragging across multiple selection choices |
 | `Format`, `FormatValue` | Function returning the selected value's display label |
 | `FormatListValue` | Function returning menu row labels |
 | `Images`, `ValueImages` | Image sources keyed by option value |
@@ -105,7 +105,7 @@ Callback receives `text, enterPressed`. `input.Text` is the committed string.
 | `ExcludeLocalPlayer` | Omit the local player from a Player list |
 | `ShowAvatar`, `EnablePlayerImages` | Show Player thumbnails unless false |
 
-Single-selection callbacks receive one value. Multi-selection callbacks receive a new array in option order. Use strings or numbers for values that need profile persistence. Insert `reborn:DropdownDivider("Heading")` into Options for groups.
+Single selection callbacks receive one value. Multiple selectionion callbacks receive a new array in option order. Use strings or numbers for values that need profile persistence. Insert `reborn:DropdownDivider("Heading")` into Options for groups.
 
 ## ColorPicker
 
@@ -166,7 +166,7 @@ Divider accepts `Text`, `Margin` with default 3, `LeftMargin` and `RightMargin`.
 
 Row accepts `Gap` with default 10. Add controls to the returned row. Numeric child Width values reserve space and remaining children share the available width.
 
-DependencyBox accepts `Dependencies = { { control, expected }, ... }`. Conditions use equality, array membership for multi-select values, or a predicate `function(value, control)`.
+DependencyBox accepts `Dependencies = { { control, expected }, ... }`. Conditions use equality, array membership for multiple selection values, or a predicate `function(value, control)`.
 
 Tabbox accepts normal group options and exposes `AddTab`. Each inner tab accepts `Name`, `Title`, `Icon`, `IconName`, `Description` and `MaxHeight`.
 

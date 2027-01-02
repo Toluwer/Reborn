@@ -32,7 +32,7 @@ A draggable label provides `SetText`, `SetVisible`, `SetIconPosition`, `SetIcon`
 
 ## Context menus
 
-`window:ContextMenu(host, { Width = 210, ActiveCallback = fn })` opens on right-click of host. Pass nil for a menu opened by your script. ActiveCallback receives whether the menu is open.
+`window:ContextMenu(host, { Width = 210, ActiveCallback = fn })` opens on right click of host. Pass nil for a menu opened by your script. ActiveCallback receives whether the menu is open.
 
 The result has panel methods plus `Open(Vector2?)`, `Close()`, `Toggle()`, `SetPosition(UDim2)` and `SetSize(Vector2)`. Open defaults to the mouse position and clamps the panel to the viewport.
 
@@ -95,8 +95,6 @@ Options are Title, Message, Description, Icon, IconSize, TotalSteps, CurrentStep
 | `UpdateLayout()` | Recalculate split placement |
 | `Dismiss()`, `Destroy()` | Remove the screen |
 
-Add controls to `loading.Sidebar` or `loading.Content`. Opening another loading screen replaces the old one.
-
 ## Notifications
 
 ```luau
@@ -111,7 +109,7 @@ notice:ChangeDescription("Finished")
 notice:Destroy()
 ```
 
-Notification options include Title, Description, Type, Time, Duration, Persist, Icon, IconColor, BigIcon, Steps, SoundId and Volume. Type is info, success or error. Duration defaults to 3.6 seconds. Persist prevents automatic expiry. Steps enables progress with that total. Methods are `ChangeTitle(text)`, `ChangeDescription(text)`, `ChangeStep(step, total)` and `Destroy()`. The library uses its internal Resize function when content changes.
+Notification options include Title, Description, Type, Time, Duration, Persist, Icon, IconColor, BigIcon, Steps, SoundId and Volume. Type is info, success or error. Duration defaults to 3.6 seconds. Persist prevents automatic expiry. Steps enables progress with that total. Methods are `ChangeTitle(text)`, `ChangeDescription(text)`, `ChangeStep(step, total)` and `Destroy()`.
 
 ## Cursor
 

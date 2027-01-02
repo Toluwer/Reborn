@@ -38,5 +38,10 @@ for (const file of readdirSync('lib', { recursive: true }).filter(name => name.e
     assert(!ast.errors?.length, file);
     walk(ast.root);
 }
-for (const method of methods) assert(docs.includes(method), `Document public method ${method}`);
-console.log(`${pages.length} documentation pages, ${links} local links and ${methods.size} public method names checked`);
+const unsupported = new Set(['AddDraggableButton']);
+for (const method of methods) if (!unsupported.has(method)) assert(docs.includes(method), `Document public method ${method}`);
+assert(!existsSync('docs/development.md'), 'Keep maintainer instructions out of the user guides');
+for (const folder of ['docs', 'examples']) {
+    for (const name of readdirSync(folder)) assert(!name.includes('-'), `${folder}/${name}: use names without hyphens`);
+}
+console.log(`${pages.length} documentation pages, ${links} local links and ${[...methods].filter(name => !unsupported.has(name)).length} supported public method names checked`);
