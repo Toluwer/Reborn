@@ -1,40 +1,62 @@
 local reborn = loadstring(game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/src/Reborn.luau"))()
 
-local window = reborn:CreateWindow({ Title = "Actions", Icon = game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/docs/assets/reborn.png") })
-local tab = window:Tab("Actions", "hand")
-tab:SetColumns(2)
+local window = reborn:CreateWindow({
+    Icon = game:HttpGet("https://raw.githubusercontent.com/Toluwer/Reborn/main/docs/assets/reborn.png"),
+    Title = "Mobile actions",
+    Size = Vector2.new(620, 450),
+})
 
-local actions = tab:AddLeftGroupbox("Actions")
-local preview = tab:AddRightGroupbox("Status")
-local status = preview:Paragraph("Ready")
+local Main = window:Tab("Actions", "home")
+local Actions = Main:Section("On-screen buttons")
+local TurnCount = 0
+local TurnStatus = Actions:Paragraph("Turn presses: 0")
+local MarkStatus = Actions:Paragraph("Mark: off")
+local SprintStatus = Actions:Paragraph("Sprint: idle")
 
-actions:Keybind({
+local Turn = Actions:Keybind({
     Text = "Turn",
     Value = "C",
     MobileButton = true,
+    MobileLabel = "Turn",
     Callback = function()
-        status:Set("Turn")
+        TurnCount = TurnCount + 1
+        TurnStatus:Set("Turn presses: " .. TurnCount)
     end,
 })
 
-actions:Keybind({
+local Enabled = false
+local Mark = Actions:Keybind({
     Text = "Mark",
     Value = "V",
     Mode = "Toggle",
     MobileButton = true,
+    MobileLabel = "Mark",
     Callback = function(active)
-        status:Set(active and "Marked" or "Ready")
+        Enabled = active
+        MarkStatus:Set(active and "Mark: on" or "Mark: off")
     end,
 })
 
-actions:Keybind({
-    Text = "Run",
+local Sprint = Actions:Keybind({
+    Text = "Sprint",
     Value = "LeftShift",
     Mode = "Hold",
     MobileButton = true,
+    MobileLabel = "Run",
     Callback = function(held)
-        status:Set(held and "Running" or "Ready")
+        SprintStatus:Set(held and "Sprint: running" or "Sprint: idle")
     end,
 })
+
+local Visibility = Main:Section("Visibility")
+Visibility:Button("Show or remove Turn", function()
+    Turn:SetMobileButton(not Turn:GetMobileButton())
+end)
+Visibility:Button("Show or remove Mark", function()
+    Mark:SetMobileButton(not Mark:GetMobileButton())
+end)
+Visibility:Button("Show or remove Sprint", function()
+    Sprint:SetMobileButton(not Sprint:GetMobileButton())
+end)
 
 return window
